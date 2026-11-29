@@ -302,8 +302,8 @@
   .mmStarLbl{display:block;margin:10px 0 4px;font-size:15px}
   .mmStarLbl input{width:20px;height:20px;vertical-align:middle;margin-right:6px}
   .doseRow{gap:3px}
-  .doseRow button{min-width:0;padding:0;font-size:12px;white-space:nowrap}
-  .doseRow button.on{font-weight:600}
+  .doseRow button{min-width:0;padding:0 2px;font-size:15px;min-height:40px;white-space:nowrap;letter-spacing:-.02em}
+  .doseRow button.on{font-weight:700}
 </style>
 </head>
 <body>
@@ -809,7 +809,7 @@ function renderMeds(){
     const opts = (ch[k]||[]).length ? ch[k] : ['服用（2.5mg）','服用（5.0mg）'];
     box.innerHTML = '';
     opts.slice(0,4).forEach(o=>{
-      const b = document.createElement('button'); b.textContent = doseTxt(o);
+      const b = document.createElement('button'); b.textContent = doseTxt(o).replace(/mg$/,'');
       b.className = o===sel ? 'on' : '';
       b.onclick = ()=>{ medDose[k] = o; if (form[k]) form[k] = o; renderMeds(); renderSave(); };
       box.appendChild(b);
