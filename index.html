@@ -867,7 +867,7 @@ function renderLog(){
   SLOTS.forEach(s=>{
     const r = data.rows[s]; if (!r) return;
     const cells = [];
-    if (r.sys) cells.push(r.sys+'/'+r.dia+(r.pulse?' 脈'+r.pulse:''));
+    if (r.sys) cells.push(r.sys+'/'+r.dia+(r.pulse?' 脈拍'+r.pulse:''));
     if (r.alert) cells.push('<span class="'+(r.alert.indexOf('重要')>=0?'warnTxt':'highTxt')+'">'+esc(r.alert)+'</span>');
     if (r.weight!=='' && r.weight!=null) cells.push(r.weight+'kg');
     if (r.temp!=='' && r.temp!=null) cells.push(r.temp+'℃');
@@ -1174,7 +1174,7 @@ function renderHome(){
       high:ph('少し休んで、')+ph('時間をおいてもう一度測ってみましょう'),
       warn:ph('横になって休み、')+ph('30分ほどしてもう一度測りましょう。')+'<br>'+ph('頭痛・胸の痛み・息苦しさがあれば')+ph('病院へ電話') }[lv];
     sg.className = 'sign ' + lv;
-    sg.innerHTML = '<div class="big">'+word+'</div><div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈 '+lt.pulse:'')+'</div><div class="detail">'+more+'</div>';
+    sg.innerHTML = '<div class="big">'+word+'</div><div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div><div class="detail">'+more+'</div>';
     $('homeGo').textContent = 'きょうの記録をつける';
   }
   const tr = h.todayRec;
@@ -1301,7 +1301,7 @@ function renderBrief(){
   const rows = [];
   const lastBp = [...rec].reverse().find(r=>r.sys);
   const bpAvg = avg(recent.filter(r=>r.sys).map(r=>r.sys)), bpAvgD = avg(recent.filter(r=>r.dia).map(r=>r.dia));
-  if (lastBp) rows.push(['血圧', '最新 ' + lastBp.sys + '/' + lastBp.dia + (lastBp.pulse ? ' 脈' + lastBp.pulse : '') + '（' + shortDate(lastBp.date) + ' ' + lastBp.slot + '）'
+  if (lastBp) rows.push(['血圧', '最新 ' + lastBp.sys + '/' + lastBp.dia + (lastBp.pulse ? ' 脈拍' + lastBp.pulse : '') + '（' + shortDate(lastBp.date) + ' ' + lastBp.slot + '）'
     + (bpAvg ? '<br>最近2週間の平均 ' + bpAvg + '/' + bpAvgD : '') + '<br>【重要】受診検討：2週間で ' + recent.filter(r=>/重要/.test(r.alert)).length + '回']);
   const ws = rec.filter(r=>r.weight!=null), wNow = ws.length ? ws[ws.length-1] : null, wOld = ws.filter(r=>r.date<=from).slice(-1)[0];
   if (wNow) rows.push(['体重', wNow.weight + 'kg' + (wOld ? '（2週間前 ' + wOld.weight + 'kg）' : '')]);
