@@ -331,6 +331,32 @@
   .doseRow{gap:3px}
   .doseRow button{min-width:0;padding:0 2px;font-size:15px;min-height:40px;white-space:nowrap;letter-spacing:-.02em}
   .doseRow button.on{font-weight:700}
+  /* ===== 声で入れる・OMRON connect の画面写真から読む（2026-11-29 組み込み）===== */
+  .micBtn{display:none;width:100%;margin-top:10px;min-height:56px;border-radius:14px;background:var(--accent-soft);color:var(--accent);font-size:19px;font-weight:700}
+  .micBtn.on{background:var(--warn);color:#fff}
+  .micHeard{font-size:14px;color:var(--sub);margin-top:6px;min-height:0}
+  .camBtn{display:none;width:100%;margin-top:10px;min-height:56px;border-radius:14px;background:#fff;border:2px solid var(--accent);color:var(--accent);font-size:18px;font-weight:700}
+  /* 画面写真の確認シート */
+  .sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
+  .sheet.show{display:flex}
+  .sheetBox{background:var(--bg);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  .sheetBox h3{margin:0 0 4px;font-size:20px}
+  .sheetBox .sub{font-size:14px;color:var(--sub);margin-bottom:10px}
+  .shot{display:block;max-width:100%;max-height:220px;margin:0 auto 10px;border-radius:10px;border:1px solid var(--line)}
+  .whenRow{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin-top:10px}
+  .whenRow input,.whenRow select{width:100%;height:52px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:18px;padding:0 10px}
+  .sheetBtns{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:14px;position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--bg);padding:10px 0 16px}
+  .sheetBtns button{min-height:58px;border-radius:14px;font-size:18px;font-weight:700;background:#ebe7df}
+  .sheetBtns .ok{background:var(--accent);color:#fff}
+  .grp{background:#fff;border-radius:14px;padding:8px 12px;margin-top:8px}
+  .gh{font-size:16px;font-weight:700;padding:4px 0}
+  .gdone{display:block;font-size:13px;font-weight:400;color:var(--sub)}
+  .opt{display:grid;grid-template-columns:28px 64px 1fr auto;align-items:center;gap:6px;min-height:46px;border-top:1px solid var(--line);font-size:16px}
+  .opt input{width:22px;height:22px}
+  .opt b{font-size:19px}
+  .opt.none{grid-template-columns:28px 1fr;color:var(--sub)}
+  .ocrMsg{font-size:15px;margin-top:8px;color:var(--sub)}
+  .ocrMsg.bad{color:var(--warn);font-weight:700}
 </style>
 </head>
 <body>
@@ -425,6 +451,10 @@
       <div class="num"><label>下</label><input id="dia" inputmode="numeric" pattern="[0-9]*" maxlength="3"></div>
       <div class="num"><label>脈拍</label><input id="pulse" inputmode="numeric" pattern="[0-9]*" maxlength="3"></div>
     </div>
+    <button class="camBtn" id="camBtn">📷 OMRON connect の画面から読む</button>
+    <input type="file" id="camFile" accept="image/*" style="display:none">
+    <button class="micBtn" id="micBtn">🎤 声で入れる</button>
+    <div class="micHeard" id="micHeard"></div>
     <div class="judge" id="judge"></div>
     <div class="nums2">
       <div class="num"><label>体重 kg</label><input id="weight" inputmode="decimal" maxlength="5"></div>
@@ -579,6 +609,30 @@
 </nav>
 
 <div class="saveBar"><button id="saveBtn" disabled>保存する</button></div>
+<!-- 画面写真から読み取った結果の確認 -->
+<div class="sheet" id="ocrSheet">
+  <div class="sheetBox">
+    <h3>読み取った血圧</h3>
+    <div class="sub">数字と日時が合っているか、写真と見くらべてください。</div>
+    <img class="shot" id="ocrImg" alt="">
+    <div id="ocrList"></div>
+    <div id="ocrOne">
+    <div class="nums">
+      <div class="num"><label>上</label><input id="oSys" inputmode="numeric" maxlength="3"></div>
+      <div class="num"><label>下</label><input id="oDia" inputmode="numeric" maxlength="3"></div>
+      <div class="num"><label>脈拍</label><input id="oPulse" inputmode="numeric" maxlength="3"></div>
+    </div>
+    <div class="whenRow">
+      <input type="date" id="oDate">
+      <select id="oSlot"><option>朝</option><option>昼</option><option>夜</option></select>
+    </div>
+    </div>
+    <div class="ocrMsg" id="ocrMsg"></div>
+    <div class="sheetBtns"><button id="oCancel">やめる</button><button class="ok" id="oOk">この内容で記録</button></div>
+  </div>
+</div>
+
+
 <div class="toast" id="toast"><span id="toastTxt"></span><button id="toastUndo" style="display:none">取り消す</button></div>
 <div class="loading" id="loading">記録しています…</div>
 
@@ -1455,6 +1509,290 @@ async function addAsk(){
   busy(false);
 }
 
+// ───── 声で入れる（「145 の 92、脈 70」「体重 42.5」など）─────
+// Android の Chrome の音声認識を使う（無料）。使えない環境ではボタンを出さない。
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function kanjiNum(t){
+  const d = {'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+  return t.replace(/[〇零一二三四五六七八九十百]+/g, w=>{
+    let n=0, cur=0;
+    for (const c of w){
+      if (c==='百'){ n += (cur||1)*100; cur=0; }
+      else if (c==='十'){ n += (cur||1)*10; cur=0; }
+      else cur = cur*10 + d[c];
+    }
+    return String(n+cur);
+  });
+}
+function parseVoice(text){
+  let t = kanjiNum(text.replace(/[０-９．]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/てん|点/g,'.'));
+  const out = {};
+  const take = (re, k)=>{ const m = t.match(re); if (m){ out[k] = m[1]; t = t.replace(m[0], ' '); } };
+  take(/体重\D{0,3}(\d{2,3}(?:\.\d)?)/, 'weight');
+  take(/(\d{2,3}(?:\.\d)?)\s*(?:キロ|kg)/i, 'weight');
+  take(/(?:体温|熱)\D{0,3}(3\d(?:\.\d)?)/, 'temp');
+  take(/(3\d\.\d)\s*度/, 'temp');
+  take(/(?:脈|みゃく|心拍)\D{0,3}(\d{2,3})/, 'pulse');
+  const nums = (t.match(/\d{2,3}/g)||[]).map(Number);
+  if (nums[0]) out.sys = String(nums[0]);
+  if (nums[1]) out.dia = String(nums[1]);
+  if (nums[2] && !out.pulse) out.pulse = String(nums[2]);
+  return out;
+}
+let rec = null;
+function startVoice(){
+  if (rec){ rec.stop(); return; }
+  rec = new SR(); rec.lang = 'ja-JP'; rec.interimResults = false; rec.maxAlternatives = 1;
+  $('micBtn').classList.add('on'); $('micBtn').textContent = '🎤 聞いています…（もう一度押すと止まる）';
+  $('micHeard').textContent = '例：「145 の 92、脈 70」「体重 42.5」';
+  rec.onresult = e=>{
+    const text = e.results[0][0].transcript;
+    const v = parseVoice(text);
+    const keys = Object.keys(v);
+    $('micHeard').textContent = '聞こえた言葉：' + text + (keys.length ? '' : '（数字が見つかりませんでした）');
+    keys.forEach(k=>{ $(k).value = v[k]; form[k] = v[k]; });
+    renderJudge(); renderSave(); markChanged();
+    if (keys.length) toast('入れました。合っていたら「保存する」を押してください');
+  };
+  rec.onerror = e=>{ $('micHeard').textContent = e.error==='not-allowed' ? 'マイクが許可されていません（Chromeの設定でマイクを許可）' : '聞き取れませんでした。もう一度押してください'; };
+  rec.onend = ()=>{ rec = null; $('micBtn').classList.remove('on'); $('micBtn').textContent = '🎤 声で入れる'; };
+  rec.start();
+}
+if (SR){ $('micBtn').style.display = 'block'; $('micBtn').onclick = startVoice; }
+
+// ───── OMRON connect の画面写真から読む（スマホの中で読み取る・無料）─────
+// 読み取りの部品（Tesseract.js）は同じ場所の ocr/ フォルダに置く。アプリ型のときだけ使う。
+let ocrWorker = null;
+function loadScript(src){ return new Promise((res, rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>rej(new Error('読み取りの部品を読み込めません')); document.head.appendChild(s); }); }
+async function getOcr(){
+  if (ocrWorker) return ocrWorker;
+  if (!window.Tesseract) await loadScript('ocr/tesseract.min.js');
+  const base = new URL('ocr/', location.href).href;
+  // 日本語＋英数字（「11月29日」「11:59」「bpm」を読むため）
+  ocrWorker = await Tesseract.createWorker('jpn+eng', 1, { workerPath: base+'worker.min.js', corePath: base, langPath: base, gzip: false });
+  return ocrWorker;
+}
+// 画像を白黒にする：濃い灰色〜黒の文字だけ残し、色のついた矢印・グラフ・アイコンは消す
+async function prepImage(file){
+  const bmp = await createImageBitmap(file);
+  const scale = 1080 / bmp.width;
+  const c = document.createElement('canvas'); c.width = 1080; c.height = Math.round(bmp.height*scale);
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, c.width, c.height);
+  const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+  for (let i=0;i<d.length;i+=4){
+    const r=d[i], gg=d[i+1], b=d[i+2];
+    const l = r*0.3 + gg*0.59 + b*0.11, sat = Math.max(r,gg,b) - Math.min(r,gg,b);
+    const v = (l < 175 && sat < 45) ? 0 : 255;
+    d[i]=d[i+1]=d[i+2]=v;
+  }
+  g.putImageData(im, 0, 0);
+  return c;
+}
+// 数字のうしろに矢印が数字としてくっついたとき（例「1748」）は、ありえない値なら後ろを落とす
+function fixNum(t, max){ t = String(t).replace(/\D/g,''); while (t.length > 2 && Number(t) > max) t = t.slice(0,-1); const v = Number(t); return v >= 30 && v <= max ? v : null; }
+function okTime(h, m){ h=+h; m=+m; return h>=0 && h<=23 && m>=0 && m<=59; }
+function slotOf(h){ return h < 11 ? '朝' : (h < 17 ? '昼' : '夜'); }   // 時間帯の決め方（仮）と同じ
+// 時刻 → 記録する日と時間帯（0〜4:59 は前の日の夜）
+function placeOf(y, mo, d, hh){
+  const dt = new Date(y, mo-1, d);
+  if (hh == null) return { date: fmtDate(dt), slot: null };
+  if (hh < 5){ dt.setDate(dt.getDate()-1); return { date: fmtDate(dt), slot: '夜' }; }
+  return { date: fmtDate(dt), slot: slotOf(hh) };
+}
+
+// 「血圧記録表」の画面：日付の見出しと「時刻 上 下 脈」の行を拾う
+function parseTable(lines){
+  const now = new Date(); let y = now.getFullYear(), mo = null, d = null;
+  const recs = [];
+  lines.forEach(l=>{
+    const t = l.text.replace(/\s+/g,' ');
+    let m;
+    if ((m = t.match(/(20\d{2})\s*年/))) y = +m[1];
+    if ((m = t.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/)) && !/:/.test(t)){ mo = +m[1]; d = +m[2]; return; }
+    m = t.match(/(\d{1,2})[:：](\d{2})\D+?(\d{2,4})\D+?(\d{2,4})\D+?(\d{2,4})/);
+    let hh = null, mm = null, a, b, c;
+    if (m){ if (okTime(m[1], m[2])){ hh = +m[1]; mm = +m[2]; } a = m[3]; b = m[4]; c = m[5]; }
+    else { const n = t.match(/(\d{2,4})\D+(\d{2,4})\D+(\d{2,4})\D*$/); if (!n || !mo) return; a = n[1]; b = n[2]; c = n[3]; }
+    const sys = fixNum(a, 260), dia = fixNum(b, 170), pulse = fixNum(c, 200);
+    if (!sys || !dia || !mo) return;
+    recs.push({ y, mo, d, hh, mm, sys, dia, pulse });
+  });
+  return recs;
+}
+
+// 「ホーム」の最新値の画面：時刻の行と「bpm」の間を切り出して、もう一度読む
+async function parseHome(w, canvas, data){
+  const H = canvas.height, W = canvas.width;
+  const words = data.words;
+  const bpm = words.filter(x=>/bpm/i.test(x.text)).sort((p,q)=>q.bbox.y0-p.bbox.y0)[0];
+  if (!bpm) return null;
+  const tm = words.filter(x=>/\d{1,2}:\d{2}/.test(x.text) && x.bbox.y0 > H*0.06 && x.bbox.y1 < bpm.bbox.y0)
+                  .sort((p,q)=>q.bbox.y0-p.bbox.y0)[0];
+  const top = tm ? tm.bbox.y1 + 4 : Math.max(0, bpm.bbox.y0 - 420);
+  const rect = { left: Math.round(W*0.4), top, width: Math.round(W*0.6), height: Math.max(40, bpm.bbox.y0 - top) };
+  await w.setParameters({ tessedit_pageseg_mode: '6', tessedit_char_whitelist: '0123456789/' });
+  const r2 = (await w.recognize(canvas, { rectangle: rect })).data;
+  await w.setParameters({ tessedit_pageseg_mode: '3', tessedit_char_whitelist: '' });
+  const ls = r2.lines.map(l=>l.text.replace(/\s/g,'')).filter(Boolean);
+  const bpLine = ls.find(t=>/\d{2,3}\/\d{2,3}/.test(t));
+  if (!bpLine) return null;
+  const m = bpLine.match(/(\d{2,4})\/(\d{2,4})/);
+  const pl = ls.slice(ls.indexOf(bpLine)+1).find(t=>/^\d{2,3}$/.test(t));
+  const out = { sys: fixNum(m[1], 260), dia: fixNum(m[2], 170), pulse: pl ? fixNum(pl, 200) : null, hh: null, mm: null, mo: null, d: null, y: new Date().getFullYear() };
+  if (tm){
+    const lineTxt = data.lines.find(l=>l.words.includes(tm));
+    const s = (lineTxt ? lineTxt.text : tm.text);
+    let k = s.match(/(\d{1,2})\/(\d{1,2})/); if (k){ out.mo = +k[1]; out.d = +k[2]; }
+    k = s.match(/(\d{1,2}):(\d{2})/); if (k && okTime(k[1], k[2])){ out.hh = +k[1]; out.mm = +k[2]; }
+  }
+  return out;
+}
+
+// 同じ日・同じ時間帯に何回もあるとき：その時間帯の最初の測定を使う。
+// ただし10分以内に測り直していたら、測り直した方（最後）を使う（仮）
+function pickInGroup(list){
+  const s = list.filter(r=>r.hh!=null).sort((a,b)=> (a.hh*60+a.mm) - (b.hh*60+b.mm));
+  if (!s.length) return list[0];
+  // 0〜4時台は前の日の夜の続きとして、24時を足して並べる
+  const t = r => (r.hh < 5 ? r.hh + 24 : r.hh)*60 + r.mm;
+  s.sort((a,b)=> t(a)-t(b));
+  let pick = s[0];
+  for (let i=1;i<s.length;i++){ if (t(s[i]) - t(s[i-1]) <= 10) pick = s[i]; else break; }
+  return pick;
+}
+
+let ocrGroups = [];   // 記録表を読んだときの候補（日・時間帯ごと）
+async function readShot(file){
+  const sheet = $('ocrSheet');
+  $('ocrImg').src = URL.createObjectURL(file);
+  $('ocrOne').style.display = 'block'; $('ocrList').style.display = 'none'; $('ocrList').innerHTML = ''; ocrGroups = [];
+  ['oSys','oDia','oPulse'].forEach(k=> $(k).value = '');
+  const ns = nowSlot(); $('oDate').value = ns.date.replace(/\//g,'-'); $('oSlot').value = ns.slot;
+  $('ocrMsg').className = 'ocrMsg'; $('ocrMsg').textContent = '読み取っています…（はじめての時は30秒ほど）';
+  sheet.classList.add('show');
+  try{
+    const [w, canvas] = await Promise.all([getOcr(), prepImage(file)]);
+    await w.setParameters({ tessedit_pageseg_mode: '3', tessedit_char_whitelist: '' });
+    const { data } = await w.recognize(canvas);
+    const recs = parseTable(data.lines);
+    if (recs.length >= 2) return showTable(recs);
+    const one = (await parseHome(w, canvas, data)) || recs[0] || null;
+    if (!one || !one.sys || !one.dia){
+      $('ocrMsg').className = 'ocrMsg bad'; $('ocrMsg').textContent = 'うまく読めませんでした。数字を手で入れてください。'; return;
+    }
+    $('oSys').value = one.sys; $('oDia').value = one.dia; if (one.pulse) $('oPulse').value = one.pulse;
+    if (one.mo && one.d){
+      const pl = placeOf(one.y, one.mo, one.d, one.hh);
+      $('oDate').value = pl.date.replace(/\//g,'-'); if (pl.slot) $('oSlot').value = pl.slot;
+    }
+    $('ocrMsg').className = 'ocrMsg';
+    $('ocrMsg').textContent = '測った時刻：' + (one.hh!=null ? (one.mo? one.mo+'/'+one.d+' ' : '') + one.hh+':'+pad(one.mm) : '読めませんでした（日付と時間帯を確かめてください）');
+  }catch(e){
+    $('ocrMsg').className = 'ocrMsg bad'; $('ocrMsg').textContent = '読み取りできませんでした（' + (e.message||e) + '）。数字を手で入れてください。';
+  }
+}
+
+// 記録表：日・時間帯ごとに1つ選ぶ形で見せる。スプシに入っている回は「入れない」にしておく
+async function showTable(recs){
+  const groups = {};
+  recs.forEach(r=>{
+    const pl = placeOf(r.y, r.mo, r.d, r.hh);
+    if (!pl.slot) return;
+    const k = pl.date + ' ' + pl.slot;
+    (groups[k] = groups[k] || { date: pl.date, slot: pl.slot, list: [] }).list.push(r);
+  });
+  const order = { '朝':0, '昼':1, '夜':2 };
+  ocrGroups = Object.values(groups).sort((a,b)=> a.date===b.date ? order[b.slot]-order[a.slot] : (a.date < b.date ? 1 : -1));
+  $('ocrMsg').textContent = 'スプシの記録と比べています…';
+  const days = {};
+  for (const g of ocrGroups){
+    if (!(g.date in days)){ try { days[g.date] = await call('tbGetDay', g.date); } catch(e){ days[g.date] = null; } }
+    const row = days[g.date] && days[g.date].rows[g.slot];
+    g.done = row && row.sys ? row.sys + '/' + row.dia : '';
+    g.missing = !days[g.date];
+    g.pick = (g.done || g.missing) ? -1 : g.list.indexOf(pickInGroup(g.list));
+  }
+  $('ocrOne').style.display = 'none'; $('ocrList').style.display = 'block';
+  let h = '';
+  ocrGroups.forEach((g, gi)=>{
+    const [yy,mm,dd] = g.date.split('/').map(Number);
+    h += '<div class="grp"><div class="gh">'+mm+'/'+dd+'（'+WD[new Date(yy,mm-1,dd).getDay()]+'）'+g.slot
+       + (g.done ? '<span class="gdone">スプシに入力済み '+g.done+'</span>' : '') + (g.missing ? '<span class="gdone">スプシに行がありません</span>' : '') + '</div>';
+    g.list.forEach((r, ri)=>{
+      h += '<label class="opt"><input type="radio" name="g'+gi+'" value="'+ri+'"'+(g.pick===ri?' checked':'')+(g.missing?' disabled':'')+'>'
+         + '<span>'+(r.hh!=null ? r.hh+':'+pad(r.mm) : '時刻？')+'</span><b>'+r.sys+' / '+r.dia+'</b><span>脈拍 '+(r.pulse||'—')+'</span></label>';
+    });
+    h += '<label class="opt none"><input type="radio" name="g'+gi+'" value="-1"'+(g.pick===-1?' checked':'')+'><span>入れない</span></label></div>';
+  });
+  $('ocrList').innerHTML = h;
+  const n = ocrGroups.filter(g=>g.pick>=0).length;
+  $('ocrMsg').className = 'ocrMsg';
+  $('ocrMsg').textContent = recs.length+'回分を読みました。スプシにまだない '+n+' 回分に印を付けています。数字が違うときは「入れない」にして、記録の画面で直してください。';
+}
+
+async function saveShot(){
+  if (ocrGroups.length) return saveTable();
+  const sys = $('oSys').value.trim(), dia = $('oDia').value.trim(), pulse = $('oPulse').value.trim();
+  if (!sys || !dia){ alert('上と下を入れてください'); return; }
+  const date = $('oDate').value.replace(/-/g,'/'), slot = $('oSlot').value;
+  busy(true, '読み込み中…');
+  try{
+    const day = (data && data.date === date) ? data : await call('tbGetDay', date);
+    const r = day.rows[slot] || {};
+    busy(false);
+    if (r.sys && !confirm(shortDate(date)+' '+slot+' にはもう '+r.sys+'/'+r.dia+' が入っています。上書きしますか？')) return;
+    busy(true);
+    const f = { sys: Number(sys), dia: Number(dia) }; if (pulse) f.pulse = Number(pulse);
+    const res = await call('tbSave', date, slot, f);
+    $('ocrSheet').classList.remove('show');
+    data = null; home = null; pocket = null;
+    await switchTo(date, slot);
+    const a = (res.rows[slot]||{}).alert;
+    toast(shortDate(date)+' '+slot+' に記録しました' + (a ? '　'+a : ''));
+  }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
+  busy(false);
+}
+async function saveTable(){
+  const todo = [];
+  ocrGroups.forEach((g, gi)=>{
+    const el = document.querySelector('input[name="g'+gi+'"]:checked');
+    const ri = el ? Number(el.value) : -1;
+    if (ri >= 0) todo.push({ g, r: g.list[ri] });
+  });
+  if (!todo.length){ $('ocrSheet').classList.remove('show'); return; }
+  const over = todo.filter(t=>t.g.done);
+  if (over.length && !confirm('入力済みの '+over.length+' 回分を上書きします。よろしいですか？')) return;
+  busy(true);
+  try{
+    for (const t of todo){
+      const f = { sys: t.r.sys, dia: t.r.dia }; if (t.r.pulse) f.pulse = t.r.pulse;
+      await call('tbSave', t.g.date, t.g.slot, f);
+    }
+    $('ocrSheet').classList.remove('show');
+    data = null; home = null; pocket = null;
+    const last = todo[0].g;
+    await switchTo(last.date, last.slot);
+    toast(todo.length + ' 回分をスプシに記録しました');
+  }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
+  busy(false);
+}
+$('oCancel').onclick = ()=> $('ocrSheet').classList.remove('show');
+$('oOk').onclick = saveShot;
+$('camFile').onchange = e=>{ const f = e.target.files[0]; e.target.value = ''; if (f) readShot(f); };
+$('camBtn').onclick = ()=> $('camFile').click();
+if (window.TB_API) $('camBtn').style.display = 'block';
+// ほかのアプリの「共有」から届いた画像（sw.js が一時保存したもの）
+async function takeShared(){
+  if (!/[?&]shared=1/.test(location.search)) return;
+  history.replaceState(null, '', location.pathname);
+  try{
+    const c = await caches.open('taicho-share'); const r = await c.match('shared-image');
+    if (!r) return; await c.delete('shared-image');
+    showView('rec'); readShot(await r.blob());
+  }catch(e){ showErr('共有された画像を開けませんでした'); }
+}
+
+
 // ───── 小物 ─────
 let toastTimer;
 function toast(msg, undo){
@@ -1519,7 +1857,7 @@ async function boot(){
   if (r.stock && !r.stock.err){ stock = r.stock; renderHomeStock(stock); }
   else renderHomeStock(await ensureStock());
 }
-boot();
+boot().then(takeShared);   // 共有から届いた画像は、読み込みが済んでから読む
 </script>
 </body>
 </html>
