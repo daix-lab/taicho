@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>体調ボタン帳</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#3f7d6e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root{
+    --bg:#f6f4ef; --card:#ffffff; --ink:#2b2b2b; --sub:#6b6b6b; --line:#e4e0d8;
+    --accent:#3f7d6e; --accent-soft:#e3f0ec; --warn:#c0582f; --warn-soft:#fbe9e1;
+    --high:#b8860b; --high-soft:#fdf3d8; --blue:#3b6ea5;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;overflow-x:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Hiragino Sans","Noto Sans JP","Meiryo",sans-serif;font-size:18px;line-height:1.5;
+    word-break:auto-phrase;line-break:strict}  /* 日本語を言葉の切れ目で折り返す */
+  button{font:inherit;color:inherit;border:none;background:none;cursor:pointer}
+  input,textarea{font:inherit;color:inherit}
+  .wrap{max-width:520px;margin:0 auto;padding:0 14px 170px}
+
+  /* 上のバー */
+  header{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 14px 8px;
+    max-width:520px;margin:0 auto;border-bottom:1px solid var(--line)}
+  .dateRow{display:flex;align-items:center;justify-content:space-between}
+  .dateRow button{width:48px;height:44px;font-size:22px;color:var(--sub)}
+  .dateTxt{font-size:22px;font-weight:700;text-align:center}
+  .dateTxt small{display:block;font-size:13px;font-weight:400;color:var(--sub);line-height:1.2}
+  .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+  .slots button{height:46px;border-radius:12px;background:#ebe7df;font-size:20px;font-weight:700;color:var(--sub)}
+  .slots button.on{background:var(--accent);color:#fff}
+  .slots button .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;
+    margin-left:4px;vertical-align:middle;opacity:.8}
+
+  .status{font-size:15px;color:var(--sub);margin:10px 2px 4px;line-height:1.6}
+  .status b{color:var(--ink)}
+
+  /* カード */
+  .card{background:var(--card);border-radius:18px;padding:16px;margin-top:12px;
+    box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .card h2{margin:0 0 12px;font-size:17px;color:var(--sub);font-weight:700;letter-spacing:.05em}
+
+  /* レンビマ */
+  .bigBtn{width:100%;min-height:76px;border-radius:16px;background:var(--accent-soft);
+    color:var(--accent);font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px}
+  .bigBtn.done{background:var(--accent);color:#fff}
+  .bigBtn.rest{background:#ebe7df;color:var(--sub)}
+  .bigBtn .sub{display:block;font-size:14px;font-weight:500;opacity:.9}
+  .subRow{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:15px;color:var(--sub)}
+  .linkBtn{padding:8px 4px;color:var(--blue);font-size:15px}
+  select{font:inherit;font-size:15px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:#fff}
+
+  .medRow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+  .toggle{min-height:62px;border-radius:14px;border:2px solid var(--line);background:#fff;
+    font-size:17px;font-weight:700;line-height:1.3;padding:6px}
+  .toggle small{display:block;font-size:13px;font-weight:400;color:var(--sub)}
+  .toggle.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .toggle.on small{color:var(--accent)}
+
+  .tonRow{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+  .tonRow .lbl{flex:1;font-size:17px;font-weight:700}
+  .tonRow .lbl small{display:block;white-space:nowrap;font-size:13px;font-weight:400;color:var(--sub)}
+  .round{width:56px;height:56px;border-radius:50%;background:#ebe7df;font-size:26px;font-weight:700}
+  .round.plus{background:var(--accent);color:#fff}
+  .count{min-width:44px;text-align:center;font-size:26px;font-weight:800}
+
+  /* 数字入力 */
+  .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .nums2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .num label{display:block;font-size:14px;color:var(--sub);text-align:center;margin-bottom:2px}
+  .num input{width:100%;height:64px;border-radius:14px;border:2px solid var(--line);background:#fbfaf7;
+    text-align:center;font-size:30px;font-weight:800;outline:none}
+  .num input:focus{border-color:var(--accent);background:#fff}
+  .num input.changed{border-color:var(--accent)}
+  .num .unit{font-size:12px;color:var(--sub);text-align:center}
+  .judge{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:16px;font-weight:700;display:none}
+  .judge.ok{display:block;background:var(--accent-soft);color:var(--accent)}
+  .judge.high{display:block;background:var(--high-soft);color:var(--high)}
+  .judge.warn{display:block;background:var(--warn-soft);color:var(--warn)}
+
+  /* 段階ボタン */
+  .q{margin-bottom:16px}
+  .q:last-child{margin-bottom:0}
+  .q .qt{font-size:17px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:baseline}
+  .q .qt small{font-size:13px;color:var(--sub);font-weight:400}
+  .scale{display:grid;gap:6px}
+  .scale.s5{grid-template-columns:repeat(5,1fr)}
+  .scale.s4{grid-template-columns:repeat(4,1fr)}
+  .scale.s6{grid-template-columns:repeat(6,1fr)}
+  .scale button{min-height:68px;border-radius:12px;background:#f1eee8;font-size:13px;line-height:1.25;padding:4px 2px;color:var(--sub)}
+  .scale button .f{display:block;font-size:24px;line-height:1.2}
+  .scale button.on{background:var(--accent);color:#fff}
+  .scale.pain button{font-size:22px;font-weight:800;color:var(--ink)}
+  .scale.pain button.on{color:#fff}
+
+  textarea{width:100%;min-height:84px;border-radius:14px;border:2px solid var(--line);background:#fbfaf7;
+    padding:10px 12px;font-size:18px;resize:vertical;outline:none}
+  textarea:focus{border-color:var(--accent);background:#fff}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .chips button{padding:8px 12px;border-radius:999px;background:#f1eee8;font-size:15px}
+  .already{font-size:14px;color:var(--sub);background:#faf8f3;border-radius:10px;padding:8px 10px;margin-top:8px;white-space:pre-wrap;display:none}
+
+  /* その日の記録 */
+  .log{width:100%;border-collapse:collapse;font-size:15px}
+  .log th,.log td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  .log th{width:34px;color:var(--sub);font-weight:700}
+  .log .warnTxt{color:var(--warn);font-weight:700}
+  .log .highTxt{color:var(--high);font-weight:700}
+
+  /* 保存ボタン */
+  .saveBar{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:6;padding:10px 14px;
+    background:linear-gradient(to top,var(--bg) 70%,rgba(246,244,239,0))}
+  .saveBar button{display:block;width:100%;max-width:492px;margin:0 auto;height:62px;border-radius:16px;
+    background:var(--accent);color:#fff;font-size:22px;font-weight:800;box-shadow:0 3px 10px rgba(63,125,110,.3)}
+  .saveBar button:disabled{background:#cfcac0;box-shadow:none;color:#fff}
+
+  .toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:10;background:#2b2b2b;color:#fff;
+    border-radius:14px;padding:12px 16px;font-size:16px;display:none;align-items:center;justify-content:space-between;gap:14px;
+    width:calc(100% - 28px);max-width:492px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+  .toast.show{display:flex}
+  .toast button{color:#9fd6c6;font-weight:700;font-size:16px;white-space:nowrap}
+  .loading{position:fixed;inset:0;background:rgba(246,244,239,.7);display:none;align-items:center;justify-content:center;z-index:20;font-size:18px;color:var(--sub)}
+  .loading.show{display:flex}
+  /* 降圧剤の量 */
+  .medBox{display:flex;flex-direction:column;gap:6px}
+  .doseRow{display:flex;gap:4px}
+  .doseRow button{flex:1;min-height:36px;border-radius:10px;background:#f1eee8;font-size:14px;color:var(--sub)}
+  .doseRow button.on{background:var(--accent);color:#fff;font-weight:700}
+
+  /* 頓服 */
+  .tonHead{display:flex;align-items:baseline;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+  .tonHead .lbl{font-size:17px;font-weight:700}
+  .tonHead .lbl small{font-size:13px;font-weight:400;color:var(--sub);margin-left:6px}
+  .tonHead .cnt{font-size:15px;color:var(--sub)}
+  .tonHead .cnt b{font-size:22px;color:var(--ink)}
+  .tonBtns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+  .tonBtns button{min-height:58px;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-size:16px;font-weight:700;line-height:1.25}
+  .tonBtns button small{display:block;font-size:12px;font-weight:400}
+  .tonUndo{display:block;margin:6px 0 0 auto;padding:6px 4px;font-size:14px;color:var(--blue)}
+
+  /* 下のタブ */
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:7;background:#fff;border-top:1px solid var(--line);
+    display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom)}
+  nav.tabs button{height:60px;font-size:13px;color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  nav.tabs button .ic{font-size:22px;line-height:1}
+  nav.tabs button.on{color:var(--accent);font-weight:700}
+  .view{display:none}
+  .view.on{display:block}
+  body.v-rec .saveBar{display:block}
+  .saveBar{display:none}
+  body:not(.v-rec) header{display:none}
+
+  /* ホーム・診察 */
+  .pageTitle{font-size:24px;font-weight:800;margin:16px 2px 2px}
+  .pageSub{font-size:15px;color:var(--sub);margin:0 2px}
+  .sign{border-radius:18px;padding:18px 16px;margin-top:12px}
+  .sign .big{font-size:28px;font-weight:800;line-height:1.3}
+  .sign .detail{font-size:16px;margin-top:4px}
+  .sign.ok{background:var(--accent-soft);color:var(--accent)}
+  .sign.high{background:var(--high-soft);color:#8a6408}
+  .sign.warn{background:var(--warn-soft);color:var(--warn)}
+  .sign.none{background:#ebe7df;color:var(--sub)}
+  .goBtn{display:block;width:100%;margin-top:12px;min-height:52px;border-radius:14px;background:var(--accent);color:#fff;font-size:18px;font-weight:700}
+  .goBtn.light{background:#fff;color:var(--accent);border:2px solid var(--accent)}
+  .list{list-style:none;margin:0;padding:0}
+  .list li{padding:10px 0;border-bottom:1px solid var(--line);font-size:16px}
+  .list li:last-child{border-bottom:none}
+  .list .when{display:block;font-size:14px;color:var(--sub)}
+  .list .left{float:right;font-size:14px;color:var(--accent);font-weight:700;margin-left:8px}
+  .telBtn{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;border-radius:14px;background:#f1eee8;
+    padding:8px 14px;margin-top:8px;text-decoration:none;color:var(--ink)}
+  .telBtn .ic{font-size:24px}
+  .telBtn .nm{flex:1;min-width:0;font-size:17px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+  .telBtn .nm small{display:block;font-size:13px;font-weight:400;color:var(--sub)}
+  .telBtn .no{font-size:15px;color:var(--blue);white-space:nowrap}
+  .telBtn.red{background:var(--warn-soft)}
+  .telBtn.red .nm{color:var(--warn)}
+  .note{font-size:13px;color:var(--sub);margin-top:8px;line-height:1.6}
+  .tip{font-size:17px;line-height:1.6}
+  .tip b{font-size:19px}
+  .kv{width:100%;border-collapse:collapse;font-size:15px}
+  .kv th,.kv td{text-align:left;vertical-align:top;padding:8px 4px;border-bottom:1px solid var(--line)}
+  .kv th{width:38%;color:var(--sub);font-weight:700}
+  .stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+  .stat3 div{background:#f6f4ef;border-radius:12px;padding:8px 4px;text-align:center;font-size:13px;color:var(--sub)}
+  .stat3 b{display:block;font-size:20px;color:var(--ink)}
+  .chart{width:100%;height:auto;display:block;margin-top:6px}
+  .legend{font-size:13px;color:var(--sub);margin-top:4px}
+  .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin:0 4px 0 10px;border-radius:2px}
+  .memoList li{font-size:15px}
+  .askForm textarea{min-height:70px}
+  .askForm select{width:100%;margin-top:8px;font-size:16px;padding:10px}
+  .bigText{font-size:18px}
+  .err{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:12px;margin-top:12px;display:none;font-size:16px}
+</style>
+</head>
+<body>
+<header>
+  <div class="dateRow">
+    <button id="prevDay" aria-label="前の日">◀</button>
+    <div class="dateTxt" id="dateTxt">—<small>&nbsp;</small></div>
+    <button id="nextDay" aria-label="次の日">▶</button>
+  </div>
+  <div class="slots" id="slots">
+    <button data-s="朝">朝</button><button data-s="昼">昼</button><button data-s="夜">夜</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="err" id="err"></div>
+
+<!-- ===== ホーム（案3 ほっとホーム） ===== -->
+<div class="view" id="view-home">
+  <div class="pageTitle" id="homeDate">きょう</div>
+  <div class="sign none" id="homeSign"><div class="big">読み込み中…</div></div>
+  <button class="goBtn" id="homeGo">きょうの記録をつける</button>
+
+  <section class="card">
+    <h2>お薬</h2>
+    <div class="bigText" id="homeMed">—</div>
+  </section>
+
+  <section class="card">
+    <h2>これからの予定</h2>
+    <ul class="list" id="homePlan"></ul>
+  </section>
+
+  <section class="card">
+    <h2>きょうの食べものヒント</h2>
+    <div class="tip" id="homeTip">—</div>
+    <div class="note">※腎臓のため、カリウムのとりすぎには注意（資料_食事・運動タブ 22行目）。<br>歯や口が痛いときは、やわらかく冷たいものを。</div>
+  </section>
+
+  <section class="card">
+    <h2>困ったとき</h2>
+    <ul class="list" id="homeSos"></ul>
+    <div id="homeTels"></div>
+    <div class="note" id="homeFirst"></div>
+  </section>
+</div>
+
+<!-- ===== 記録（案1 体調ボタン帳） ===== -->
+<div class="view" id="view-rec">
+  <div class="status" id="status">読み込み中…</div>
+
+  <!-- お薬 -->
+  <section class="card">
+    <h2>お薬</h2>
+    <button class="bigBtn" id="lenBtn">💊 レンビマ 飲んだ</button>
+    <div class="subRow">
+      <span>量 <select id="lenDose"></select></span>
+      <button class="linkBtn" id="restBtn">今日は休薬</button>
+    </div>
+
+    <div class="medRow">
+      <div class="medBox"><button class="toggle" id="amloBtn" data-k="amlo">アムロジピン<small>—</small></button><div class="doseRow" id="amloDose"></div></div>
+      <div class="medBox"><button class="toggle" id="enalaBtn" data-k="enala">エナラプリル<small>—</small></button><div class="doseRow" id="enalaDose"></div></div>
+    </div>
+
+    <div class="tonHead">
+      <div class="lbl">頓服<small>押すとすぐ記録</small></div>
+      <div class="cnt">この時間帯 <b id="tonCount">0</b> 回</div>
+    </div>
+    <div class="tonBtns">
+      <button data-ton="オキノーム2.5mg">オキノーム<small>2.5mg</small></button>
+      <button data-ton="オキノーム5mg">オキノーム<small>5mg</small></button>
+      <button data-ton="">ほかの薬<small>名前を入れる</small></button>
+    </div>
+    <button class="tonUndo" id="tonMinus">頓服を1回減らす</button>
+  </section>
+
+  <!-- 血圧 -->
+  <section class="card">
+    <h2>血圧・体重</h2>
+    <div class="nums">
+      <div class="num"><label>上</label><input id="sys" inputmode="numeric" pattern="[0-9]*" maxlength="3"></div>
+      <div class="num"><label>下</label><input id="dia" inputmode="numeric" pattern="[0-9]*" maxlength="3"></div>
+      <div class="num"><label>脈</label><input id="pulse" inputmode="numeric" pattern="[0-9]*" maxlength="3"></div>
+    </div>
+    <div class="judge" id="judge"></div>
+    <div class="nums2">
+      <div class="num"><label>体重 kg</label><input id="weight" inputmode="decimal" maxlength="5"></div>
+      <div class="num"><label>体温 ℃</label><input id="temp" inputmode="decimal" maxlength="4"></div>
+    </div>
+  </section>
+
+  <!-- 体調 -->
+  <section class="card">
+    <h2>体調</h2>
+    <div class="q">
+      <div class="qt">痛み <small>0 なし 〜 10 いちばん強い</small></div>
+      <div class="scale s6 pain" id="pain1"></div>
+      <div class="scale s5 pain" id="pain2" style="margin-top:6px"></div>
+    </div>
+    <div class="q">
+      <div class="qt">しびれ</div>
+      <div class="scale s5" data-sym="しびれ"></div>
+    </div>
+    <div class="q">
+      <div class="qt">口内炎・口の痛み</div>
+      <div class="scale s5" data-sym="口内炎"></div>
+    </div>
+    <div class="q">
+      <div class="qt">食欲</div>
+      <div class="scale s5" data-sym="食欲"></div>
+    </div>
+    <div class="q">
+      <div class="qt">よく眠れた？</div>
+      <div class="scale s4" id="sleep"></div>
+    </div>
+  </section>
+
+  <!-- メモ -->
+  <section class="card">
+    <h2>ひとことメモ</h2>
+    <div class="chips" id="chips"></div>
+    <textarea id="memo" placeholder="気になったこと&#10;（先生に伝えたいこと など）"></textarea>
+    <div class="already" id="already"></div>
+  </section>
+
+  <!-- その日の記録 -->
+  <section class="card">
+    <h2>この日の記録（スプシの中身）</h2>
+    <table class="log" id="log"></table>
+  </section>
+</div>
+
+<!-- ===== 診察（案2 診察ポケット） ===== -->
+<div class="view" id="view-pocket">
+  <div class="pageTitle">診察ポケット</div>
+  <div class="pageSub">この画面を先生に見せてください</div>
+
+  <section class="card">
+    <h2>最近2週間の血圧</h2>
+    <div id="pkBp"></div>
+    <svg class="chart" id="pkChart" viewBox="0 0 340 170"></svg>
+    <div class="legend"><i style="background:#c0582f"></i>上<i style="background:#3b6ea5"></i>下<i style="background:#b8b2a6;height:1px"></i>高めの線（ホームタブ B34・B35）</div>
+    <div class="stat3" id="pkStats"></div>
+  </section>
+
+  <section class="card">
+    <h2>お薬</h2>
+    <div class="bigText" id="pkLen"></div>
+    <table class="kv" id="pkMeds" style="margin-top:8px"></table>
+  </section>
+
+  <section class="card">
+    <h2>先生に聞くこと</h2>
+    <ul class="list" id="pkAsks"></ul>
+    <div class="askForm" style="margin-top:12px">
+      <textarea id="askText" placeholder="聞きたいことを入れる"></textarea>
+      <select id="askWho"></select>
+      <button class="goBtn light" id="askAdd">聞くことリストに足す</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>気になったこと（最近2週間の備考）</h2>
+    <ul class="list memoList" id="pkMemos"></ul>
+    <button class="linkBtn" id="pkMore" style="display:none">もっと見る</button>
+  </section>
+
+  <section class="card">
+    <h2>救急・初めての先生に伝えること</h2>
+    <table class="kv" id="pkFirst"></table>
+  </section>
+</div>
+</div>
+
+<nav class="tabs">
+  <button data-v="home"><span class="ic">🏠</span>ホーム</button>
+  <button data-v="rec"><span class="ic">✏️</span>記録</button>
+  <button data-v="pocket"><span class="ic">🩺</span>診察</button>
+</nav>
+
+<div class="saveBar"><button id="saveBtn" disabled>保存する</button></div>
+<div class="toast" id="toast"><span id="toastTxt"></span><button id="toastUndo" style="display:none">取り消す</button></div>
+<div class="loading" id="loading">記録しています…</div>
+
+<script>
+// ───── つなぎ先（スプシ側のURLと合言葉）─────
+// ファイルには書かない。家族に送るURLの「#」のあとに付けて渡し、スマホの中にだけ覚える。
+//   例 https://〇〇.github.io/taicho/#api=https://script.google.com/macros/s/…/exec&k=合言葉
+(function(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('api') && h.get('k')){
+    try { localStorage.setItem('tbApi', h.get('api')); localStorage.setItem('tbKey', h.get('k')); } catch(e){}
+    history.replaceState(null, '', location.pathname);   // アドレス欄から消す
+  }
+})();
+function stored(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } }
+window.TB_API = stored('tbApi');
+const APP_KEY = stored('tbKey');
+if (!window.TB_API || !APP_KEY){
+  window.addEventListener('hashchange', ()=>location.reload());   // あとからURLを開き直したとき
+  document.addEventListener('DOMContentLoaded', ()=>{
+    document.body.innerHTML = '<div style="padding:32px 20px;font-size:20px;line-height:1.7">はじめに、家族から届いた<br>URLを開いてください。<br><span style="font-size:15px;color:#6b6b6b">（URLの最後に「#api=…」が付いたもの）</span></div>';
+  });
+  throw new Error('つなぎ先が未設定');
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+const SLOTS = ['朝','昼','夜'];
+const SYM = {
+  'しびれ': [['😊','なし'],['🙂','少し'],['😐','ある'],['😣','強い'],['😫','とても 強い']],
+  '口内炎': [['😊','なし'],['🙂','少し'],['😐','ある'],['😣','痛い'],['😫','とても 痛い']],
+  '食欲':   [['😋','よく 食べた'],['🙂','ふつう'],['😐','少なめ'],['😣','少し だけ'],['😫','ほぼ 食べない']]
+};
+const CHIPS = ['顔のむくみ','足のむくみ','頭痛','吐き気','下痢','声がかすれる','首の腫れ','歯の痛み','だるい'];
+
+// ───── サーバー呼び出し（スマホでは Apps Script、手元の確認ではお試しデータ）─────
+function call(fn, ...args){
+  return new Promise((res, rej)=>{
+    if (window.TB_API){   // アプリ型（別の場所に置いた画面）から呼ぶとき
+      fetch(window.TB_API, { method:'POST', body: JSON.stringify({ fn, key: APP_KEY, args }) })
+        .then(r=>r.json()).then(j=> j.ok ? res(j.data) : rej(new Error(j.error))).catch(rej);
+    } else if (window.google && google.script && google.script.run){
+      google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej(e))[fn](APP_KEY, ...args);
+    } else {
+      window.MOCK[fn](...args).then(res, rej);
+    }
+  });
+}
+
+// ───── 状態 ─────
+let cur = { date: null, slot: null };
+let data = null;           // サーバーから来たその日のデータ
+let form = {};             // 入力中の値
+let orig = {};             // その時間帯の今の値
+let undoFn = null;
+
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const fmtDate = d => d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate());
+const WD = ['日','月','火','水','木','金','土'];
+
+// 時間帯の決め方（仮）：5時前は前の日の夜、11時前は朝、17時前は昼、それ以降は夜
+function nowSlot(){
+  const n = new Date(); const h = n.getHours();
+  const d = new Date(n);
+  if (h < 5){ d.setDate(d.getDate()-1); return { date: fmtDate(d), slot:'夜' }; }
+  return { date: fmtDate(d), slot: h < 11 ? '朝' : (h < 17 ? '昼' : '夜') };
+}
+function nowHHMM(){ const n=new Date(); return n.getHours()+':'+pad(n.getMinutes()); }
+
+// ───── 画面づくり（最初の1回）─────
+function buildStatic(){
+  // 痛み 0〜10
+  const p1 = $('pain1'), p2 = $('pain2');
+  for (let i=0;i<=10;i++){
+    const b = document.createElement('button'); b.textContent = i; b.dataset.v = i;
+    b.style.background = painColor(i, false);
+    b.onclick = ()=>{ form.pain = (form.pain === i ? '' : i); renderForm(); };
+    (i<=5 ? p1 : p2).appendChild(b);
+  }
+  // しびれ・口内炎・食欲
+  document.querySelectorAll('[data-sym]').forEach(box=>{
+    const name = box.dataset.sym;
+    SYM[name].forEach(([f,l])=>{
+      const b = document.createElement('button');
+      b.innerHTML = '<span class="f">'+f+'</span>'+l.replace(' ','<br>');
+      b.dataset.v = l.replace(' ','');  // 保存する言葉は空白なし
+      b.onclick = ()=>{ form.sym = Object.assign({}, form.sym);
+        form.sym[name] = (form.sym[name] === b.dataset.v ? '' : b.dataset.v); renderForm(); };
+      box.appendChild(b);
+    });
+  });
+  // メモのボタン
+  CHIPS.forEach(c=>{
+    const b = document.createElement('button'); b.textContent = c;
+    b.onclick = ()=>{ const t=$('memo'); t.value = t.value ? t.value + '・' + c : c; form.memo = t.value; renderSave(); };
+    $('chips').appendChild(b);
+  });
+  // 入力欄
+  ['sys','dia','pulse','weight','temp'].forEach(k=>{
+    $(k).addEventListener('input', e=>{
+      let v = e.target.value.replace(/[０-９．]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)).replace(/[^0-9.]/g,'');
+      e.target.value = v; form[k] = v; renderJudge(); renderSave(); markChanged();
+      // 3桁入ったら次の欄へ
+      if ((k==='sys'||k==='dia') && v.length===3) $(k==='sys'?'dia':'pulse').focus();
+    });
+  });
+  $('memo').addEventListener('input', e=>{ form.memo = e.target.value; renderSave(); });
+
+  // 時間帯・日付
+  document.querySelectorAll('#slots button').forEach(b=> b.onclick = ()=>switchTo(cur.date, b.dataset.s));
+  $('prevDay').onclick = ()=>shiftDay(-1);
+  $('nextDay').onclick = ()=>shiftDay(1);
+
+  // お薬
+  $('lenBtn').onclick = takeLenvima;
+  $('restBtn').onclick = restLenvima;
+  $('amloBtn').onclick = ()=>toggleMed('amlo');
+  $('enalaBtn').onclick = ()=>toggleMed('enala');
+  document.querySelectorAll('[data-ton]').forEach(b=> b.onclick = ()=>tonpuku(1, b.dataset.ton));
+  $('tonMinus').onclick = ()=>tonpuku(-1);
+  // 下のタブ
+  document.querySelectorAll('nav.tabs button').forEach(b=> b.onclick = ()=>showView(b.dataset.v));
+  $('homeGo').onclick = ()=>showView('rec');
+  $('askAdd').onclick = addAsk;
+  $('pkMore').onclick = ()=>{ memoAll = true; renderPocket(); };
+  $('saveBtn').onclick = save;
+  $('toastUndo').onclick = ()=>{ if (undoFn) undoFn(); hideToast(); };
+}
+
+function painColor(i, on){
+  if (on) return i<=3 ? '#3f7d6e' : (i<=6 ? '#b8860b' : '#c0582f');
+  return i<=3 ? '#e3f0ec' : (i<=6 ? '#fdf3d8' : '#fbe9e1');
+}
+
+// ───── 読み込み・切りかえ ─────
+function shiftDay(n){
+  const [y,m,d] = cur.date.split('/').map(Number);
+  const dt = new Date(y, m-1, d+n);
+  if (dt > new Date()) return;
+  switchTo(fmtDate(dt), cur.slot);
+}
+
+async function switchTo(date, slot){
+  if (dirty() && !confirm('保存していない入力があります。切りかえますか？')) return;
+  const needLoad = !data || data.date !== date;
+  cur = { date, slot };
+  if (needLoad){
+    busy(true, '読み込み中…');
+    try { data = await call('tbGetDay', date); showErr(''); }
+    catch(e){ showErr(e.message || String(e)); busy(false); return; }
+    busy(false);
+  }
+  loadForm(); renderAll();
+}
+
+function rowNow(){ return (data && data.rows[cur.slot]) || {}; }
+
+function loadForm(){
+  const r = rowNow();
+  const m = String(r.memo||'').match(/【体調】([^　]*)/);
+  const sym = {};
+  if (m) m[1].split('・').forEach(p=>{ const [k,v] = p.split(':'); if (k) sym[k]=v||''; });
+  orig = {
+    sys: str(r.sys), dia: str(r.dia), pulse: str(r.pulse), weight: str(r.weight), temp: str(r.temp),
+    amlo: r.amlo||'', enala: r.enala||'', pain: r.pain===''||r.pain==null ? '' : Number(r.pain),
+    sleep: r.sleep||'', sym
+  };
+  form = JSON.parse(JSON.stringify(orig)); form.memo = '';
+  ['sys','dia','pulse','weight','temp'].forEach(k=> $(k).value = form[k]);
+  $('memo').value = '';
+}
+const str = v => (v===''||v==null) ? '' : String(v).replace(/[^0-9.]/g,'');
+
+// ───── 表示 ─────
+function renderAll(){ renderHeader(); renderMeds(); renderForm(); renderJudge(); renderLog(); renderSave(); markChanged(); }
+
+function renderHeader(){
+  const [y,m,d] = cur.date.split('/').map(Number);
+  const dt = new Date(y,m-1,d);
+  const today = fmtDate(new Date()) === cur.date;
+  $('dateTxt').innerHTML = m+'/'+d+'（'+WD[dt.getDay()]+'）<small>'+(today?'きょう':'&nbsp;')+'</small>';
+  $('nextDay').style.visibility = today ? 'hidden' : 'visible';
+  document.querySelectorAll('#slots button').forEach(b=>{
+    const s=b.dataset.s, r=data.rows[s]||{};
+    const has = r.sys || r.weight || r.memo || r.pain!=='' && r.pain!=null || r.tonpuku;
+    b.className = s===cur.slot ? 'on' : '';
+    b.innerHTML = s + (has ? '<span class="dot"></span>' : '');
+  });
+  const L = data.last || {};
+  const parts = [];
+  if (data.days) parts.push('レンビマ <b>'+data.days.replace('服用','服用 ')+'</b>');
+  if (L.bp) parts.push('前回の血圧 <b>'+L.bp.sys+'/'+L.bp.dia+'</b>（'+L.bp.date.replace(/^\d{4}\//,'')+' '+L.bp.slot+'）');
+  $('status').innerHTML = parts.join('<br>') || '&nbsp;';
+}
+
+function renderMeds(){
+  const rows = data.rows, ch = data.choices || {}, L = data.last || {};
+  // 量の選択肢
+  const sel = $('lenDose');
+  const doses = (ch.lenvima||[]).filter(v=>/^服用/.test(v));
+  const todayDose = SLOTS.map(s=>(rows[s]||{}).lenvima).find(v=>/^服用/.test(v||''));
+  const def = todayDose || L.lenvimaDose || doses[0] || '服用(8mg)';
+  sel.innerHTML = doses.map(v=>'<option'+(v===def?' selected':'')+'>'+v+'</option>').join('');
+
+  const took = SLOTS.map(s=>({s, t:(rows[s]||{}).time})).find(x=>x.t);
+  const allRest = SLOTS.every(s=>(rows[s]||{}).lenvima==='休薬');
+  const b = $('lenBtn');
+  if (took){
+    b.className='bigBtn done';
+    b.innerHTML='✓ レンビマ 飲みました<span class="sub">'+took.s+' '+took.t+(rowNow().since&&took.s===cur.slot?'（前回から '+rowNow().since+'）':'')+'</span>';
+    b.style.flexDirection='column'; b.style.gap='0';
+  } else if (allRest){
+    b.className='bigBtn rest'; b.innerHTML='今日は休薬<span class="sub">飲んだときは押して記録</span>';
+    b.style.flexDirection='column'; b.style.gap='0';
+  } else {
+    b.className='bigBtn'; b.innerHTML='💊 レンビマ 飲んだ'; b.style.flexDirection=''; b.style.gap='';
+  }
+  $('restBtn').style.visibility = allRest ? 'hidden' : 'visible';
+
+  ['amlo','enala'].forEach(k=>{
+    const el = $(k+'Btn'), v = form[k];
+    const name = k==='amlo' ? 'アムロジピン' : 'エナラプリル';
+    const sel = v || medDose[k] || L[k] || (ch[k]||[])[0] || '';
+    const dose = doseTxt(sel);
+    el.className = 'toggle' + (v ? ' on' : '');
+    el.innerHTML = (v ? '✓ ' : '') + name + '<small>' + (v ? dose+' 飲んだ' : dose+'・押して記録') + '</small>';
+    // 量のボタン（スプシのプルダウンの中身。2.5と5.0を先に出す）
+    const box = $(k+'Dose');
+    const opts = (ch[k]||[]).length ? ch[k] : ['服用（2.5mg）','服用（5.0mg）'];
+    box.innerHTML = '';
+    opts.slice(0,4).forEach(o=>{
+      const b = document.createElement('button'); b.textContent = doseTxt(o);
+      b.className = o===sel ? 'on' : '';
+      b.onclick = ()=>{ medDose[k] = o; if (form[k]) form[k] = o; renderMeds(); renderSave(); };
+      box.appendChild(b);
+    });
+  });
+  $('tonCount').textContent = Number(rowNow().tonpuku)||0;
+  $('tonMinus').style.visibility = Number(rowNow().tonpuku)>0 ? 'visible' : 'hidden';
+}
+
+function renderForm(){
+  document.querySelectorAll('#pain1 button,#pain2 button').forEach(b=>{
+    const on = form.pain !== '' && Number(b.dataset.v) === form.pain;
+    b.classList.toggle('on', on);
+    b.style.background = painColor(Number(b.dataset.v), on);
+  });
+  document.querySelectorAll('[data-sym]').forEach(box=>{
+    const v = (form.sym||{})[box.dataset.sym];
+    box.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.v===v));
+  });
+  const sl = $('sleep');
+  if (!sl.childElementCount){
+    const opts = (data.choices && data.choices.sleep && data.choices.sleep.length) ? data.choices.sleep : ['◎','○','△','×'];
+    const lbl = {'◎':'よく眠れた','○':'ふつう','△':'あまり','×':'眠れない'};
+    opts.forEach(o=>{ const b=document.createElement('button'); b.dataset.v=o;
+      b.innerHTML='<span class="f">'+o+'</span>'+(lbl[o]||''); b.onclick=()=>{ form.sleep = form.sleep===o?'':o; renderForm(); };
+      sl.appendChild(b); });
+  }
+  sl.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.v===form.sleep));
+  const r = rowNow();
+  const a = $('already');
+  if (r.memo){ a.style.display='block'; a.textContent = 'すでに入っている備考：\n' + r.memo; } else a.style.display='none';
+  renderSave();
+}
+
+// 目安：ホームタブ B32〜B35 の基準（O列アラートと同じ）。保存後はスプシのO列をそのまま表示する
+function renderJudge(){
+  const j = $('judge'), s = Number(form.sys), d = Number(form.dia);
+  const saved = rowNow().alert;
+  if (!changedBP() && saved){ j.className='judge '+(saved.indexOf('重要')>=0?'warn':'high'); j.textContent = saved; return; }
+  if (!changedBP() && orig.sys){ j.className='judge ok'; j.textContent='いつも通りの範囲'; return; }
+  const L = data.limits;
+  if (L && s && d && s >= 60 && d >= 30){
+    const side = (a,b)=> a&&b ? '(上下)' : (a ? '(上)' : '(下)');
+    if (s>=L.jh || d>=L.jl){ j.className='judge warn'; j.textContent='⚠️【重要】受診検討'+side(s>=L.jh, d>=L.jl)+'　保存前の目安'; return; }
+    if (s>=L.th || d>=L.tl){ j.className='judge high'; j.textContent='⚠️高め'+side(s>=L.th, d>=L.tl)+'　保存前の目安'; return; }
+    j.className='judge ok'; j.textContent='いつも通りの範囲'; return;
+  }
+  j.className='judge'; j.textContent='';
+}
+function changedBP(){ return ['sys','dia','pulse'].some(k=>form[k]!==orig[k]); }
+
+function renderLog(){
+  const t = $('log'); let h = '';
+  SLOTS.forEach(s=>{
+    const r = data.rows[s]; if (!r) return;
+    const cells = [];
+    if (r.sys) cells.push(r.sys+'/'+r.dia+(r.pulse?' 脈'+r.pulse:''));
+    if (r.alert) cells.push('<span class="'+(r.alert.indexOf('重要')>=0?'warnTxt':'highTxt')+'">'+esc(r.alert)+'</span>');
+    if (r.weight!=='' && r.weight!=null) cells.push(r.weight+'kg');
+    if (r.temp!=='' && r.temp!=null) cells.push(r.temp+'℃');
+    if (r.time) cells.push('レンビマ '+r.time);
+    else if (r.lenvima==='休薬') cells.push('休薬');
+    const meds = [r.amlo&&'アムロ', r.enala&&'エナラ'].filter(Boolean);
+    if (meds.length) cells.push(meds.join('・'));
+    if (r.pain!=='' && r.pain!=null) cells.push('痛み'+r.pain);
+    if (r.tonpuku) cells.push('頓服'+r.tonpuku+'回');
+    if (r.sleep) cells.push('睡眠'+r.sleep);
+    if (r.memo) cells.push('<br><span style="color:var(--sub)">'+esc(r.memo)+'</span>');
+    const memoCell = cells.length && cells[cells.length-1].indexOf('<br>')===0 ? cells.pop() : '';
+    h += '<tr><th>'+s+'</th><td>'+(cells.map(c=>'<span style="white-space:nowrap">'+c+'</span>').join('　')+memoCell||'<span style="color:#bbb">まだなし</span>')+'</td></tr>';
+  });
+  t.innerHTML = h;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function markChanged(){ ['sys','dia','pulse','weight','temp'].forEach(k=> $(k).classList.toggle('changed', form[k]!==orig[k])); }
+
+function diff(){
+  const f = {};
+  ['sys','dia','pulse','weight','temp'].forEach(k=>{ if (form[k]!==orig[k]) f[k] = form[k]==='' ? '' : Number(form[k]); });
+  ['amlo','enala','sleep'].forEach(k=>{ if (form[k]!==orig[k]) f[k] = form[k]; });
+  if (form.pain!==orig.pain) f.pain = form.pain;
+  const symTxt = o => Object.keys(SYM).filter(k=>o&&o[k]).map(k=>k+':'+o[k]).join('・');
+  if (symTxt(form.sym)!==symTxt(orig.sym)) f.symptoms = symTxt(form.sym);
+  if (form.memo && form.memo.trim()) f.memo = form.memo.trim();
+  return f;
+}
+function dirty(){ return data && Object.keys(diff()).length > 0; }
+function renderSave(){
+  const n = data ? Object.keys(diff()).length : 0;
+  $('saveBtn').disabled = n===0;
+  $('saveBtn').textContent = n ? '保存する（'+cur.slot+'）' : '保存済み';
+}
+
+// ───── 操作 ─────
+const medDose = {};   // 量のボタンで選んだ量
+const doseTxt = v => String(v||'').replace(/^服用[（(]|[)）]$/g,'').replace(/\.0mg/,'mg');
+function toggleMed(k){
+  const ch = data.choices||{}, L = data.last||{};
+  form[k] = form[k] ? '' : (medDose[k] || L[k] || (ch[k]||[])[0] || '服用（2.5mg）');
+  renderMeds(); renderSave();
+}
+
+async function save(){
+  const f = diff(); if (!Object.keys(f).length) return;
+  if ((f.sys!==undefined || f.dia!==undefined) && ((form.sys && !form.dia) || (!form.sys && form.dia))){
+    if (!confirm('上と下のどちらかが空です。このまま保存しますか？')) return;
+  }
+  busy(true);
+  try{
+    data = await call('tbSave', cur.date, cur.slot, f);
+    loadForm(); renderAll(); showErr(''); home = null; pocket = null;
+    const a = rowNow().alert;
+    toast(a ? '保存しました　' + a : '保存しました');
+  }catch(e){ showErr('保存できませんでした：' + (e.message||e)); }
+  busy(false);
+}
+
+async function takeLenvima(){
+  const took = SLOTS.find(s=>(data.rows[s]||{}).time);
+  if (took && !confirm('すでに '+took+' に記録があります。今の時刻で記録し直しますか？')) return;
+  const before = {}; SLOTS.forEach(s=>{ const r=data.rows[s]; if (r) before[s]={lenvima:r.lenvima, time:r.time}; });
+  // 今日の今の時間帯なら今の時刻、それ以外は時刻を聞く
+  let t = nowHHMM();
+  const ns = nowSlot();
+  if (!(ns.date===cur.date && ns.slot===cur.slot)){
+    t = prompt('飲んだ時刻を入れてください（例 11:30）', ''); if (!t) return;
+    t = t.replace(/[０-９：]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0));
+    if (!/^\d{1,2}:\d{2}$/.test(t)){ alert('「11:30」の形で入れてください'); return; }
+  }
+  busy(true);
+  try{
+    data = await call('tbTakeLenvima', cur.date, cur.slot, $('lenDose').value, t);
+    renderAll();
+    toast('レンビマ '+t+' で記録しました', async ()=>{ busy(true);
+      try{ data = await call('tbUndoLenvima', cur.date, before); renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
+  }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
+  busy(false);
+}
+
+async function restLenvima(){
+  if (!confirm('この日を「休薬」にしますか？（朝・昼・夜すべて）')) return;
+  const before = {}; SLOTS.forEach(s=>{ const r=data.rows[s]; if (r) before[s]={lenvima:r.lenvima, time:r.time}; });
+  busy(true);
+  try{
+    data = await call('tbRestLenvima', cur.date); renderAll();
+    toast('休薬で記録しました', async ()=>{ busy(true);
+      try{ data = await call('tbUndoLenvima', cur.date, before); renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
+  }catch(e){ showErr(e.message||e); }
+  busy(false);
+}
+
+// 頓服：Q列の回数を1足し、備考に「15:30 オキノーム5mg」を足す
+const tonLog = {};   // この画面で足した備考の文（減らすときに消す）
+async function tonpuku(delta, name){
+  const key = cur.date+cur.slot;
+  if (delta<0){
+    if (!(Number(rowNow().tonpuku)>0)) return;
+    const last = (tonLog[key]||[]).slice(-1)[0] || '';
+    if (!confirm('頓服を1回減らしますか？' + (last ? '\n（備考の「'+last+'」も消します）' : '\n（備考の文はそのまま残ります）'))) return;
+    busy(true);
+    try{
+      data = await call('tbTonpuku', cur.date, cur.slot, -1, '', last);
+      if (last) tonLog[key].pop();
+      renderMeds(); renderLog(); renderHeader(); renderForm();
+      toast('頓服を1回減らしました');
+    }catch(e){ showErr(e.message||e); }
+    busy(false);
+    return;
+  }
+  if (name === ''){ name = prompt('飲んだ薬の名前（例 プレガバリン、ロキソニン）', ''); if (!name) return; name = name.trim(); }
+  const isNow = nowSlot().date===cur.date && nowSlot().slot===cur.slot;
+  const memo = (isNow ? nowHHMM()+' ' : '') + name;
+  busy(true);
+  try{
+    data = await call('tbTonpuku', cur.date, cur.slot, 1, memo, '');
+    (tonLog[key] = tonLog[key] || []).push(memo);
+    renderMeds(); renderLog(); renderHeader(); renderForm();
+    toast(memo + ' を記録しました', async ()=>{ busy(true);
+      try{ data = await call('tbTonpuku', cur.date, cur.slot, -1, '', memo); tonLog[key].pop(); renderMeds(); renderLog(); renderHeader(); renderForm(); }
+      catch(e){ showErr(e.message||e); } busy(false); });
+  }catch(e){ showErr(e.message||e); }
+  busy(false);
+}
+
+// ───── 画面の切りかえ ─────
+let view = 'rec', home = null, pocket = null, memoAll = false;
+function showView(v){
+  view = v; hideToast();
+  document.body.className = 'v-' + v;
+  document.querySelectorAll('.view').forEach(el=> el.classList.toggle('on', el.id === 'view-'+v));
+  document.querySelectorAll('nav.tabs button').forEach(b=> b.classList.toggle('on', b.dataset.v===v));
+  window.scrollTo(0,0);
+  if (v === 'home') loadHome();
+  if (v === 'pocket') loadPocket();
+}
+
+// ───── 案3 ほっとホーム ─────
+async function loadHome(){
+  if (!home) busy(true, '読み込み中…');
+  try { home = await call('tbGetHome'); showErr(''); renderHome(); }
+  catch(e){ showErr(e.message||String(e)); }
+  busy(false);
+}
+function bpLevel(sys, dia, L){
+  if (!L || !sys) return null;
+  if (sys>=L.jh || dia>=L.jl) return 'warn';
+  if (sys>=L.th || dia>=L.tl) return 'high';
+  return 'ok';
+}
+const shortDate = s => { const m = String(s).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? Number(m[2])+'/'+Number(m[3]) : s; };
+function renderHome(){
+  const h = home, L = h.limits;
+  const [y,m,d] = h.today.split('/').map(Number); const dt = new Date(y,m-1,d);
+  $('homeDate').textContent = m+'/'+d+'（'+WD[dt.getDay()]+'）のようす';
+  const sg = $('homeSign');
+  const lt = h.latest;
+  if (!h.todayRec.bp){
+    sg.className = 'sign none';
+    sg.innerHTML = '<div class="big">きょうは まだ<br>測っていません</div>' +
+      (lt ? '<div class="detail">前回 '+shortDate(lt.date)+' '+lt.slot+'　'+lt.sys+' / '+lt.dia+'</div>' : '');
+    $('homeGo').textContent = '血圧を記録する';
+  } else {
+    const lv = bpLevel(lt.sys, lt.dia, L);
+    const word = { ok:'いつも通り', high:'少し高め', warn:'高め' }[lv];
+    const more = { ok:'このまま記録を続けましょう',
+      high:'少し休んで、時間をおいてもう一度測ってみましょう',
+      warn:'横になって休み、30分ほどしてもう一度測りましょう。<br>頭痛・胸の痛み・息苦しさがあれば病院へ電話' }[lv];
+    sg.className = 'sign ' + lv;
+    sg.innerHTML = '<div class="big">'+word+'</div><div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈 '+lt.pulse:'')+'</div><div class="detail">'+more+'</div>';
+    $('homeGo').textContent = 'きょうの記録をつける';
+  }
+  const tr = h.todayRec;
+  $('homeMed').innerHTML = tr.time ? '✓ レンビマ きょう '+tr.time+' に飲みました' + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : '')
+    : (tr.lenvima==='休薬' ? 'きょうは休薬日です' : 'レンビマ：きょうはまだ記録がありません' + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : ''));
+  $('homePlan').innerHTML = (h.plan||[]).map(p=>'<li><span class="left">'+esc(p.left)+'</span><span class="when">'+esc(shortDate(p.date))+'</span>'+esc(p.what)+'</li>').join('') || '<li>近い予定はありません</li>';
+  const foods = h.foods||[];
+  if (foods.length){ const f = foods[(y*372+m*31+d) % foods.length]; $('homeTip').innerHTML = '<b>'+esc(f.food)+'</b><br>'+esc(f.point); }
+  // 困ったとき（目安は仮。主治医に確認して直す）
+  const sos = [
+    '血圧が <b>180 / 110 以上</b><br>（休んでも下がらない）',
+    '<b>ひどい頭痛</b>・<b>胸の痛み</b>・<b>息苦しさ</b><br>など、これまでにない症状',
+    '<b>片方の足だけ急に</b><br>腫れる・痛む・赤い・熱い',
+    '飲み込みにくい・むせる',
+    '体重が 2〜3日で <b>1kg 以上</b> 増えた<br>（むくみ）'
+  ];
+  $('homeSos').innerHTML = sos.map(t=>'<li>'+t+'</li>').join('') + '<li style="font-size:13px;color:var(--sub)">上の目安は仮です。こんなときは病院に電話で相談。</li>';
+  const tels = (h.tels||[]).map(t=>'<a class="telBtn" href="tel:'+t.tel.replace(/-/g,'')+'"><span class="ic">📞</span><span class="nm">'+esc(t.name.replace(/^埼玉医科大学(?=国際)/,''))+(t.sub?'<small>'+esc(t.sub)+'</small>':'')+'</span><span class="no">'+esc(t.tel)+'</span></a>').join('');
+  $('homeTels').innerHTML = tels + '<a class="telBtn red" href="tel:119"><span class="ic">🚑</span><span class="nm">救急車 119</span><span class="no">119</span></a>';
+  const ft = (h.firstTell||[])[0];
+  $('homeFirst').innerHTML = ft ? '救急では最初に：<b>'+esc(ft[0])+'</b><br>'+esc(ft[1]) : '';
+}
+
+// ───── 案2 診察ポケット ─────
+async function loadPocket(){
+  if (!pocket) busy(true, '読み込み中…');
+  try { pocket = await call('tbGetPocket'); showErr(''); renderPocket(); }
+  catch(e){ showErr(e.message||String(e)); }
+  busy(false);
+}
+function avg(a){ return a.length ? Math.round(a.reduce((x,y)=>x+y,0)/a.length) : null; }
+function renderPocket(){
+  const P = pocket, L = P.limits || {th:135, tl:85};
+  const [y,m,d] = P.today.split('/').map(Number);
+  const dayKey = dt => fmtDate(dt);
+  const days = []; for (let i=13;i>=0;i--) days.push(dayKey(new Date(y,m-1,d-i)));
+  const prevFrom = dayKey(new Date(y,m-1,d-27));
+  const recent = P.records.filter(r=>r.date>=days[0]);
+  const before = P.records.filter(r=>r.date>=prevFrom && r.date<days[0]);
+  const bpOf = list => ({ s: avg(list.filter(r=>r.sys).map(r=>r.sys)), d: avg(list.filter(r=>r.dia).map(r=>r.dia)) });
+  const a1 = bpOf(recent), a0 = bpOf(before);
+  $('pkBp').innerHTML = '<div class="bigText">平均 <b style="font-size:24px">'+(a1.s||'—')+' / '+(a1.d||'—')+'</b></div>'
+    + '<div class="note" style="margin-top:2px">その前の2週間は '+(a0.s||'—')+' / '+(a0.d||'—')+'</div>';
+  // グラフ（1日の平均）
+  const pts = days.map(dk=>{ const l = recent.filter(r=>r.date===dk); return { dk, s: avg(l.filter(r=>r.sys).map(r=>r.sys)), d: avg(l.filter(r=>r.dia).map(r=>r.dia)) }; });
+  const W=340,H=170,l=30,r=8,t=8,b=22, lo=50, hi=200;
+  const X = i => l + i*(W-l-r)/13, Y = v => t + (hi-v)*(H-t-b)/(hi-lo);
+  let g = '';
+  [60,100,140,180].forEach(v=>{ g += '<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#eee"/><text x="'+(l-4)+'" y="'+(Y(v)+4)+'" font-size="10" text-anchor="end" fill="#999">'+v+'</text>'; });
+  [L.th, L.tl].forEach(v=>{ g += '<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#b8b2a6" stroke-dasharray="4 3"/>'; });
+  const line = (k,c)=>{ let path='', dots=''; pts.forEach((p,i)=>{ if (p[k]==null) return; path += (path?'L':'M')+X(i)+','+Y(p[k]); dots += '<circle cx="'+X(i)+'" cy="'+Y(p[k])+'" r="3" fill="'+c+'"/>'; }); return '<path d="'+path+'" fill="none" stroke="'+c+'" stroke-width="2"/>'+dots; };
+  g += line('s','#c0582f') + line('d','#3b6ea5');
+  pts.forEach((p,i)=>{ if (i%3===1 || i===13){ const [,mm,dd]=p.dk.split('/'); g += '<text x="'+X(i)+'" y="'+(H-6)+'" font-size="10" text-anchor="'+(i===13?'end':'middle')+'" fill="#999">'+Number(mm)+'/'+Number(dd)+'</text>'; } });
+  $('pkChart').innerHTML = g;
+  // 数字3つ
+  const juu = recent.filter(r=>/重要/.test(r.alert)).length;
+  const ton = recent.reduce((x,r)=>x+(r.tonpuku||0),0);
+  const ws = P.records.filter(r=>r.weight!=null);
+  const wNow = ws.length ? ws[ws.length-1] : null;
+  const wOld = ws.filter(r=>r.date<=days[0]).slice(-1)[0];
+  const wTxt = wNow ? wNow.weight+'kg' + (wOld ? '<small style="display:block;font-size:12px">2週前 '+wOld.weight+'</small>' : '') : '—';
+  $('pkStats').innerHTML = '<div>【重要】の回数<b>'+juu+'回</b></div><div>頓服（2週間）<b>'+ton+'回</b></div><div>体重<b>'+wTxt+'</b></div>';
+  // お薬
+  const lastDays = P.records.map(r=>r.days).filter(Boolean).slice(-1)[0] || '';
+  const lastLen = P.records.map(r=>r.lenvima).filter(v=>/^服用/.test(v)).slice(-1)[0] || '';
+  $('pkLen').innerHTML = 'レンビマ <b>'+esc(doseTxt(lastLen)||'—')+'</b>　'+esc(lastDays);
+  $('pkMeds').innerHTML = (P.meds||[]).map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+esc(r[1])+(r[2]?'<br><span style="color:var(--sub);font-size:13px">'+esc(r[2])+'</span>':'')+'</td></tr>').join('');
+  // 聞くこと
+  $('pkAsks').innerHTML = (P.asks||[]).map(a=>'<li><span class="when">'+esc(a.who||'')+(a.next?'　'+esc(shortDate(a.next))+'に聞く':'')+'</span>'+esc(a.q).replace(/\n/g,'<br>')+'</li>').join('') || '<li>いまはありません</li>';
+  const who = $('askWho');
+  if (!who.childElementCount) who.innerHTML = (P.askWho||[]).map(w=>'<option>'+esc(w)+'</option>').join('');
+  // 気になったこと
+  const memos = recent.filter(r=>r.memo).reverse();
+  const shown = memoAll ? memos : memos.slice(0,6);
+  $('pkMemos').innerHTML = shown.map(r=>'<li><span class="when">'+esc(shortDate(r.date))+' '+esc(r.slot)+(r.pain!=null?'　痛み'+r.pain:'')+'</span>'+esc(r.memo)+'</li>').join('') || '<li>ありません</li>';
+  $('pkMore').style.display = (!memoAll && memos.length>6) ? 'inline-block' : 'none';
+  // 伝えること
+  $('pkFirst').innerHTML = (P.firstTell||[]).map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('');
+}
+async function addAsk(){
+  const t = $('askText').value.trim(); if (!t) { $('askText').focus(); return; }
+  busy(true);
+  try{
+    const r = await call('tbAddAsk', t, $('askWho').value);
+    pocket.asks = r.asks; $('askText').value = ''; renderPocket();
+    toast('聞くことリスト '+r.row+'行目に足しました');
+  }catch(e){ showErr(e.message||e); }
+  busy(false);
+}
+
+// ───── 小物 ─────
+let toastTimer;
+function toast(msg, undo){
+  $('toastTxt').textContent = msg; undoFn = undo || null;
+  $('toastUndo').style.display = undo ? 'inline' : 'none';
+  $('toast').classList.add('show'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, undo ? 7000 : 3500);
+}
+function hideToast(){ $('toast').classList.remove('show'); undoFn = null; }
+function busy(on, msg){ $('loading').textContent = msg || '記録しています…'; $('loading').classList.toggle('show', on); }
+function showErr(m){ $('err').textContent = m; $('err').style.display = m ? 'block' : 'none'; }
+
+// 開いたまま時間がたったら、次に触ったときに今の時間帯へ
+document.addEventListener('visibilitychange', ()=>{
+  if (document.visibilityState!=='visible') return;
+  if (!dirty()){ const n = nowSlot(); data=null; switchTo(n.date, n.slot); }
+  if (view==='home') loadHome();
+  if (view==='pocket') loadPocket();
+});
+
+buildStatic();
+const n0 = nowSlot(); switchTo(n0.date, n0.slot);
+showView('rec');   // 開いたときは「記録」の画面
+</script>
+</body>
+</html>
