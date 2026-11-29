@@ -181,6 +181,11 @@
   .telBtn.red{background:var(--warn-soft)}
   .telBtn.red .nm{color:var(--warn)}
   .note{font-size:13px;color:var(--sub);margin-top:8px;line-height:1.6}
+  #view-home .card{background:#eaf4fb}
+  .sosItem{display:block}
+  .sosDo{display:block;margin-top:2px;color:#1f5f52;font-size:16px}
+  .sosItem details{margin-top:2px;font-size:14px;color:var(--sub)}
+  .sosItem summary{cursor:pointer;color:var(--blue)}
   .medList{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
   .medList div{font-size:15px;line-height:1.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .medList b{display:inline-block;min-width:5.6em}
@@ -1211,13 +1216,23 @@ function renderHome(){
   // 困ったとき（目安は仮。主治医に確認して直す）
   const ph = s => '<span class="ph">'+s+'</span>';
   const sos = [
-    ph('血圧が <b>180 / 110 以上</b>') + ' ' + ph('（休んでも下がらない）'),
-    ph('<b>ひどい頭痛</b>・<b>胸の痛み</b>・<b>息苦しさ</b>') + ' ' + ph('など、これまでにない症状'),
-    ph('<b>片方の足だけ急に</b>') + ' ' + ph('腫れる・痛む・赤い・熱い'),
-    ph('飲み込みにくい・むせる'),
-    ph('体重が 2〜3日で <b>1kg 以上</b> 増えた') + ph('（むくみ）')
+    { t: ph('血圧が <b>180 / 110 以上</b>') + ' ' + ph('（休んでも下がらない）'),
+      do: '横になって休み、30分後にもう一度測る。下がらなければ病院に電話。',
+      why: '血圧が高いままだと、脳や心臓に負担がかかるため（仮）。' },
+    { t: ph('<b>ひどい頭痛</b>・<b>胸の痛み</b>・<b>息苦しさ</b>') + ' ' + ph('など、これまでにない症状'),
+      do: 'すぐ 119（救急車）。ひとりで様子を見ない。',
+      why: '脳・心臓・肺の急な変化のことがあり、早い対応が必要なため（仮）。' },
+    { t: ph('<b>片方の足だけ急に</b>') + ' ' + ph('腫れる・痛む・赤い・熱い'),
+      do: '歩きまわらず休み、すぐ病院に電話。',
+      why: '足の血管に血のかたまりができている可能性があるため（仮）。' },
+    { t: ph('飲み込みにくい・むせる'),
+      do: '無理に食べたり飲んだりせず、病院に電話。',
+      why: 'むせると食べ物が肺に入り、肺炎になることがあるため（仮）。' },
+    { t: ph('体重が 2〜3日で <b>1kg 以上</b> 増えた') + ph('（むくみ）'),
+      do: '塩分を控えて、足のむくみ・血圧をみる。続くなら病院に電話。',
+      why: '水分がたまっている（むくみ）可能性があるため（仮）。' }
   ];
-  $('homeSos').innerHTML = sos.map(t=>'<li>'+t+'</li>').join('') + '<li style="font-size:13px;color:var(--sub)">上の目安は仮です。こんなときは病院に電話で相談。</li>';
+  $('homeSos').innerHTML = sos.map(s=>'<li class="sosItem">'+s.t+'<span class="sosDo">👉 '+s.do+'</span><details><summary>理由を見る</summary>'+s.why+'</details></li>').join('') + '<li style="font-size:13px;color:var(--sub)">対処と理由は仮です（主治医に確認して直す）。こんなときは病院に電話で相談。</li>';
   const tels = (h.tels||[]).map(t=>'<a class="telBtn" href="tel:'+t.tel.replace(/-/g,'')+'"><span class="ic">📞</span><span class="nm">'+esc(t.name.replace(/^埼玉医科大学(?=国際)/,''))+(t.sub?'<small>'+esc(t.sub)+'</small>':'')+'<span class="no">'+esc(t.tel)+'</span></span></a>').join('');
   $('homeTels').innerHTML = tels + '<a class="telBtn red" href="tel:119"><span class="ic">🚑</span><span class="nm">救急車 119</span></a>';
   const ft = (h.firstTell||[])[0];
