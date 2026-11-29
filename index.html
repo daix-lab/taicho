@@ -240,6 +240,34 @@
   .medRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .medBox{min-width:0}
   .toggle{padding:6px 4px}
+  /* ===== お薬の残り ===== */
+  nav.tabs{grid-template-columns:repeat(4,1fr)}
+  .stItem{border-radius:14px;padding:12px 14px;margin-top:10px;background:#f1eee8}
+  .stItem.lv-ok{background:var(--accent-soft)}
+  .stItem.lv-low{background:var(--high-soft)}
+  .stItem.lv-out{background:var(--warn-soft)}
+  .stTop{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .stName{font-size:18px;font-weight:800}
+  .stNow{font-size:14px;color:var(--sub);white-space:nowrap}
+  .stNow b{font-size:26px;color:var(--ink);margin-right:2px}
+  .stDays{font-size:16px;font-weight:700;margin-top:2px}
+  .lv-ok .stDays{color:var(--accent)}
+  .lv-low .stDays{color:#8a6408}
+  .lv-out .stDays{color:var(--warn)}
+  .lv-none .stDays{color:var(--sub);font-weight:400}
+  .stMeta{font-size:13px;color:var(--sub);margin-top:2px;text-wrap:pretty}
+  .stForm select{width:100%;font-size:18px;padding:10px;border-radius:12px}
+  .stTypes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+  .stTypes button{min-height:64px;border-radius:12px;font-size:15px;font-weight:700;line-height:1.25;padding:4px 2px;
+    background:linear-gradient(#f9f7f2,#e8e4da);--e:#d3cdc0;box-shadow:0 var(--d) 0 var(--e),inset 0 1px 0 rgba(255,255,255,.75)}
+  .stTypes button small{display:block;font-size:11px;font-weight:400;color:var(--sub)}
+  .stTypes button.on{background:linear-gradient(#5aa592,#37766a);--e:#265246;color:#fff}
+  .stTypes button.on small{color:#e3f0ec}
+  .homeStock li{display:flex;justify-content:space-between;gap:8px}
+  .homeStock .d{white-space:nowrap;font-weight:700}
+  .homeStock .low{color:#8a6408}
+  .homeStock .out{color:var(--warn)}
+
   .doseRow{gap:3px}
   .doseRow button{min-width:0;padding:0;font-size:12px;white-space:nowrap}
   .doseRow button.on{font-weight:600}
@@ -269,6 +297,12 @@
   <section class="card">
     <h2>お薬</h2>
     <div class="bigText" id="homeMed">—</div>
+  </section>
+
+  <section class="card">
+    <h2>お薬の残り</h2>
+    <div id="homeStock" class="homeStock">読み込み中…</div>
+    <button class="goBtn light" id="homeStockGo">お薬の残りを見る・入れる</button>
   </section>
 
   <section class="card">
@@ -376,6 +410,26 @@
   </section>
 </div>
 
+<!-- ===== お薬の残り ===== -->
+<div class="view" id="view-stock">
+  <div class="pageTitle">お薬の残り</div>
+  <div class="pageSub" id="stSub"></div>
+  <div id="stList">読み込み中…</div>
+
+  <section class="card stForm">
+    <h2>もらった・数え直した</h2>
+    <select id="stName"></select>
+    <div class="stTypes" id="stTypes">
+      <button data-t="recv" class="on">もらった<small>今の数に足す</small></button>
+      <button data-t="before">数え直した<small>きょう飲む前</small></button>
+      <button data-t="after">数え直した<small>きょう飲んだあと</small></button>
+    </div>
+    <div class="num"><label id="stQtyLbl">もらった数</label><input id="stQty" inputmode="decimal" maxlength="6"></div>
+    <button class="goBtn" id="stAdd">記録する</button>
+    <div class="note"><span class="ph">はじめは、手もとの数を数えて</span><span class="ph">「数え直した」で入れてください。</span><span class="ph">あとは「記録」の画面で飲んだ数だけ</span><span class="ph">自動で減ります。</span></div>
+  </section>
+</div>
+
 <!-- ===== 診察（案2 診察ポケット） ===== -->
 <div class="view" id="view-pocket">
   <div class="pageTitle">診察ポケット</div>
@@ -392,6 +446,7 @@
     <h2>お薬</h2>
     <div class="bigText" id="pkLen"></div>
     <table class="kv" id="pkMeds" style="margin-top:8px"></table>
+    <table class="kv" id="pkStock" style="margin-top:8px"></table>
   </section>
 
   <section class="card">
@@ -420,6 +475,7 @@
 <nav class="tabs">
   <button data-v="home"><span class="ic">🏠</span>ホーム</button>
   <button data-v="rec"><span class="ic">✏️</span>記録</button>
+  <button data-v="stock"><span class="ic">💊</span>お薬</button>
   <button data-v="pocket"><span class="ic">🩺</span>診察</button>
 </nav>
 
@@ -462,7 +518,10 @@ function call(fn, ...args){
   return new Promise((res, rej)=>{
     if (window.TB_API){   // アプリ型（別の場所に置いた画面）から呼ぶとき
       fetch(window.TB_API, { method:'POST', body: JSON.stringify({ fn, key: APP_KEY, args }) })
-        .then(r=>r.json()).then(j=> j.ok ? res(j.data) : rej(new Error(j.error))).catch(rej);
+        .then(r=>r.json()).then(j=>{
+          if (j.ok && STOCK_STALE.indexOf(fn) >= 0) stock = null;   // 次に見るとき計算し直す
+          j.ok ? res(j.data) : rej(new Error(j.error));
+        }).catch(rej);
     } else if (window.google && google.script && google.script.run){
       google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej(e))[fn](APP_KEY, ...args);
     } else {
@@ -477,6 +536,8 @@ let data = null;           // サーバーから来たその日のデータ
 let form = {};             // 入力中の値
 let orig = {};             // その時間帯の今の値
 let undoFn = null;
+let stock = null;          // お薬の残り（サーバーで計算したもの）
+const STOCK_STALE = ['tbSave','tbTakeLenvima','tbRestLenvima','tbUndoLenvima','tbTonpuku'];  // 飲んだ数が変わる呼び出し
 
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2,'0');
@@ -547,6 +608,14 @@ function buildStatic(){
   document.querySelectorAll('nav.tabs button').forEach(b=> b.onclick = ()=>showView(b.dataset.v));
   $('homeGo').onclick = ()=>showView('rec');
   $('askAdd').onclick = addAsk;
+  // お薬の残り
+  $('homeStockGo').onclick = ()=>showView('stock');
+  document.querySelectorAll('#stTypes button').forEach(b=> b.onclick = ()=>{ stType = b.dataset.t; renderStockForm(); });
+  $('stName').onchange = renderStockForm;
+  $('stQty').addEventListener('input', e=>{
+    e.target.value = e.target.value.replace(/[０-９．]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)).replace(/[^0-9.]/g,'');
+  });
+  $('stAdd').onclick = addStock;
   $('pkMore').onclick = ()=>{ memoAll = true; renderPocket(); };
   $('saveBtn').onclick = save;
   $('toastUndo').onclick = ()=>{ if (undoFn) undoFn(); hideToast(); };
@@ -860,6 +929,101 @@ function showView(v){
   window.scrollTo(0,0);
   if (v === 'home') loadHome();
   if (v === 'pocket') loadPocket();
+  if (v === 'stock') loadStockView();
+}
+
+// ───── お薬の残り ─────
+let stType = 'recv';
+const fmtN = n => String(Math.round(n*100)/100);
+async function ensureStock(){
+  if (stock) return stock;
+  try { stock = await call('tbGetStock'); }
+  catch(e){ return { ready:false, err: e.message || String(e), items:[] }; }
+  return stock;
+}
+function stockDaysTxt(it){
+  if (it.now === null) return it.note || 'まだ数えていません';
+  if (it.now <= 0) return 'もうありません';
+  if (it.daysLeft === null) return '最近は使っていません';
+  if (it.daysLeft === 0) return '明日の分が足りません';
+  return 'あと ' + it.daysLeft + '日分（' + shortDate(it.outDate) + 'ごろまで）';
+}
+async function loadStockView(){
+  if (!stock) { $('stList').textContent = '読み込み中…'; }
+  const s = await ensureStock();
+  if (view !== 'stock') return;
+  renderStockView(s);
+}
+function renderStockView(s){
+  if (!s.ready){
+    $('stSub').textContent = '';
+    $('stList').innerHTML = '<div class="err" style="display:block">' + esc(s.err ||
+      'スプシの準備がまだです（Apps Script で tbStockSetup を実行すると使えます）') + '</div>';
+    return;
+  }
+  $('stSub').innerHTML = '<span class="ph">あと' + s.warnDays + '日分以下は黄色、</span><span class="ph">' + s.alertDays + '日分以下は赤（仮）</span>';
+  $('stList').innerHTML = s.items.map(it=>{
+    const meta = [];
+    if (it.perDay) meta.push((it.perDayFrom === 'avg' ? '最近2週間の平均 ' : (it.perDayFrom === 'last' ? '最後の量で ' : '')) + '1日 ' + fmtN(it.perDay) + it.unit + 'で計算');
+    if (it.counted) meta.push('最後に数えた日 ' + shortDate(it.counted));
+    return '<div class="stItem lv-' + it.level + '"><div class="stTop"><span class="stName">' + esc(it.name) + '</span>'
+      + (it.now !== null ? '<span class="stNow"><b>' + fmtN(Math.max(0, it.now)) + '</b>' + esc(it.unit) + '</span>' : '')
+      + '</div><div class="stDays">' + esc(stockDaysTxt(it)) + '</div>'
+      + (meta.length ? '<div class="stMeta">' + meta.map(m=>'<span class="ph">' + esc(m) + '</span>').join('・') + '</div>' : '')
+      + '</div>';
+  }).join('') || '<div class="note">「薬の在庫」タブに薬がありません</div>';
+  const sel = $('stName'), keep = sel.value;
+  sel.innerHTML = s.items.map(it=>'<option>' + esc(it.name) + '</option>').join('');
+  if (keep && s.items.some(it=>it.name === keep)) sel.value = keep;
+  renderStockForm();
+}
+function renderStockForm(){
+  document.querySelectorAll('#stTypes button').forEach(b=> b.classList.toggle('on', b.dataset.t === stType));
+  const it = stock && stock.items ? stock.items.find(x=>x.name === $('stName').value) : null;
+  const unit = it ? it.unit : '';
+  $('stQtyLbl').textContent = (stType === 'recv' ? 'もらった数' : '数えた今の数') + (unit ? '（' + unit + '）' : '');
+}
+async function addStock(){
+  const name = $('stName').value, q = $('stQty').value;
+  if (!name) return;
+  if (q === '' || isNaN(Number(q))) { $('stQty').focus(); return; }
+  const qty = Number(q);
+  if (stType === 'recv' && qty <= 0) { $('stQty').focus(); return; }
+  busy(true);
+  try{
+    const r = await call('tbStockAdd', name, stType, qty);
+    stock = r; $('stQty').value = ''; renderStockView(r); showErr('');
+    const it = r.items.find(x=>x.name === name) || {};
+    toast(name + '：' + (stType === 'recv' ? qty + (it.unit||'') + ' 足しました' : qty + (it.unit||'') + ' にしました'), async ()=>{
+      busy(true);
+      try{ stock = await call('tbStockUndo', r.logRow, name, qty); renderStockView(stock); }
+      catch(e){ showErr(e.message||e); }
+      busy(false);
+    });
+  }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
+  busy(false);
+}
+function renderHomeStock(s){
+  const el = $('homeStock');
+  if (!s.ready){ el.innerHTML = '<div class="note">' + esc(s.err || 'スプシの準備がまだです') + '</div>'; return; }
+  const warn = s.items.filter(it=>it.level === 'out' || it.level === 'low');
+  const none = s.items.filter(it=>it.now === null);
+  let h = '';
+  if (warn.length){
+    h += '<ul class="list">' + warn.map(it=>'<li><span>' + esc(it.name) + '</span><span class="d ' + it.level + '">'
+      + esc(it.now <= 0 ? 'もうありません' : (it.daysLeft === 0 ? '明日の分が足りません' : (it.daysLeft === null ? '' : 'あと' + it.daysLeft + '日分'))) + '</span></li>').join('') + '</ul>';
+  } else if (s.items.length > none.length){
+    h += '<div class="bigText">どの薬も ' + s.warnDays + '日分より多くあります</div>';
+  }
+  if (none.length) h += '<div class="note">まだ数えていない薬・設定が足りない薬：' + none.length + 'つ</div>';
+  el.innerHTML = h || '<div class="note">「薬の在庫」タブに薬がありません</div>';
+}
+function renderPkStock(s){
+  const t = $('pkStock');
+  if (!s.ready){ t.innerHTML = ''; return; }
+  const rows = s.items.filter(it=>it.now !== null);
+  t.innerHTML = rows.length ? '<tr><th colspan="2" style="width:auto">薬の残り</th></tr>' + rows.map(it=>'<tr><th>' + esc(it.name) + '</th><td>'
+    + fmtN(Math.max(0, it.now)) + esc(it.unit) + (it.daysLeft === 0 ? '（明日の分が足りません）' : (it.daysLeft !== null ? '（あと' + it.daysLeft + '日分）' : '')) + '</td></tr>').join('') : '';
 }
 
 // ───── 案3 ほっとホーム ─────
@@ -868,6 +1032,7 @@ async function loadHome(){
   try { home = await call('tbGetHome'); showErr(''); renderHome(); }
   catch(e){ showErr(e.message||String(e)); }
   busy(false);
+  renderHomeStock(await ensureStock());
 }
 function bpLevel(sys, dia, L){
   if (!L || !sys) return null;
@@ -926,6 +1091,7 @@ async function loadPocket(){
   try { pocket = await call('tbGetPocket'); showErr(''); renderPocket(); }
   catch(e){ showErr(e.message||String(e)); }
   busy(false);
+  renderPkStock(await ensureStock());
 }
 function avg(a){ return a.length ? Math.round(a.reduce((x,y)=>x+y,0)/a.length) : null; }
 function renderPocket(){
@@ -1005,6 +1171,8 @@ document.addEventListener('visibilitychange', ()=>{
   if (!dirty()){ const n = nowSlot(); data=null; switchTo(n.date, n.slot); }
   if (view==='home') loadHome();
   if (view==='pocket') loadPocket();
+  stock = null;                        // ほかの人が記録したかもしれないので計算し直す
+  if (view==='stock') loadStockView();
   refreshLatest();
 });
 
