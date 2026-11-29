@@ -1081,13 +1081,14 @@ async function refreshLatest(){
   try { const h = await call('tbGetHome'); latestBp = h.latest || null; home = h; if (data && cur.date) renderHeader(); }
   catch(e){ /* 取れなくても記録の画面は使える */ }
 }
-function showView(v){
+function showView(v, noLoad){
   view = v; hideToast();
   document.body.className = 'v-' + v;
   document.querySelectorAll('.view').forEach(el=> el.classList.toggle('on', el.id === 'view-'+v));
   if (typeof fitNote1==='function') fitNote1();
   document.querySelectorAll('nav.tabs button').forEach(b=> b.classList.toggle('on', b.dataset.v===v));
   window.scrollTo(0,0);
+  if (noLoad) return;
   if (v === 'home') loadHome();
   if (v === 'pocket') loadPocket();
   if (v === 'stock') loadStockView();
@@ -1486,9 +1487,23 @@ function fitNote1(){
 fitNote1(); window.addEventListener('load', fitNote1);
 if (window.ResizeObserver) document.querySelectorAll('.note1,.sosDo').forEach(el=>new ResizeObserver(()=>{ if (el.scrollWidth > el.clientWidth) fitNote1(); }).observe(el)); window.addEventListener('resize', fitNote1);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNote1);
-const n0 = nowSlot(); switchTo(n0.date, n0.slot);
-refreshLatest();
-showView('home');   // 開いたときは「ホーム」の画面
+// 立ち上げ：その日の記録・ホーム・お薬の残りを1回の問い合わせでまとめて読む（tbStart）。
+// スプシ側が古くて tbStart がないときは、前と同じく別々に読む。
+async function boot(){
+  const n0 = nowSlot();
+  cur = { date: n0.date, slot: n0.slot };
+  showView('home', true);   // 開いたときは「ホーム」の画面
+  let r = null;
+  try { r = await call('tbStart', n0.date); } catch(e){ r = null; }
+  if (!r){ switchTo(n0.date, n0.slot); refreshLatest(); loadHome(); return; }
+  if (r.day && !r.day.err){ data = r.day; showErr(''); loadForm(); renderAll(); }
+  else switchTo(n0.date, n0.slot);
+  if (r.home && !r.home.err){ home = r.home; latestBp = home.latest || null; renderHome(); if (data) renderHeader(); }
+  else loadHome();
+  if (r.stock && !r.stock.err){ stock = r.stock; renderHomeStock(stock); }
+  else renderHomeStock(await ensureStock());
+}
+boot();
 </script>
 </body>
 </html>
