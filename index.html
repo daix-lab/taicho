@@ -432,6 +432,22 @@
     <button class="goBtn" id="stAdd">記録する</button>
     <div class="note"><span class="ph">はじめは、手もとの数を数えて</span><span class="ph">「数え直した」で入れてください。</span><span class="ph">あとは「記録」の画面で飲んだ数だけ</span><span class="ph">自動で減ります。</span></div>
   </section>
+
+  <section class="card stForm">
+    <h2>新しい薬を足す</h2>
+    <div class="num"><label>薬の名前</label><input id="nwName" type="text" maxlength="30" autocomplete="off" style="font-size:20px;font-weight:700;height:56px"></div>
+    <div class="stTypes" id="nwKinds" style="grid-template-columns:1fr 1fr">
+      <button data-k="毎日決まった数" class="on">毎日飲む薬<small>決まった数を毎日引く</small></button>
+      <button data-k="頓服の記録">必要なときだけ<small>飲んだ回数だけ引く</small></button>
+    </div>
+    <div class="nums2" style="margin-top:0">
+      <div class="num"><label id="nwQtyLbl">1日に飲む数</label><input id="nwQty" inputmode="decimal" maxlength="5" value="1"></div>
+      <div class="num"><label>単位</label>
+        <select id="nwUnit" style="width:100%;height:64px;font-size:22px;font-weight:700;text-align:center"><option>錠</option><option>粒</option><option>包</option><option>カプセル</option></select></div>
+    </div>
+    <button class="goBtn" id="nwAdd">この薬を足す</button>
+    <div class="note" id="nwNote"></div>
+  </section>
 </div>
 
 <!-- ===== 診察（案2 診察ポケット） ===== -->
@@ -620,6 +636,12 @@ function buildStatic(){
     e.target.value = e.target.value.replace(/[０-９．]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)).replace(/[^0-9.]/g,'');
   });
   $('stAdd').onclick = addStock;
+  document.querySelectorAll('#nwKinds button').forEach(b=> b.onclick = ()=>{ nwKind = b.dataset.k; renderNew(); });
+  $('nwQty').addEventListener('input', e=>{
+    e.target.value = e.target.value.replace(/[０-９．]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)).replace(/[^0-9.]/g,'');
+  });
+  $('nwName').addEventListener('input', renderNew);
+  $('nwAdd').onclick = addNewDrug;
   $('pkMore').onclick = ()=>{ memoAll = true; renderPocket(); };
   $('saveBtn').onclick = save;
   $('toastUndo').onclick = ()=>{ if (undoFn) undoFn(); hideToast(); };
@@ -970,6 +992,7 @@ function renderStockView(s){
       'スプシの準備がまだです（Apps Script で tbStockSetup を実行すると使えます）') + '</div>';
     return;
   }
+  renderNew();
   $('stSub').innerHTML = '<span class="ph">あと' + s.warnDays + '日分以下は黄色、</span><span class="ph">' + s.alertDays + '日分以下は赤（仮）</span>';
   $('stList').innerHTML = s.items.map(it=>{
     const meta = [];
@@ -1010,6 +1033,35 @@ async function addStock(){
       busy(false);
     });
   }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
+  busy(false);
+}
+// 新しい薬を足す(スプシの「薬の在庫」タブにいちばん下の行が足される)
+let nwKind = '毎日決まった数';
+function renderNew(){
+  document.querySelectorAll('#nwKinds button').forEach(b=> b.classList.toggle('on', b.dataset.k === nwKind));
+  const daily = nwKind === '毎日決まった数';
+  $('nwQtyLbl').textContent = daily ? '1日に飲む数' : '1回に飲む数';
+  const nm = $('nwName').value.trim();
+  $('nwNote').innerHTML = daily
+    ? '<span class="ph">毎日、この数が自動で減ります。</span><span class="ph">足したあと、手もとの数を</span><span class="ph">「数え直した」で入れてください。</span>'
+    : '<span class="ph">「記録」の頓服の「ほかの薬」を押して、</span><span class="ph">名前に「' + esc(nm || 'この薬の名前') + '」と入れて記録すると、</span><span class="ph">その回数だけ減ります。</span>';
+}
+async function addNewDrug(){
+  const name = $('nwName').value.trim();
+  if (!name){ $('nwName').focus(); return; }
+  const q = Number($('nwQty').value);
+  if (!(q > 0)){ $('nwQty').focus(); return; }
+  const unit = $('nwUnit').value, daily = nwKind === '毎日決まった数';
+  if (!confirm('「' + name + '」を足しますか？\n' + (daily ? '毎日 ' + q + unit + ' ずつ減ります。' : '1回 ' + q + unit + '。必要なときだけ飲む薬です。') + '\n（足したあとの取り消しは、スプシの「薬の在庫」タブで行を消します）')) return;
+  busy(true);
+  try{
+    const word = daily ? '' : (q === 1 ? name : name + '×' + q);
+    const r = await call('tbStockNew', name, nwKind, word, daily ? q : '', unit);
+    stock = r; $('nwName').value = ''; $('nwQty').value = '1'; renderNew(); renderStockView(r); showErr('');
+    $('stName').value = name; stType = 'before'; renderStockForm();
+    toast('「' + name + '」を足しました。手もとの数を入れてください');
+    $('stQty').scrollIntoView({block:'center'}); $('stQty').focus();
+  }catch(e){ showErr('足せませんでした：' + (e.message||e)); }
   busy(false);
 }
 function renderHomeStock(s){
