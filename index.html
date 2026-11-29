@@ -163,7 +163,7 @@
   .sign .detail{font-size:16px;margin-top:4px}
   .sign.ok{background:var(--accent-soft);color:var(--accent)}
   .sign.high{background:var(--high-soft);color:#8a6408}
-  .sign.warn{background:var(--warn-soft);color:var(--warn)}
+  .sign.warn{background:#fff6d6;color:var(--warn)}
   .sign.none{background:#ebe7df;color:var(--sub)}
   .goBtn{display:block;width:100%;margin-top:12px;min-height:52px;border-radius:14px;background:var(--accent);color:#fff;font-size:18px;font-weight:700}
   .goBtn.light{background:#fff;color:var(--accent);border:2px solid var(--accent)}
@@ -191,6 +191,7 @@
   .sosItem summary::before{content:'▶ '}
   .sosItem details[open] summary::before{content:'▼ '}
   #homeMed{white-space:nowrap;overflow:hidden}
+  .telBtn .no a{color:inherit;text-decoration:underline}
   .medList{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
   .medList div{font-size:15px;line-height:1.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .medList b{display:inline-block;min-width:7em}
@@ -1179,15 +1180,15 @@ function renderHomeMedList(){
   const lines = [];
   ['amlo','enala'].forEach(k=>{
     const parts = SLOTS.filter(s=>(rows[s]||{})[k]).map(s=>s+' '+doseTxt(rows[s][k]));
-    if (parts.length) lines.push('<div><b>'+(k==='amlo'?'アムロジピン':'エナラプリル')+'</b>'+esc(parts.join('・'))+'</div>');
+    if (parts.length) lines.push('<div>✓ <b>'+(k==='amlo'?'アムロジピン':'エナラプリル')+'</b>'+esc(parts.join('・'))+'</div>');
   });
   let count = 0, named = [];
   SLOTS.forEach(s=>{
     const r = rows[s]||{}; count += Number(r.tonpuku)||0;
     String(r.memo||'').split('　').forEach(t=>{ if (/^\d{1,2}:\d{2} /.test(t)) named.push(t); });
   });
-  named.slice(0, count || named.length).forEach(t=>lines.push('<div><b>頓服</b>'+esc(t)+'</div>'));
-  if (count > named.length) lines.push('<div><b>頓服</b>ほか '+(count-named.length)+'回（名前の記録なし）</div>');
+  named.slice(0, count || named.length).forEach(t=>lines.push('<div>✓ <b>頓服</b>'+esc(t)+'</div>'));
+  if (count > named.length) lines.push('<div>✓ <b>頓服</b>ほか '+(count-named.length)+'回（名前の記録なし）</div>');
   el.innerHTML = lines.join('');
 }
 function renderHome(){
@@ -1214,9 +1215,9 @@ function renderHome(){
     $('homeGo').textContent = 'きょうの記録をつける';
   }
   const tr = h.todayRec;
-  $('homeMed').innerHTML = tr.time ? 'レンビマ '+tr.time+'に服用しました' + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : '')
+  $('homeMed').innerHTML = tr.time ? '✓ レンビマ '+tr.time+'に服用しました' + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : '')
     : (tr.lenvima==='休薬' ? 'きょうは休薬日です' : 'レンビマ：きょうはまだ記録がありません' + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : ''));
-  $('homePlan').innerHTML = (h.plan||[]).map(p=>'<li><span class="left">'+esc(p.left)+'</span><span class="when">'+esc(shortDate(p.date))+'</span>'+esc(p.what)+'</li>').join('') || '<li>近い予定はありません</li>';
+  $('homePlan').innerHTML = (h.plan||[]).map(p=>'<li><span class="left">'+esc(String(p.left||'').replace(/^あと/,'').replace(/(\d+)日(?!後)/,'$1日後'))+'</span><span class="when">'+esc(shortDate(p.date))+'</span>'+esc(p.what)+'</li>').join('') || '<li>近い予定はありません</li>';
   const foods = h.foods||[];
   if (foods.length){ const f = foods[(y*372+m*31+d) % foods.length]; $('homeTip').innerHTML = '<b>'+esc(f.food)+'</b><br>'+esc(f.point); }
   // 困ったとき（目安は仮。主治医に確認して直す）
@@ -1224,26 +1225,26 @@ function renderHome(){
   const sos = [
     { t: ph('血圧が <b>180 / 110 以上</b>') + ' ' + ph('（休んでも下がらない）'),
       do: '休んで30分後に測り直す。下がらなければ病院へ電話。',
-      why: '血圧が高いままだと、脳や心臓に負担がかかるため（仮）。' },
+      why: '高い血圧が続くと、頭の血管や心臓に負担がかかります。レンビマは血圧を上げることがある薬です。<br>測り直すのは、動いた直後・緊張・寒さで一時的に高く出ることがあるためです。<br>30分休んでも下がらない、または頭痛・吐き気・目のかすみ・胸の痛みがあるときは、早めに病院へ。' },
     { t: ph('<b>ひどい頭痛</b>・<b>胸の痛み</b>・<b>息苦しさ</b>') + ' ' + ph('など、これまでにない症状'),
       do: 'すぐ119（救急車）。ひとりで様子を見ない。',
-      why: '脳・心臓・肺の急な変化のことがあり、早い対応が必要なため（仮）。' },
+      why: '突然の強い頭痛やろれつの乱れは脳の出血や血管のつまり、胸の痛みや息苦しさは心臓や肺の問題のことがあります。<br>レンビマは出血や血のかたまりのリスクが上がることがあるため、様子を見て時間を使わず、救急車を呼びます。<br>「これまでにない症状」ほど急いでください。' },
     { t: ph('<b>片方の足だけ急に</b>') + ' ' + ph('腫れる・痛む・赤い・熱い'),
       do: '歩かず休み、すぐ病院に電話。',
-      why: '足の血管に血のかたまりができている可能性があるため（仮）。' },
+      why: '片方の足だけが急に腫れて、痛い・赤い・熱いのは、足の深い血管に血のかたまりができたときの形に似ています。<br>かたまりが肺に飛ぶと命にかかわるため、もんだり歩きまわったりせず、安静にして早く診てもらいます。' },
     { t: ph('飲み込みにくい・むせる'),
       do: '飲み食いをやめて、病院に電話。',
-      why: 'むせると食べ物が肺に入り、肺炎になることがあるため（仮）。' },
+      why: '飲み込む力が落ちると、食べ物や飲み物が気管に入り（誤嚥）、肺炎につながることがあります。<br>首の腫れ・口内炎・のどの痛みで起きることもあります。<br>むせが続く、飲み込むと痛い、熱が出たときは早めに相談します。' },
     { t: ph('体重が 2〜3日で <b>1kg 以上</b> 増えた') + ph('（むくみ）'),
       do: '塩分を控え、続くなら病院に電話。',
-      why: '水分がたまっている（むくみ）可能性があるため（仮）。' }
+      why: '数日で体重が急に増えるのは、脂肪ではなく水分がたまっている（むくみ）サインのことがあります。<br>腎臓や心臓の働き、薬の影響が関係することがあります。<br>塩分を控え、足や顔のむくみ・息苦しさ・おしっこの量を見て、続くときや息苦しいときは病院へ。' }
   ];
   $('homeSos').innerHTML = sos.map(s=>'<li class="sosItem">'+s.t+'<span class="sosDo">👉 '+s.do+'</span><details><summary>理由を見る</summary>'+s.why+'</details></li>').join('') + '<li style="font-size:13px;color:var(--sub)">対処と理由は仮です（主治医に確認して直す）。こんなときは病院に電話で相談。</li>';
   fitNote1();
-  const tels = (h.tels||[]).map(t=>'<a class="telBtn" href="tel:'+t.tel.replace(/-/g,'')+'"><span class="ic">📞</span><span class="nm">'+esc(t.name.replace(/^埼玉医科大学(?=国際)/,''))+(t.sub?'<small>'+esc(t.sub)+'</small>':'')+'<span class="no">'+esc(t.tel)+'</span></span></a>').join('');
-  $('homeTels').innerHTML = tels + '<a class="telBtn red" href="tel:119"><span class="ic">🚑</span><span class="nm">救急車 119</span></a>';
+  const tels = (h.tels||[]).filter(t=>!/7119|救急電話相談|救急車を呼ぶか/.test(t.name+t.sub)).map(t=>'<a class="telBtn" href="tel:'+t.tel.replace(/-/g,'')+'"><span class="ic">📞</span><span class="nm">'+esc(t.name.replace(/^埼玉医科大学(?=国際)/,''))+(t.sub?'<small>'+esc(t.sub)+'</small>':'')+'<span class="no">'+esc(t.tel)+'</span></span></a>').join('');
+  $('homeTels').innerHTML = tels + '<div class="telBtn"><span class="ic">☎</span><span class="nm">救急電話相談<span class="no"><a href="tel:%237119">#7119</a> または <a href="tel:0488244199">048-824-4199</a></span></span></div>' + '<a class="telBtn red" href="tel:119"><span class="ic">🚑</span><span class="nm">救急車 119</span></a>';
   const ft = (h.firstTell||[])[0];
-  $('homeFirst').innerHTML = ft ? '救急では最初に：<b>'+esc(ft[0])+'</b><br>'+esc(ft[1]) : '';
+  $('homeFirst').innerHTML = ft ? '救急では最初に：<b>'+esc(ft[0])+'</b><br>'+esc(ft[1]).replace(/\s*[（(]([^）)]*\d{4}[\/\-年]\d{1,2}[^）)]*)[）)]/g,'<br><small>（$1）</small>') : '';
 }
 
 // ───── 案2 診察ポケット ─────
