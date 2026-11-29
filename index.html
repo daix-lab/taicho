@@ -170,6 +170,7 @@
   .sign.high{background:var(--high-soft);color:#8a6408}
   .sign.warn{background:var(--warn-soft);color:var(--warn)}
   .sign.warn .big{display:inline-block;background:#fff6d6;border-radius:10px;padding:2px 12px}
+  .sign.ok .big,.sign.high .big,.sign.warn .big{text-decoration:underline double;text-underline-offset:5px}
   .sign.none{background:#ebe7df;color:var(--sub)}
   .goBtn{display:block;width:100%;margin-top:12px;min-height:52px;border-radius:14px;background:var(--accent);color:#fff;font-size:18px;font-weight:700}
   .goBtn.light{background:#fff;color:var(--accent);border:2px solid var(--accent)}
@@ -1297,7 +1298,7 @@ function renderHome(){
   const tels = (h.tels||[]).filter(t=>!/7119|救急電話相談|救急車を呼ぶか/.test(t.name+t.sub)).map(t=>'<a class="telBtn" href="tel:'+t.tel.replace(/-/g,'')+'"><span class="ic">📞</span><span class="nm">'+esc(t.name.replace(/^埼玉医科大学(?=国際)/,''))+(t.sub?'<small>'+esc(t.sub)+'</small>':'')+'<span class="no">'+esc(t.tel)+'</span></span></a>').join('');
   $('homeTels').innerHTML = tels + '<div class="telBtn"><span class="ic">☎</span><span class="nm">救急電話相談<span class="no"><a href="tel:%237119">#7119</a> または <a href="tel:0488244199">048-824-4199</a></span></span></div>' + '<a class="telBtn red" href="tel:119"><span class="ic">🚑</span><span class="nm">救急車 119</span></a>';
   const ft = (h.firstTell||[])[0];
-  $('homeFirst').innerHTML = ft ? '救急では最初に：<b>'+esc(ft[0])+'</b><br>'+esc(ft[1]).replace(/\s*[（(]([^）)]*\d{4}[\/\-年]\d{1,2}[^）)]*)[）)]/g,'<br><small>（$1）</small>') : '';
+  $('homeFirst').innerHTML = ft ? '救急では最初に：<b>'+esc(ft[0])+'</b><br>'+esc(ft[1]).replace(/\s*[（(]([^）)]*\d{4}[\/\-年]\d{1,2}[^）)]*)[）)]/g,'<small style="display:block;text-align:right">（$1）</small>') : '';
 }
 
 // ───── 案2 診察ポケット ─────
