@@ -181,6 +181,9 @@
   .telBtn.red{background:var(--warn-soft)}
   .telBtn.red .nm{color:var(--warn)}
   .note{font-size:13px;color:var(--sub);margin-top:8px;line-height:1.6}
+  .medList{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  .medList div{font-size:15px;line-height:1.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .medList b{display:inline-block;min-width:5.6em}
   .note1{font-size:12px;white-space:nowrap;letter-spacing:-.03em;overflow:hidden;text-wrap:nowrap!important;-webkit-text-size-adjust:none;text-size-adjust:none}
   .tip{font-size:17px;line-height:1.6}
   .tip b{font-size:19px}
@@ -331,6 +334,7 @@
   <section class="card">
     <h2>お薬</h2>
     <div class="bigText" id="homeMed">—</div>
+    <div class="medList" id="homeMedList"></div>
   </section>
 
   <section class="card">
@@ -863,6 +867,7 @@ function renderJudge(){
 function changedBP(){ return ['sys','dia','pulse'].some(k=>form[k]!==orig[k]); }
 
 function renderLog(){
+  renderHomeMedList();
   const t = $('log'); let h = '';
   SLOTS.forEach(s=>{
     const r = data.rows[s]; if (!r) return;
@@ -1155,8 +1160,28 @@ function bpLevel(sys, dia, L){
   return 'ok';
 }
 const shortDate = s => { const m = String(s).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? Number(m[2])+'/'+Number(m[3]) : s; };
+// ホームのお薬カード：きょう飲んだ薬を1行ずつ（きょうの記録を開いているときだけ出す）
+function renderHomeMedList(){
+  const el = $('homeMedList'); if (!el || !home) return;
+  if (!data || data.date !== home.today){ el.innerHTML = ''; return; }
+  const rows = data.rows || {};
+  const lines = [];
+  ['amlo','enala'].forEach(k=>{
+    const parts = SLOTS.filter(s=>(rows[s]||{})[k]).map(s=>s+' '+doseTxt(rows[s][k]));
+    if (parts.length) lines.push('<div><b>'+(k==='amlo'?'アムロジピン':'エナラプリル')+'</b>'+esc(parts.join('・'))+'</div>');
+  });
+  let count = 0, named = [];
+  SLOTS.forEach(s=>{
+    const r = rows[s]||{}; count += Number(r.tonpuku)||0;
+    String(r.memo||'').split('　').forEach(t=>{ if (/^\d{1,2}:\d{2} /.test(t)) named.push(t); });
+  });
+  named.slice(0, count || named.length).forEach(t=>lines.push('<div><b>頓服</b>'+esc(t)+'</div>'));
+  if (count > named.length) lines.push('<div><b>頓服</b>ほか '+(count-named.length)+'回（名前の記録なし）</div>');
+  el.innerHTML = lines.join('');
+}
 function renderHome(){
   const h = home, L = h.limits;
+  renderHomeMedList();
   const [y,m,d] = h.today.split('/').map(Number); const dt = new Date(y,m-1,d);
   $('homeDate').textContent = m+'/'+d+'（'+WD[dt.getDay()]+'）のようす';
   const sg = $('homeSign');
