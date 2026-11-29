@@ -981,7 +981,9 @@ async function tonpuku(delta, name){
     busy(false);
     return;
   }
-  if (name === ''){ name = prompt('飲んだ薬の名前（例 プレガバリン、ロキソニン）', ''); if (!name) return; name = name.trim(); }
+  if (name === ''){ name = prompt('飲んだ薬の名前（例 プレガバリン、ロキソニン）', ''); if (!name) return; name = name.trim();
+    const why = prompt('理由（例 歯痛、下痢。なければ空のまま「OK」）', '');
+    if (why && why.trim()) name += '（' + why.trim() + '）'; }
   const isNow = nowSlot().date===cur.date && nowSlot().slot===cur.slot;
   const memo = (isNow ? nowHHMM()+' ' : '') + name;
   busy(true);
