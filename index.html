@@ -271,6 +271,36 @@
   .medDay{display:flex;justify-content:space-between;gap:2px;font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap}
   .medDay .yes{color:var(--accent);font-weight:700}
   .medDay .now{text-decoration:underline;text-underline-offset:3px}
+  /* ===== 診察の見やすさ・先生に必ず伝えること ===== */
+  .legend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+  .legend .lg{white-space:nowrap}
+  .legend i{margin:0 4px 0 0}
+  .kv.stack,.kv.stack tbody{display:block}
+  .kv.stack tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}
+  .kv.stack tr:last-child{border-bottom:none}
+  .kv.stack th{display:block;width:auto;padding:0 0 3px;border:none;font-size:13px;color:var(--accent)}
+  .kv.stack td{display:block;padding:0;border:none;font-size:16px;line-height:1.75;text-wrap:pretty}
+  .kv.stack tr.alertRow{background:var(--warn-soft);border-radius:12px;padding:10px 12px;margin:6px 0;border-bottom:none}
+  .kv.stack tr.alertRow th{color:var(--warn);font-size:14px}
+  .brief{border-left:6px solid var(--warn);background:#fffaf5}
+  .brief h2{color:var(--warn)}
+  .briefSub{font-size:15px;font-weight:700;margin:16px 0 4px;color:var(--ink)}
+  .briefSub small{font-size:12px;font-weight:400;color:var(--sub);margin-left:4px}
+  .mmList li{display:block}
+  .mmItem .mmStar{color:var(--warn);font-weight:800;margin-right:4px}
+  .mmItem .mmTxt{font-size:17px;line-height:1.7;text-wrap:pretty}
+  .mmItem .mmWho{display:block;font-size:13px;color:var(--sub);margin-top:2px}
+  .mmDone{margin-top:6px;padding:8px 14px;border-radius:10px;font-size:14px;font-weight:700;color:var(--accent);
+    background:linear-gradient(#fff,#eef6f3);border:1.5px solid var(--accent);--e:#a5cbc0;--d:2px;box-shadow:0 var(--d) 0 var(--e)}
+  .mmRx li{padding:8px 0;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+  .mmRx .d{white-space:nowrap;font-weight:700}
+  .mmRx .low{color:#8a6408}
+  .mmRx .out{color:var(--warn)}
+  .mmAdd{margin-top:14px}
+  .mmAdd summary{font-size:15px;color:var(--blue);padding:8px 0;cursor:pointer}
+  .mmAdd input[type=text]{width:100%;margin-top:8px;font-size:16px;padding:10px;border-radius:12px;border:2px solid var(--line);background:#fbfaf7}
+  .mmStarLbl{display:block;margin:10px 0 4px;font-size:15px}
+  .mmStarLbl input{width:20px;height:20px;vertical-align:middle;margin-right:6px}
   .doseRow{gap:3px}
   .doseRow button{min-width:0;padding:0;font-size:12px;white-space:nowrap}
   .doseRow button.on{font-weight:600}
@@ -454,18 +484,37 @@
 <div class="view" id="view-pocket">
   <div class="pageTitle">診察ポケット</div>
 
+  <section class="card brief" id="brief">
+    <h2>先生に必ず伝えること</h2>
+    <ul class="list mmList" id="mmList"><li>読み込み中…</li></ul>
+
+    <div class="briefSub">処方をお願いしたい薬<small>（お薬の残りから自動）</small></div>
+    <ul class="list mmRx" id="mmRx"></ul>
+
+    <div class="briefSub">いまの体調<small>（記録から自動）</small></div>
+    <table class="kv stack" id="mmNow"></table>
+
+    <details class="mmAdd">
+      <summary>メモを足す</summary>
+      <textarea id="mmText" placeholder="先生に伝えたいこと" style="min-height:76px"></textarea>
+      <input id="mmWho" type="text" maxlength="40" placeholder="誰に・いつ（例 11/30 の総合検査の先生）" autocomplete="off">
+      <label class="mmStarLbl"><input type="checkbox" id="mmStar" checked> ★ 大事（いちばん上に出す）</label>
+      <button class="goBtn" id="mmAddBtn">メモを足す</button>
+    </details>
+  </section>
+
   <section class="card">
     <h2>最近2週間の血圧</h2>
     <div id="pkBp"></div>
     <svg class="chart" id="pkChart" viewBox="0 0 340 170"></svg>
-    <div class="legend"><i style="background:#c0582f"></i>上<i style="background:#3b6ea5"></i>下<i style="background:#b8b2a6;height:1px"></i>高めの線（ホームタブ B34・B35）</div>
+    <div class="legend"><span class="lg"><i style="background:#c0582f"></i>上</span><span class="lg"><i style="background:#3b6ea5"></i>下</span><span class="lg"><i style="border-top:2px dashed #b8b2a6;height:0;background:none"></i>点線は高めの目安</span></div>
     <div class="stat3" id="pkStats"></div>
   </section>
 
   <section class="card">
     <h2>お薬</h2>
     <div class="bigText" id="pkLen"></div>
-    <table class="kv" id="pkMeds" style="margin-top:8px"></table>
+    <table class="kv stack" id="pkMeds" style="margin-top:8px"></table>
     <table class="kv" id="pkStock" style="margin-top:8px"></table>
   </section>
 
@@ -487,7 +536,7 @@
 
   <section class="card">
     <h2>救急・初めての先生に伝えること</h2>
-    <table class="kv" id="pkFirst"></table>
+    <table class="kv stack" id="pkFirst"></table>
   </section>
 </div>
 </div>
@@ -636,6 +685,7 @@ function buildStatic(){
     e.target.value = e.target.value.replace(/[０-９．]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)).replace(/[^0-9.]/g,'');
   });
   $('stAdd').onclick = addStock;
+  $('mmAddBtn').onclick = addMemo;
   document.querySelectorAll('#nwKinds button').forEach(b=> b.onclick = ()=>{ nwKind = b.dataset.k; renderNew(); });
   $('nwQty').addEventListener('input', e=>{
     e.target.value = e.target.value.replace(/[０-９．]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)).replace(/[^0-9.]/g,'');
@@ -1153,6 +1203,8 @@ async function loadPocket(){
   catch(e){ showErr(e.message||String(e)); }
   busy(false);
   renderPkStock(await ensureStock());
+  renderBrief();
+  loadMemos();
 }
 function avg(a){ return a.length ? Math.round(a.reduce((x,y)=>x+y,0)/a.length) : null; }
 function renderPocket(){
@@ -1190,7 +1242,7 @@ function renderPocket(){
   const lastDays = P.records.map(r=>r.days).filter(Boolean).slice(-1)[0] || '';
   const lastLen = P.records.map(r=>r.lenvima).filter(v=>/^服用/.test(v)).slice(-1)[0] || '';
   $('pkLen').innerHTML = 'レンビマ <b>'+esc(doseTxt(lastLen)||'—')+'</b>　'+esc(lastDays);
-  $('pkMeds').innerHTML = (P.meds||[]).map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+esc(r[1])+(r[2]?'<br><span style="color:var(--sub);font-size:13px">'+esc(r[2])+'</span>':'')+'</td></tr>').join('');
+  $('pkMeds').innerHTML = (P.meds||[]).map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+rich(r[1])+(r[2]?'<br><span style="color:var(--sub);font-size:13px">'+rich(r[2])+'</span>':'')+'</td></tr>').join('');
   // 聞くこと
   $('pkAsks').innerHTML = (P.asks||[]).map(a=>'<li><span class="when">'+esc(a.who||'')+(a.next?'　'+esc(shortDate(a.next))+'に聞く':'')+'</span>'+esc(a.q).replace(/\n/g,'<br>')+'</li>').join('') || '<li>いまはありません</li>';
   const who = $('askWho');
@@ -1201,7 +1253,81 @@ function renderPocket(){
   $('pkMemos').innerHTML = shown.map(r=>'<li><span class="when">'+esc(shortDate(r.date))+' '+esc(r.slot)+(r.pain!=null?'　痛み'+r.pain:'')+'</span>'+esc(r.memo)+'</li>').join('') || '<li>ありません</li>';
   $('pkMore').style.display = (!memoAll && memos.length>6) ? 'inline-block' : 'none';
   // 伝えること
-  $('pkFirst').innerHTML = (P.firstTell||[]).map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join('');
+  $('pkFirst').innerHTML = (P.firstTell||[]).map(r=>'<tr'+(/⚠/.test(r[0])?' class="alertRow"':'')+'><th>'+esc(r[0])+'</th><td>'+rich(r[1])+'</td></tr>').join('');
+  renderBrief();
+}
+// 長い文を見やすく：「。」で改行し、（　）は途中で切らない
+function rich(s){
+  // 短いかっこ(22字まで)はひとかたまりに。長いかっこは普通に流す
+  return esc(s).replace(/（[^（）]*）/g, m=> m.length <= 22 ? '<span class="ph">'+m+'</span>' : m).replace(/。(?=[^<\s])/g, '。<br>');
+}
+
+// ───── 先生に必ず伝えること ─────
+let memos = null;   // { ready, memos:[...], err }
+async function loadMemos(){
+  try { memos = await call('tbGetMemos'); }
+  catch(e){ memos = { ready:false, memos:[], err: e.message || String(e) }; }
+  renderBrief();
+}
+function renderBrief(){
+  if (!pocket) return;
+  // 1 手で書いたメモ
+  const ml = $('mmList');
+  if (!memos) ml.innerHTML = '<li>読み込み中…</li>';
+  else if (!memos.ready) ml.innerHTML = '<li class="note">まだ準備中です。スプシに「先生へのメモ」タブを作ると使えます。' + (memos.err ? '<br>（' + esc(memos.err) + '）' : '') + '</li>';
+  else if (!memos.memos.length) ml.innerHTML = '<li class="note">いま伝えることは入っていません。下の「メモを足す」から入れられます。</li>';
+  else ml.innerHTML = memos.memos.map(m=>'<li class="mmItem"><span class="mmStar">' + (m.star ? '★' : '・') + '</span><span class="mmTxt">' + rich(m.text) + '</span>'
+    + (m.who ? '<span class="mmWho">' + esc(m.who) + '</span>' : '')
+    + '<button class="mmDone" data-row="' + m.row + '">済にする</button></li>').join('');
+  ml.querySelectorAll('.mmDone').forEach(b=> b.onclick = ()=>doneMemo(Number(b.dataset.row)));
+  // 2 処方をお願いしたい薬（お薬の残りから）
+  const rx = $('mmRx');
+  if (!stock) rx.innerHTML = '<li class="note">読み込み中…</li>';
+  else if (!stock.ready) rx.innerHTML = '<li class="note">お薬の残りがまだ準備中です</li>';
+  else {
+    const low = stock.items.filter(it=>it.level === 'out' || it.level === 'low');
+    rx.innerHTML = low.length ? low.map(it=>'<li><span>' + esc(it.name) + '</span><span class="d ' + it.level + '">'
+      + esc(it.now <= 0 ? 'もうありません' : (it.daysLeft === 0 ? '明日の分が足りません' : 'あと' + it.daysLeft + '日分')) + '（残り ' + fmtN(Math.max(0, it.now)) + esc(it.unit) + '）</span></li>').join('')
+      : '<li class="note">いま足りなくなりそうな薬はありません</li>';
+  }
+  // 3 いまの体調（記録から）
+  const P = pocket, rec = P.records;
+  const [y,m,d] = P.today.split('/').map(Number);
+  const from = fmtDate(new Date(y, m-1, d-13));
+  const recent = rec.filter(r=>r.date>=from);
+  const rows = [];
+  const lastBp = [...rec].reverse().find(r=>r.sys);
+  const bpAvg = avg(recent.filter(r=>r.sys).map(r=>r.sys)), bpAvgD = avg(recent.filter(r=>r.dia).map(r=>r.dia));
+  if (lastBp) rows.push(['血圧', '最新 ' + lastBp.sys + '/' + lastBp.dia + (lastBp.pulse ? ' 脈' + lastBp.pulse : '') + '（' + shortDate(lastBp.date) + ' ' + lastBp.slot + '）'
+    + (bpAvg ? '<br>最近2週間の平均 ' + bpAvg + '/' + bpAvgD : '') + '<br>【重要】受診検討：2週間で ' + recent.filter(r=>/重要/.test(r.alert)).length + '回']);
+  const ws = rec.filter(r=>r.weight!=null), wNow = ws.length ? ws[ws.length-1] : null, wOld = ws.filter(r=>r.date<=from).slice(-1)[0];
+  if (wNow) rows.push(['体重', wNow.weight + 'kg' + (wOld ? '（2週間前 ' + wOld.weight + 'kg）' : '')]);
+  const pains = recent.filter(r=>r.pain!=null), ton = recent.reduce((x,r)=>x+(r.tonpuku||0),0);
+  rows.push(['痛み・頓服', (pains.length ? '最新 ' + pains[pains.length-1].pain + '／最大 ' + Math.max(...pains.map(r=>r.pain)) + '（0〜10）<br>' : '痛みの記録なし<br>') + '頓服：2週間で ' + ton + '回']);
+  const sym = [...rec].reverse().map(r=>({r, mm:String(r.memo||'').match(/【体調】([^　]*)/)})).find(x=>x.mm);
+  if (sym) rows.push(['しびれ・口・食欲', esc(sym.mm[1].replace(/:/g,' ').replace(/・/g,'、')) + '（' + shortDate(sym.r.date) + ' ' + sym.r.slot + '）']);
+  const mm = [...recent].reverse().filter(r=>String(r.memo||'').replace(/【体調】[^　]*/,'').trim()).slice(0,3);
+  if (mm.length) rows.push(['最近のメモ', mm.map(r=>'<span class="ph">' + shortDate(r.date) + ' ' + esc(r.slot) + '</span> ' + esc(String(r.memo).replace(/【体調】[^　]*/,'').trim())).join('<br>')]);
+  $('mmNow').innerHTML = rows.map(r=>'<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('');
+}
+async function doneMemo(row){
+  busy(true);
+  try{
+    memos = await call('tbMemoDone', row, true); renderBrief(); showErr('');
+    toast('済にしました', async ()=>{ busy(true);
+      try{ memos = await call('tbMemoDone', row, false); renderBrief(); }catch(e){ showErr(e.message||e); } busy(false); });
+  }catch(e){ showErr(e.message||e); }
+  busy(false);
+}
+async function addMemo(){
+  const t = $('mmText').value.trim(); if (!t){ $('mmText').focus(); return; }
+  busy(true);
+  try{
+    memos = await call('tbMemoAdd', t, $('mmWho').value, $('mmStar').checked);
+    $('mmText').value = ''; $('mmWho').value = ''; renderBrief(); showErr('');
+    toast('メモを足しました');
+  }catch(e){ showErr('足せませんでした：' + (e.message||e)); }
+  busy(false);
 }
 async function addAsk(){
   const t = $('askText').value.trim(); if (!t) { $('askText').focus(); return; }
