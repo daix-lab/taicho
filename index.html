@@ -141,6 +141,11 @@
   .tonBtns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
   .tonBtns button{min-height:58px;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-size:16px;font-weight:700;line-height:1.25}
   .tonBtns button small{display:block;font-size:12px;font-weight:400}
+  .tonList{margin-top:6px}
+  .tonList .it{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+  .tonList .tx{flex:1;min-width:0;overflow-wrap:anywhere}
+  .tonList .it button{padding:6px 10px;border-radius:10px;background:#f1eee8;font-size:14px;color:var(--blue)}
+  .tonList .it button.del{color:var(--warn)}
   .tonUndo{display:block;margin:6px 0 0 auto;padding:6px 4px;font-size:14px;color:var(--blue)}
 
   /* 下のタブ */
@@ -163,7 +168,8 @@
   .sign .detail{font-size:16px;margin-top:4px}
   .sign.ok{background:var(--accent-soft);color:var(--accent)}
   .sign.high{background:var(--high-soft);color:#8a6408}
-  .sign.warn{background:#fff6d6;color:var(--warn)}
+  .sign.warn{background:var(--warn-soft);color:var(--warn)}
+  .sign.warn .big{display:inline-block;background:#fff6d6;border-radius:10px;padding:2px 12px}
   .sign.none{background:#ebe7df;color:var(--sub)}
   .goBtn{display:block;width:100%;margin-top:12px;min-height:52px;border-radius:14px;background:var(--accent);color:#fff;font-size:18px;font-weight:700}
   .goBtn.light{background:#fff;color:var(--accent);border:2px solid var(--accent)}
@@ -402,6 +408,7 @@
       <button data-ton="">ほかの薬<small>名前を入れる</small></button>
     </div>
     <button class="tonUndo" id="tonMinus">頓服を1回減らす</button>
+    <div class="tonList" id="tonList"></div>
   </section>
 
   <!-- 血圧 -->
@@ -832,6 +839,7 @@ function renderMeds(){
     });
   });
   $('tonCount').textContent = Number(rowNow().tonpuku)||0;
+  renderTonList();
   $('tonMinus').style.visibility = Number(rowNow().tonpuku)>0 ? 'visible' : 'hidden';
 }
 
@@ -975,6 +983,51 @@ async function restLenvima(){
     data = await call('tbRestLenvima', cur.date); renderAll();
     toast('休薬で記録しました', async ()=>{ busy(true);
       try{ data = await call('tbUndoLenvima', cur.date, before); renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
+  }catch(e){ showErr(e.message||e); }
+  busy(false);
+}
+
+// この時間帯の頓服の記録（備考の「15:30 名前」）を一覧にして、直す・消すボタンを付ける
+function tonEntries(){ return String(rowNow().memo||'').split('　').filter(s=>/^\d{1,2}:\d{2} /.test(s)); }
+function renderTonList(){
+  const box = $('tonList'); if (!box) return;
+  box.innerHTML = '';
+  tonEntries().forEach(s=>{
+    const d = document.createElement('div'); d.className = 'it';
+    const x = document.createElement('span'); x.className = 'tx'; x.textContent = s;
+    const e = document.createElement('button'); e.textContent = '直す'; e.onclick = ()=>tonEdit(s);
+    const r = document.createElement('button'); r.className = 'del'; r.textContent = '消す'; r.onclick = ()=>tonDelete(s);
+    d.append(x, e, r); box.appendChild(d);
+  });
+}
+function tonLogReplace(key, a, b){
+  const l = tonLog[key]; if (!l) return;
+  const i = l.lastIndexOf(a); if (i < 0) return;
+  if (b) l[i] = b; else l.splice(i, 1);
+}
+async function tonDelete(s){
+  if (!confirm('「'+s+'」を消しますか？\n（頓服の回数も1回減ります）')) return;
+  busy(true);
+  try{
+    data = await call('tbTonpuku', cur.date, cur.slot, -1, '', s);
+    tonLogReplace(cur.date+cur.slot, s, '');
+    renderMeds(); renderLog(); renderHeader(); renderForm();
+    toast('消しました');
+  }catch(e){ showErr(e.message||e); }
+  busy(false);
+}
+async function tonEdit(s){
+  const nw = prompt('書きなおす（時刻から。例 15:30 ロキソニン（歯痛））', s);
+  if (nw === null) return;
+  const v = nw.trim();
+  if (!v || v === s) return;
+  busy(true);
+  try{
+    data = await call('tbTonpuku', cur.date, cur.slot, -1, '', s);
+    data = await call('tbTonpuku', cur.date, cur.slot, 1, v, '');
+    tonLogReplace(cur.date+cur.slot, s, v);
+    renderMeds(); renderLog(); renderHeader(); renderForm();
+    toast('直しました');
   }catch(e){ showErr(e.message||e); }
   busy(false);
 }
