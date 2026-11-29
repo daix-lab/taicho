@@ -309,6 +309,11 @@
   .briefSub{font-size:15px;font-weight:700;margin:16px 0 4px;color:var(--ink)}
   .briefSub small{font-size:12px;font-weight:400;color:var(--sub);margin-left:4px}
   .mmList li{display:block}
+  .mmHosp{background:#eaf4fb;border-radius:10px;padding:8px 12px;font-size:15px;font-weight:700;color:#24527a;margin:4px 0 6px}
+  .mmList li.mmItem{background:#fff;border:1.5px solid #f0d9c8;border-radius:14px;padding:12px 12px 10px;margin-top:10px}
+  .mmList li.mmItem.star{border-left:6px solid var(--warn)}
+  .mmItem .mmNo{display:inline-block;min-width:1.7em;height:1.7em;line-height:1.7em;text-align:center;border-radius:50%;background:var(--warn);color:#fff;font-size:14px;font-weight:800;margin-right:8px;vertical-align:1px}
+  .mmItem .mmTxt{display:block;margin-top:6px}
   .mmItem .mmStar{color:var(--warn);font-weight:800;margin-right:4px}
   .mmItem .mmTxt{font-size:17px;line-height:1.7;text-wrap:pretty}
   .mmItem .mmWho{display:block;font-size:13px;color:var(--sub);margin-top:2px}
@@ -509,7 +514,8 @@
   <div class="pageTitle">診察ポケット</div>
 
   <section class="card brief" id="brief">
-    <h2>先生に必ず伝えること</h2>
+    <h2>ドクターに必ず伝えること</h2>
+    <div class="mmHosp">🏥 かかりつけ病院：埼玉医科大学国際医療センター　主治医</div>
     <ul class="list mmList" id="mmList"><li>読み込み中…</li></ul>
 
     <div class="briefSub">処方をお願いしたい薬<small>（お薬の残りから自動）</small></div>
@@ -1368,6 +1374,7 @@ function rich(s){
 }
 
 // ───── 先生に必ず伝えること ─────
+const MM_SAME_HOSP = ['主治医','CTを撮った病院','11/30 の総合検査の先生'];   // 上の「かかりつけ病院」の行にまとめた宛先
 let memos = null;   // { ready, memos:[...], err }
 async function loadMemos(){
   try { memos = await call('tbGetMemos'); }
@@ -1381,8 +1388,8 @@ function renderBrief(){
   if (!memos) ml.innerHTML = '<li>読み込み中…</li>';
   else if (!memos.ready) ml.innerHTML = '<li class="note">まだ準備中です。スプシに「先生へのメモ」タブを作ると使えます。' + (memos.err ? '<br>（' + esc(memos.err) + '）' : '') + '</li>';
   else if (!memos.memos.length) ml.innerHTML = '<li class="note">いま伝えることは入っていません。下の「メモを足す」から入れられます。</li>';
-  else ml.innerHTML = memos.memos.map(m=>'<li class="mmItem"><span class="mmStar">' + (m.star ? '★' : '・') + '</span><span class="mmTxt">' + rich(m.text) + '</span>'
-    + (m.who ? '<span class="mmWho">' + esc(m.who) + '</span>' : '')
+  else ml.innerHTML = memos.memos.map((m,i)=>'<li class="mmItem' + (m.star ? ' star' : '') + '"><span class="mmNo">' + (i+1) + '</span>' + (m.star ? '<b style="color:var(--warn)">★ 大事</b>' : '') + '<span class="mmTxt">' + rich(m.text) + '</span>'
+    + (m.who && !MM_SAME_HOSP.includes(m.who) ? '<span class="mmWho">' + esc(m.who) + '</span>' : '')
     + '<button class="mmDone" data-row="' + m.row + '">済にする</button></li>').join('');
   ml.querySelectorAll('.mmDone').forEach(b=> b.onclick = ()=>doneMemo(Number(b.dataset.row)));
   // 2 処方をお願いしたい薬（お薬の残りから）
