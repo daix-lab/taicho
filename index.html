@@ -335,7 +335,7 @@
   .micBtn{display:none;width:100%;margin-top:10px;min-height:56px;border-radius:14px;background:var(--accent-soft);color:var(--accent);font-size:19px;font-weight:700}
   .micBtn.on{background:var(--warn);color:#fff}
   .micHeard{font-size:14px;color:var(--sub);margin-top:6px;min-height:0}
-  .camBtn{display:none;width:100%;margin-top:10px;min-height:56px;border-radius:14px;background:#fff;border:2px solid var(--accent);color:var(--accent);font-size:18px;font-weight:700}
+  .camBtn{display:none;width:100%;margin-top:10px;min-height:56px;border-radius:14px;background:#fff;border:2px solid var(--accent);color:var(--accent);font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
   /* 画面写真の確認シート */
   .sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
   .sheet.show{display:flex}
@@ -451,7 +451,7 @@
       <div class="num"><label>下</label><input id="dia" inputmode="numeric" pattern="[0-9]*" maxlength="3"></div>
       <div class="num"><label>脈拍</label><input id="pulse" inputmode="numeric" pattern="[0-9]*" maxlength="3"></div>
     </div>
-    <button class="camBtn" id="camBtn">📷 OMRON connect の画面から読む</button>
+    <button class="camBtn" id="camBtn">📷 OMRON connect から読む</button>
     <input type="file" id="camFile" accept="image/*" style="display:none">
     <button class="micBtn" id="micBtn">🎤 声で入れる</button>
     <div class="micHeard" id="micHeard"></div>
