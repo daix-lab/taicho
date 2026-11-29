@@ -181,7 +181,7 @@
   .telBtn.red{background:var(--warn-soft)}
   .telBtn.red .nm{color:var(--warn)}
   .note{font-size:13px;color:var(--sub);margin-top:8px;line-height:1.6}
-  .note1{font-size:12px;white-space:nowrap;letter-spacing:-.03em}
+  .note1{font-size:12px;white-space:nowrap;letter-spacing:-.03em;overflow:hidden;text-wrap:nowrap!important;-webkit-text-size-adjust:none;text-size-adjust:none}
   .tip{font-size:17px;line-height:1.6}
   .tip b{font-size:19px}
   .kv{width:100%;border-collapse:collapse;font-size:15px}
@@ -1365,6 +1365,16 @@ document.addEventListener('visibilitychange', ()=>{
 });
 
 buildStatic();
+// 注意書きが1行に収まるまで文字を小さくする（スマホの文字サイズ設定が大きくても収まるように）
+function fitNote1(){
+  document.querySelectorAll('.note1').forEach(el=>{
+    let s = 12; el.style.fontSize = s+'px';
+    while (el.scrollWidth > el.clientWidth && s > 8){ s -= 0.5; el.style.fontSize = s+'px'; }
+  });
+}
+fitNote1(); window.addEventListener('load', fitNote1);
+if (window.ResizeObserver) document.querySelectorAll('.note1').forEach(el=>new ResizeObserver(()=>{ if (el.scrollWidth > el.clientWidth) fitNote1(); }).observe(el)); window.addEventListener('resize', fitNote1);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNote1);
 const n0 = nowSlot(); switchTo(n0.date, n0.slot);
 refreshLatest();
 showView('rec');   // 開いたときは「記録」の画面
