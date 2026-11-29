@@ -268,6 +268,9 @@
   .homeStock .low{color:#8a6408}
   .homeStock .out{color:var(--warn)}
 
+  .medDay{display:flex;justify-content:space-between;gap:2px;font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap}
+  .medDay .yes{color:var(--accent);font-weight:700}
+  .medDay .now{text-decoration:underline;text-underline-offset:3px}
   .doseRow{gap:3px}
   .doseRow button{min-width:0;padding:0;font-size:12px;white-space:nowrap}
   .doseRow button.on{font-weight:600}
@@ -338,9 +341,10 @@
     </div>
 
     <div class="medRow">
-      <div class="medBox"><button class="toggle" id="amloBtn" data-k="amlo">アムロジピン<small>—</small></button><div class="doseRow" id="amloDose"></div></div>
-      <div class="medBox"><button class="toggle" id="enalaBtn" data-k="enala">エナラプリル<small>—</small></button><div class="doseRow" id="enalaDose"></div></div>
+      <div class="medBox"><button class="toggle" id="amloBtn" data-k="amlo">アムロジピン<small>—</small></button><div class="doseRow" id="amloDose"></div><div class="medDay" id="amloDay"></div></div>
+      <div class="medBox"><button class="toggle" id="enalaBtn" data-k="enala">エナラプリル<small>—</small></button><div class="doseRow" id="enalaDose"></div><div class="medDay" id="enalaDay"></div></div>
     </div>
+    <div class="note"><span class="ph">※薬の下の「朝・昼・夜」は、</span><span class="ph">きょう飲んだ量(mg)です。</span><br><span class="ph">※1日に2回飲む日は、</span><span class="ph">もう一度の時間帯(朝・昼・夜)に</span><span class="ph">切りかえて押してください。</span></div>
 
     <div class="tonHead">
       <div class="lbl">頓服<small>押すとすぐ記録</small></div>
@@ -723,6 +727,11 @@ function renderMeds(){
     const dose = doseTxt(sel);
     el.className = 'toggle' + (v ? ' on' : '');
     el.innerHTML = (v ? '✓ ' : '') + name + '<small>' + dose + '<br>' + (v ? '飲んだ' : '押して記録') + '</small>';
+    // きょうの服用（朝・昼・夜のどこで飲んだか。開いている時間帯は入力中の内容）
+    $(k+'Day').innerHTML = SLOTS.map(s=>{
+      const val = s===cur.slot ? form[k] : (rows[s]||{})[k];
+      return '<span class="'+(s===cur.slot?'now':'')+(val?' yes':'')+'">'+s+' '+(val ? doseTxt(val).replace(/mg$/,'') : 'ー')+'</span>';
+    }).join('');
     // 量のボタン（スプシのプルダウンの中身。2.5と5.0を先に出す）
     const box = $(k+'Dose');
     const opts = (ch[k]||[]).length ? ch[k] : ['服用（2.5mg）','服用（5.0mg）'];
