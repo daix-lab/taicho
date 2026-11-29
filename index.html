@@ -1210,7 +1210,7 @@ function renderHome(){
       high:ph('少し休んで、')+ph('時間をおいてもう一度測ってみましょう'),
       warn:ph('横になって休み、')+ph('30分ほどしてもう一度測りましょう。')+'<br>'+ph('頭痛・胸の痛み・息苦しさがあれば')+ph('病院へ電話') }[lv];
     sg.className = 'sign ' + lv;
-    sg.innerHTML = '<div class="big">'+word+'</div><div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div><div class="detail">'+more+'</div>';
+    sg.innerHTML = '<div class="big">判定：'+word+'</div><div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div><div class="detail">'+more+'</div>';
     $('homeGo').textContent = 'きょうの記録をつける';
   }
   const tr = h.todayRec;
