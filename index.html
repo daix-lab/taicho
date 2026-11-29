@@ -357,6 +357,55 @@
   .opt.none{grid-template-columns:28px 1fr;color:var(--sub)}
   .ocrMsg{font-size:15px;margin-top:8px;color:var(--sub)}
   .ocrMsg.bad{color:var(--warn);font-weight:700}
+  /* ===== 血液検査（2026-11-30） ===== */
+  nav.tabs{grid-template-columns:repeat(5,1fr)}
+  nav.tabs button{font-size:12px}
+  .card h2 .lbPick{float:right;font-size:14px;font-weight:400;color:var(--ink);margin-top:-4px}
+  .lbOne{font-size:18px;font-weight:800;line-height:1.5;padding:10px 12px;border-radius:12px;background:var(--accent-soft);color:var(--accent);text-wrap:pretty}
+  .lbOne.warn{background:var(--warn-soft);color:var(--warn)}
+  .lbGrp{margin-top:12px}
+  .lbGrp .t{font-size:14px;font-weight:700;color:var(--accent)}
+  .lbLine{font-size:16px;line-height:1.7;padding:4px 0;border-bottom:1px solid var(--line);text-wrap:pretty}
+  .lbLine:last-child{border-bottom:none}
+  .lbLine b{font-size:18px}
+  .lbLine small{color:var(--sub);font-size:13px}
+  .lbH{color:var(--warn);font-weight:700}
+  .lbL{color:var(--blue);font-weight:700}
+  .lbWorse{color:var(--warn);font-weight:700}
+  .lbBetter{color:var(--accent);font-weight:700}
+  .lbAsk li{display:grid;grid-template-columns:28px 1fr;gap:6px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.6;text-wrap:pretty}
+  .lbAsk li input{width:22px;height:22px;margin-top:2px}
+  .lbChart{margin-top:12px}
+  .lbChart .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;font-weight:700}
+  .lbChart .h span:last-child{font-size:17px;white-space:nowrap}
+  .lbChart .h small{font-weight:400;color:var(--sub);font-size:12px}
+  .lbNote{padding:10px 0;border-bottom:1px solid var(--line)}
+  .lbNote:last-child{border-bottom:none}
+  .lbNote .d{font-size:14px;font-weight:700;color:var(--accent)}
+  .lbNote .x{font-size:15px;line-height:1.7;white-space:pre-line;text-wrap:pretty}
+  .lbAlert{font-size:15px;line-height:1.7;white-space:pre-line;padding:8px 0;border-bottom:1px solid var(--line);text-wrap:pretty}
+  .lbMore summary,.lsAdd summary{font-size:15px;color:var(--blue);padding:10px 0;cursor:pointer}
+  .lbScroll{overflow-x:auto}
+  .lbTbl{border-collapse:collapse;font-size:13px;white-space:nowrap}
+  .lbTbl th,.lbTbl td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
+  .lbTbl th:first-child,.lbTbl td:first-child{text-align:left;position:sticky;left:0;background:#fff}
+  .lbAllG{font-size:13px;font-weight:700;color:var(--accent);margin-top:10px}
+  .lbAllR{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:15px;padding:5px 0;border-bottom:1px solid var(--line)}
+  .lbAllR small{display:block;color:var(--sub);font-size:12px}
+  .lbAllR .v{text-align:right;white-space:nowrap}
+  .lsDate{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin-top:6px}
+  .lsDate input{height:50px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:18px;padding:0 10px}
+  .lsRow{display:grid;grid-template-columns:30px 1fr 96px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+  .lsRow .no{font-size:13px;color:var(--sub);text-align:right}
+  .lsRow .nm{font-size:15px;line-height:1.35;min-width:0;overflow-wrap:anywhere}
+  .lsRow .nm small{display:block;font-size:12px;color:var(--sub)}
+  .lsRow input{width:100%;height:44px;border-radius:10px;border:2px solid var(--line);background:#fff;font-size:18px;text-align:right;padding:0 8px}
+  .lsRow.miss input{background:var(--high-soft);border-color:#e8cf8a}
+  .lsRow.out input{color:var(--warn);font-weight:700}
+  .lsRow .same{grid-column:2/4;justify-self:end;font-size:13px;color:var(--blue);padding:2px 0}
+  .lsHead{font-size:13px;font-weight:700;color:var(--accent);padding:10px 0 2px}
+  .lsAdd input{width:100%;height:44px;border-radius:10px;border:2px solid var(--line);background:#fff;font-size:16px;padding:0 8px;margin-top:6px}
+  .lsAddRow{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:6px}
 </style>
 </head>
 <body>
@@ -599,6 +648,48 @@
     <table class="kv stack" id="pkFirst"></table>
   </section>
 </div>
+
+<!-- ===== 血液検査（2026-11-30） ===== -->
+<div class="view" id="view-labs">
+  <div class="pageTitle">血液検査</div>
+  <div class="pageSub" id="lbSub">読み込み中…</div>
+  <button class="camBtn" id="lbCam" style="display:block">📷 結果の紙から読む</button>
+  <button class="linkBtn" id="lbHand">写真を使わず、手で入れる</button>
+  <input type="file" id="lbFile" accept="image/*" capture="environment" style="display:none">
+
+  <section class="card" id="lbSumCard">
+    <h2>総括<select id="lbPick" class="lbPick"></select></h2>
+    <div id="lbSum">読み込み中…</div>
+  </section>
+
+  <section class="card">
+    <h2>主治医に聞くこと（総括から）</h2>
+    <ul class="list lbAsk" id="lbAsk"></ul>
+    <button class="goBtn light" id="lbAskAdd" style="display:none">選んだものを聞くことリストに足す</button>
+  </section>
+
+  <section class="card">
+    <h2>主な項目のグラフ</h2>
+    <div class="note" id="lbFrom" style="margin-top:0"></div>
+    <div id="lbCharts"></div>
+  </section>
+
+  <section class="card">
+    <h2>血液検査のまとめ（新しい順）</h2>
+    <div id="lbNotes"></div>
+  </section>
+
+  <section class="card">
+    <h2>まとめとアラート</h2>
+    <div id="lbAlerts"></div>
+    <details class="lbMore"><summary>主な15項目（直近5回）</summary><div class="lbScroll"><table class="lbTbl" id="lbTable"></table></div></details>
+  </section>
+
+  <section class="card">
+    <h2>この回の全部の項目</h2>
+    <div id="lbAll"></div>
+  </section>
+</div>
 </div>
 
 <nav class="tabs">
@@ -606,6 +697,7 @@
   <button data-v="rec"><span class="ic">✏️</span>記録</button>
   <button data-v="stock"><span class="ic">💊</span>お薬</button>
   <button data-v="pocket"><span class="ic">🩺</span>診察</button>
+  <button data-v="labs"><span class="ic">🧪</span>検査</button>
 </nav>
 
 <div class="saveBar"><button id="saveBtn" disabled>保存する</button></div>
@@ -629,6 +721,24 @@
     </div>
     <div class="ocrMsg" id="ocrMsg"></div>
     <div class="sheetBtns"><button id="oCancel">やめる</button><button class="ok" id="oOk">この内容で記録</button></div>
+  </div>
+</div>
+<!-- 血液検査の結果の確認（紙の写真から読んだ・手で入れる） -->
+<div class="sheet" id="labSheet">
+  <div class="sheetBox">
+    <h3>血液検査の結果</h3>
+    <div class="sub" id="lsSub">紙と見くらべて、違う数字は直してください。</div>
+    <img class="shot" id="lsImg" alt="" style="display:none">
+    <div class="lsDate"><label for="lsDate">検査日</label><input type="date" id="lsDate"></div>
+    <div class="ocrMsg" id="lsMsg"></div>
+    <div id="lsList"></div>
+    <details class="lsAdd">
+      <summary>一覧にない項目を足す</summary>
+      <input id="laName" type="text" placeholder="項目名（紙のとおり）" autocomplete="off">
+      <div class="lsAddRow"><input id="laVal" placeholder="結果"><input id="laLo" placeholder="下限" inputmode="decimal"><input id="laHi" placeholder="上限" inputmode="decimal"><input id="laUnit" placeholder="単位"></div>
+      <button class="goBtn light" id="laBtn">この項目を足す</button>
+    </details>
+    <div class="sheetBtns"><button id="lsCancel">やめる</button><button class="ok" id="lsOk">スプシに入れる</button></div>
   </div>
 </div>
 
@@ -1147,6 +1257,7 @@ function showView(v, noLoad){
   if (v === 'home') loadHome();
   if (v === 'pocket') loadPocket();
   if (v === 'stock') loadStockView();
+  if (v === 'labs') loadLabs();
 }
 
 // ───── お薬の残り ─────
@@ -1856,8 +1967,564 @@ document.addEventListener('visibilitychange', ()=>{
   if (view==='pocket') loadPocket();
   stock = null;                        // ほかの人が記録したかもしれないので計算し直す
   if (view==='stock') loadStockView();
+  if (view==='labs') loadLabs();
   refreshLatest();
 });
+
+// ───── 血液検査（検査タブ）2026-11-30 ─────
+// スプシ側は 血液検査.gs（tbGetLabs・tbLabSave）。総括は、前回と比べて決まりで自動に作る（AIは使わない）。
+let labs = null, labSel = '', labShot = null;
+const LAB_LABEL = { 'eGFR(女性)':'eGFR', 'クレアチニン':'クレアチニン', '蛋白':'尿蛋白', '尿素窒素':'尿素窒素', 'カリウム':'カリウム', '尿酸':'尿酸',
+  'AST(GOT)':'AST', 'ALT(GPT)':'ALT', 'γGTP':'γ-GTP', 'アルカリフォスファターゼ(ALP_IFCC)':'ALP', '乳酸脱水素酵素(LDH)':'LD', '総ビリルビン':'総ビリルビン',
+  'C反応性蛋白(CRP)':'CRP', 'アルブミン':'アルブミン', 'サイログロブリン':'サイログロブリン', '血色素量':'ヘモグロビン', '血小板数':'血小板', '白血球数':'白血球' };
+// 私たちが重視する項目（総括で先に、くわしく出す）。2026-11-30 ユーザー指示
+const LAB_FOCUS = [
+  { title:'サイログロブリン（腫瘍マーカー）', names:['サイログロブリン'] },
+  { title:'腎臓', names:['eGFR(女性)','クレアチニン','蛋白','尿素窒素','カリウム','尿酸'] },
+  { title:'肝臓', names:['AST(GOT)','ALT(GPT)','γGTP','アルカリフォスファターゼ(ALP_IFCC)','乳酸脱水素酵素(LDH)','総ビリルビン'] },
+  { title:'炎症（CRP）', names:['C反応性蛋白(CRP)'] },
+  { title:'栄養（アルブミン）', names:['アルブミン'] }
+];
+const LAB_HIGH_GOOD = ['eGFR(女性)','アルブミン'];          // 高いほど良い項目
+const LAB_CHART_ORDER = ['サイログロブリン','eGFR(女性)','クレアチニン','蛋白','AST(GOT)','ALT(GPT)','γGTP','C反応性蛋白(CRP)','アルブミン','血色素量','血小板数'];
+const LAB_BIG = 0.1;      // 前回より1割以上動いたら「動いた」とみる（仮）
+const nk = s => String(s==null?'':s).normalize('NFKC').replace(/[\s　]/g,'').toLowerCase();
+const labNum = s => { const t = String(s==null?'':s).replace(/,/g,'').trim(); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+const labLbl = it => LAB_LABEL[it.name] || it.name;
+function labItem(name){ return labs ? labs.items.find(it=> nk(it.name)===nk(name)) : null; }
+// 尿の検査は「-」を0として比べる（下限が0の項目だけ）
+function labN(it, v){ const n = labNum(v); if (n != null) return n; return (/^[-－]$/.test(String(v).trim()) && labNum(it.lo) === 0) ? 0 : null; }
+function labSeries(it){
+  const vs = (labs.vals || {})[it.row] || [];
+  return labs.dates.map((d,i)=>{ const c = vs[i] || []; return { date:d.date, v:c[0]||'', n:labN(it, c[0]), hl:c[1]||'', cm:c[2]||'' }; }).filter(p=>p.v!=='');
+}
+function labOut(it, p){
+  if (!p) return '';
+  if (/H/.test(p.hl)) return 'H'; if (/L/.test(p.hl)) return 'L';
+  const lo = labNum(it.lo), hi = labNum(it.hi);
+  if (p.n == null) return '';
+  if (hi != null && hi > 0 && p.n > hi) return 'H';
+  if (lo != null && lo > 0 && p.n < lo) return 'L';
+  return '';
+}
+const fmtD = s => { const [,m,d] = String(s).split('/'); return Number(m)+'/'+Number(d); };
+const outTxt = o => o==='H' ? '<span class="lbH">高い</span>' : o==='L' ? '<span class="lbL">低い</span>' : '';
+// 前回と比べる：{ dir:'↑'|'↓'|'→', worse, better, note }
+//  悪くなった＝基準の外に出た／外のまま1割以上さらに離れた／基準内だが悪い向きに1割以上動いて、基準の端（1割以内）に近づいた
+//  良くなった＝基準の中に戻った／外のまま1割以上戻った
+function labCmp(it, cur, prev){
+  const r = { dir:'', worse:false, better:false, big:false, note:'' };
+  if (!cur || !prev || cur.n == null || prev.n == null) return r;
+  const d = cur.n - prev.n, base = Math.max(Math.abs(prev.n), 1e-9);
+  r.big = Math.abs(d)/base >= LAB_BIG;
+  r.dir = Math.abs(d)/base < 0.03 ? '→' : (d > 0 ? '↑' : '↓');
+  const o = labOut(it, cur), po = labOut(it, prev);
+  const highGood = LAB_HIGH_GOOD.includes(it.name), badDir = highGood ? '↓' : '↑';
+  const lo = labNum(it.lo), hi = labNum(it.hi);
+  const nearBad = highGood ? (lo != null && lo > 0 && cur.n <= lo*1.1) : (hi != null && hi > 0 && cur.n >= hi*0.9);
+  if (o && !po) r.worse = true;
+  else if (!o && po) r.better = true;
+  else if (o && r.big && r.dir === (o==='H' ? '↑' : '↓')) r.worse = true;
+  else if (o && r.big) r.better = true;
+  else if (o) r.note = (o==='H' ? '高い' : '低い') + 'まま横ばい';
+  else if (r.big && r.dir === badDir && nearBad) { r.worse = true; r.note = '基準の端に近い'; }
+  else if (nearBad) r.note = '基準の端に近い';
+  return r;
+}
+// 悪い向きに何回続けて動いたか（最新まで）
+function labRun(it, s){
+  const bad = LAB_HIGH_GOOD.includes(it.name) ? -1 : 1, ns = s.filter(p=>p.n!=null);
+  let k = 0; for (let i=ns.length-1;i>0;i--){ if ((ns[i].n - ns[i-1].n)*bad > 0) k++; else break; }
+  return { k, from: ns[ns.length-1-k] };
+}
+async function loadLabs(){
+  if (!labs) { $('lbSub').textContent = '読み込み中…'; }
+  try { labs = await call('tbGetLabs'); showErr(''); }
+  catch(e){
+    $('lbSub').textContent = '';
+    $('lbSum').innerHTML = '<div class="note">まだ準備中です。スプシの Apps Script に「血液検査.gs」を貼ると使えます。<br>（' + esc(e.message||String(e)) + '）</div>';
+    return;
+  }
+  const ds = labs.dates.map(d=>d.date).filter(d=> labs.items.some(it=> ((labs.vals[it.row]||[])[labs.dates.findIndex(x=>x.date===d)]||[])[0]));
+  if (!labSel || !ds.includes(labSel)) labSel = ds[ds.length-1] || '';
+  $('lbPick').innerHTML = ds.slice().reverse().map(d=>'<option value="'+d+'"'+(d===labSel?' selected':'')+'>'+esc(d)+'</option>').join('');
+  const empty = labs.allDates.filter(d=> !ds.includes(d) && d > (ds[ds.length-1]||''));
+  $('lbSub').textContent = '最新の結果 ' + (ds.length ? ds[ds.length-1] : 'なし') + (empty.length ? '　／　結果がまだの検査 ' + empty.join('、') : '');
+  renderLabs();
+}
+function renderLabs(){
+  if (!labs) return;
+  const di = labs.dates.findIndex(d=>d.date===labSel);
+  // 総括
+  const lines = [], worse = [], better = [], asks = [];
+  LAB_FOCUS.forEach(g=>{
+    const rows = [];
+    g.names.forEach(nm=>{
+      const it = labItem(nm); if (!it) return;
+      const s = labSeries(it).filter(p=>p.date<=labSel);
+      const cur = s.length && s[s.length-1].date===labSel ? s[s.length-1] : null;
+      const range = (it.lo||it.hi) ? '基準 '+(labNum(it.lo)??'')+'〜'+(labNum(it.hi)??'') : '';
+      if (!cur){   // この回は結果なし（外注の結果待ちなど）→ 最後の値を出す
+        const last = s[s.length-1], cm = ((labs.vals[it.row]||[])[di]||[])[2] || '';
+        if (last) rows.push('<div class="lbLine">'+esc(labLbl(it))+' <small>この回は結果なし'+(cm?'（'+esc(cm)+'）':'')+'。最後は</small> <b>'+esc(last.v)+'</b> '+outTxt(labOut(it,last))+'<small>（'+fmtD(last.date)+'）</small></div>');
+        return;
+      }
+      const prev = s[s.length-2] || null, c = labCmp(it, cur, prev), o = labOut(it, cur);
+      const run = labRun(it, s);
+      const trend = (run.k >= 3 || (nm==='サイログロブリン' && run.k >= 2)) ? fmtD(run.from.date)+'から'+run.k+'回続けて'+(LAB_HIGH_GOOD.includes(it.name)?'下がっている':'上がっている')+'（'+run.from.v+' → '+cur.v+'）' : '';
+      if (c.worse || (trend && o)) worse.push(labLbl(it)); else if (c.better) better.push(labLbl(it));
+      rows.push('<div class="lbLine"><span class="ph">'+esc(labLbl(it))+' <b>'+esc(cur.v)+'</b> '+outTxt(o)+'</span>'
+        + (prev ? '　<span class="ph"><small>前回 '+esc(prev.v)+'（'+fmtD(prev.date)+'）</small> '+(c.dir?'<b>'+c.dir+'</b>':'')
+          + (c.worse ? ' <span class="lbWorse">悪くなった</span>' : c.better ? ' <span class="lbBetter">良くなった</span>' : c.note ? ' <small>'+esc(c.note)+'</small>' : '') + '</span>' : '　<small>前回なし</small>')
+        + (trend ? '<br><span class="lbWorse" style="font-size:14px">'+esc(trend)+'</span>' : '')
+        + (range || cur.cm ? '<br><small>'+esc(range)+(cur.cm ? '　'+esc(cur.cm) : '')+'</small>' : '') + '</div>');
+      // 主治医に聞くこと（記録上の比較から作る問いかけ。判断は主治医）
+      if (trend) asks.push({ q: labLbl(it)+'が'+trend+'。'+(nm==='サイログロブリン'?'今後の検査や治療の方針を教えてください。':'どう考えればよいか、気をつけることはありますか。'), on: true });
+      else if (c.worse && prev) asks.push({ q: labLbl(it)+'が '+prev.v+' → '+cur.v+' に'+(cur.n>prev.n?'上がりました':'下がりました')+(o?'（'+range+' の外）':'（'+range+'）')+'。どう考えればよいか、気をつけることはありますか。', on: true });
+      else if (o){
+        const l3 = s.filter(p=>p.n!=null).slice(-3);
+        if (l3.length===3 && l3.every(p=>labOut(it,p)===o)) asks.push({ q: labLbl(it)+'が3回続けて基準より'+(o==='H'?'高い':'低い')+'ままです（最新 '+cur.v+'）。このままで大丈夫ですか。', on: false });
+      }
+    });
+    if (rows.length) lines.push('<div class="lbGrp"><div class="t">'+esc(g.title)+'</div>'+rows.join('')+'</div>');
+  });
+  // 重視する項目以外で、基準の外に出た・戻った項目
+  const others = [];
+  const focusNames = LAB_FOCUS.flatMap(g=>g.names).map(nk);
+  labs.items.forEach(it=>{
+    if (focusNames.includes(nk(it.name))) return;
+    const s = labSeries(it).filter(p=>p.date<=labSel);
+    const cur = s.length && s[s.length-1].date===labSel ? s[s.length-1] : null; if (!cur) return;
+    const prev = s[s.length-2], o = labOut(it, cur), po = labOut(it, prev);
+    if (o && !po) others.push(esc(it.name)+' '+esc(cur.v)+' '+outTxt(o)+'<small>（前回 '+esc(prev?prev.v:'—')+'）</small>');
+    else if (!o && po) others.push(esc(it.name)+' '+esc(cur.v)+' <span class="lbBetter">基準内に戻った</span><small>（前回 '+esc(prev.v)+'）</small>');
+  });
+  const one = worse.length ? '注意：' + worse.join('・') + ' が前回より悪くなっています'
+    : better.length ? '前回より良くなった項目があります（' + better.join('・') + '）。大きく悪くなった項目はありません'
+    : '前回から大きく変わった項目はありません';
+  $('lbSum').innerHTML = labSel ? '<div class="lbOne'+(worse.length?' warn':'')+'">'+esc(labSel)+'　'+esc(one)+'</div>' + lines.join('')
+    + (others.length ? '<div class="lbGrp"><div class="t">そのほか（基準の外に出た・戻った）</div>'+others.map(x=>'<div class="lbLine">'+x+'</div>').join('')+'</div>' : '')
+    + '<div class="note">前回の結果と比べた記録上のまとめです。「悪くなった」は、基準の外に出た・外のまま前回より1割以上離れた・基準内でも端に近づいた（1割以上の変化）のどれか（仮の決まり）。体調や薬の判断は主治医に確認してください。</div>'
+    : '<div class="note">まだ結果がありません</div>';
+  // 主治医に聞くこと
+  $('lbAsk').innerHTML = asks.length ? asks.map((a,i)=>'<li><input type="checkbox" id="lbq'+i+'"'+(a.on?' checked':'')+'><label for="lbq'+i+'">'+esc(a.q)+'</label></li>').join('')
+    : '<li style="display:block" class="note">この回の結果からは、特に聞くことは見つかりませんでした（記録上の比較）。</li>';
+  $('lbAskAdd').style.display = asks.length ? 'block' : 'none';
+  $('lbAskAdd').onclick = async ()=>{
+    const pick = asks.filter((a,i)=> $('lbq'+i) && $('lbq'+i).checked).map(a=>a.q);
+    if (!pick.length) return;
+    busy(true);
+    try { for (const q of pick) await call('tbAddAsk', '【血液検査 '+labSel+'】'+q, ''); pocket = null; toast(pick.length+'件を聞くことリストに足しました'); }
+    catch(e){ showErr(e.message||String(e)); }
+    busy(false);
+  };
+  // グラフ
+  $('lbFrom').textContent = labs.from + ' 以降の結果（表示開始日はスプシの「検査のグラフ」B2）。帯は基準の範囲。';
+  const names = LAB_CHART_ORDER.filter(n=> labItem(n)).concat((labs.graph||[]).filter(n=> labItem(n) && !LAB_CHART_ORDER.map(nk).includes(nk(n))));
+  $('lbCharts').innerHTML = names.map(n=> labChart(labItem(n))).join('');
+  // ホームのまとめ
+  $('lbNotes').innerHTML = (labs.notes||[]).map(n=>'<div class="lbNote"><div class="d">'+esc(n.date)+'</div><div class="x">'+esc(n.text)+'</div></div>').join('') || '<div class="note">ありません</div>';
+  // まとめとアラート
+  const t = labs.table || [];
+  const ti = t.findIndex(r=> String(r[0]).indexOf('検査のまとめ')===0);
+  const texts = ti >= 0 ? t.slice(ti+1).map(r=>r[0]).filter(Boolean) : [];
+  $('lbAlerts').innerHTML = (labs.alerts||[]).map(a=>'<div class="lbAlert"><b>'+esc(a.name)+'</b>\n'+esc(a.text)+'</div>').join('')
+    + texts.map(x=>'<div class="lbAlert">'+esc(x)+'</div>').join('');
+  const rows = ti >= 0 ? t.slice(0, ti) : t;
+  $('lbTable').innerHTML = rows.map((r,i)=>'<tr>'+r.slice(0,8).map(c=> (i===0?'<th>':'<td>')+esc(c).replace(/\n/g,'<br>')+(i===0?'</th>':'</td>')).join('')+'</tr>').join('');
+  // この回の全部の項目
+  let grp = '', h = '';
+  labs.items.forEach(it=>{
+    if (it.group) grp = it.group;
+    const c = ((labs.vals[it.row]||[])[di]) || [];
+    if (!c[0]) return;
+    const o = labOut(it, { n: labN(it, c[0]), hl: c[1] });
+    if (h.indexOf('data-g="'+grp+'"') < 0) h += '<div class="lbAllG" data-g="'+esc(grp)+'">'+esc(grp||'')+'</div>';
+    h += '<div class="lbAllR"><span>'+esc(it.name)+((it.lo||it.hi)?'<small>基準 '+esc(String(labNum(it.lo)??''))+'〜'+esc(String(labNum(it.hi)??''))+' '+esc(it.unit||'')+'</small>':'')+(c[2]?'<small>'+esc(c[2])+'</small>':'')+'</span><span class="v"><b>'+esc(c[0])+'</b> '+outTxt(o)+'</span></div>';
+  });
+  $('lbAll').innerHTML = h || '<div class="note">ありません</div>';
+}
+function labChart(it){
+  const s = labSeries(it).filter(p=>p.n!=null);
+  if (!s.length) return '';
+  const W=340,H=130,l=34,r=10,t=10,b=20;
+  const lo = labNum(it.lo), hi = labNum(it.hi);
+  const vs = s.map(p=>p.n).concat([lo, hi].filter(v=>v!=null && v>0));
+  let mn = Math.min(...vs), mx = Math.max(...vs); if (mx===mn){ mx += 1; mn -= 1; }
+  const pad = (mx-mn)*0.1; mn = Math.max(0, mn-pad); mx += pad;
+  const X = i => s.length===1 ? (l+W-r)/2 : l + i*(W-l-r)/(s.length-1), Y = v => t + (mx-v)*(H-t-b)/(mx-mn);
+  let g = '';
+  if (hi != null && hi > 0) g += '<rect x="'+l+'" width="'+(W-l-r)+'" y="'+Y(Math.min(hi,mx))+'" height="'+Math.max(0, Y(Math.max(lo||mn,mn))-Y(Math.min(hi,mx)))+'" fill="#e3f0ec"/>';
+  [mn + (mx-mn)*0.1, (mn+mx)/2, mx - (mx-mn)*0.1].forEach(v=>{ g += '<text x="'+(l-4)+'" y="'+(Y(v)+4)+'" font-size="10" text-anchor="end" fill="#999">'+(+v.toPrecision(3))+'</text>'; });
+  let path = '';
+  s.forEach((p,i)=>{ path += (i?'L':'M')+X(i).toFixed(1)+','+Y(p.n).toFixed(1); });
+  g += '<path d="'+path+'" fill="none" stroke="#3f7d6e" stroke-width="2"/>';
+  s.forEach((p,i)=>{ const o = labOut(it, p); g += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p.n).toFixed(1)+'" r="'+(i===s.length-1?4:2.6)+'" fill="'+(o==='H'?'#c0582f':o==='L'?'#3b6ea5':'#3f7d6e')+'"/>'; });
+  g += '<text x="'+l+'" y="'+(H-5)+'" font-size="10" fill="#999">'+fmtD(s[0].date)+'</text><text x="'+(W-r)+'" y="'+(H-5)+'" font-size="10" text-anchor="end" fill="#999">'+fmtD(s[s.length-1].date)+'</text>';
+  const last = s[s.length-1], o = labOut(it, last);
+  return '<div class="lbChart"><div class="h"><span>'+esc(labLbl(it))+' <small>'+esc(it.unit||'')+'</small></span><span>'+esc(last.v)+' '+outTxt(o)+'</span></div><svg class="chart" viewBox="0 0 '+W+' '+H+'">'+g+'</svg></div>';
+}
+$('lbPick').onchange = e=>{ labSel = e.target.value; renderLabs(); };
+
+// ───── 血液検査の紙を読む ─────
+// 病院の「検査詳細情報」の紙（2026/10/26 の分で確かめた並び）。no=紙の番号、name=スプシ「血液検査推移」C列の名前。
+// kind: n=数字 / t=文字（-・+-・Normal など）/ h=見出し（結果なし）
+const LAB_PAPER = [
+  [1,'アルブミン'],[2,'AST(GOT)'],[3,'ALT(GPT)'],[4,'乳酸脱水素酵素(LDH)','乳酸脱水素酵素(LD'],[5,'アルカリフォスファターゼ(ALP_IFCC)','アルカリフォスファターゼ(ALP'],
+  [6,'アルカリフォスファターゼ(JSCC換算値)','アルカリフォスファターゼ(JSCC'],[7,'γGTP'],[8,'アミラーゼ'],[9,'クレアチニン'],[10,'eGFR(女性)'],[11,'尿酸'],[12,'尿素窒素'],
+  [13,'血糖'],[14,'ナトリウム'],[15,'クロール'],[16,'カリウム'],[17,'マグネシウム'],[18,'カルシウム'],[19,'補正カルシウム'],[20,'総ビリルビン'],[21,'直接ビリルビン'],
+  [22,'C反応性蛋白(CRP)'],[23,'乳ビ'],[24,'溶血'],[25,'尿定性半定量',null,'h'],[26,'色調',null,'t'],[27,'混濁',null,'t'],[28,'比重'],[29,'pH'],
+  [30,'白血球反応',null,'t'],[31,'亜硝酸反応',null,'t'],[32,'蛋白'],[33,'糖',null,'t'],[34,'ケトン体',null,'t'],[35,'ウロビリノーゲン',null,'t'],[36,'ビリルビン',null,'t'],
+  [37,'潜血反応',null,'t'],[38,'ヒト脳性ナトリウム利尿ペプ'],[39,'血算',null,'h'],[40,'白血球数'],[41,'赤血球数'],[42,'血色素量'],[43,'ヘマトクリット値'],[44,'平均赤血球容積'],
+  [45,'平均赤血球血色素量'],[46,'平均赤血球血色素濃度','平均赤血球血色素濃'],[47,'血小板数'],[48,'白血球分画',null,'h'],[49,'好中球'],[50,'リンパ球'],[51,'単球'],[52,'好酸球'],
+  [53,'好塩基球'],[54,'好中球数'],[55,'リンパ球数'],[56,'赤血球分布幅-SD'],[57,'赤血球分布幅-CV'],[58,'血小板分布幅'],[59,'平均血小板容積'],[60,'サイログロブリン']
+].map(a=>({ no:a[0], name:a[1], paper:a[2]||a[1], kind:a[3]||'n' }));
+let labRows = [];   // 確認シートの行 [{ no, name, paper, kind, it, v, read }]
+function bigr(s){ const a=[]; for (let i=0;i<s.length-1;i++) a.push(s.slice(i,i+2)); return a; }
+function nameSim(a, b){
+  a = nk(a).replace(/[()（）_|]/g,''); b = nk(b).replace(/[()（）_|]/g,'');
+  if (!a || !b) return 0;
+  if (a.length >= 3 && (a.includes(b) || b.includes(a))) return 1;
+  const A = bigr(a), B = bigr(b); if (!A.length || !B.length) return 0;
+  const used = []; let m = 0;
+  A.forEach(x=>{ const j = B.findIndex((y,k)=> y===x && !used[k]); if (j>=0){ used[j]=1; m++; } });
+  return 2*m/(A.length+B.length);
+}
+// 1行の文字から、どの項目か・結果は何かを探す
+function labParseLine(text){
+  const t = String(text).normalize('NFKC').replace(/[|｜\[\]{}!:;'"“”‘’]/g,' ').replace(/\s+/g,' ').trim();
+  const mNo = t.match(/^\D{0,3}?(\d{1,2})\s*(.*)$/);
+  const no = mNo ? Number(mNo[1]) : null, rest = mNo ? mNo[2] : t;
+  const mName = rest.match(/^(.*?)(?=\s[-+]?\d|\s(?:Normal|淡黄色|黄色|\+-|±|-)(?:\s|$)|$)/);
+  const namePart = mName ? mName[1] : rest, after = rest.slice(namePart.length);
+  const toks = [...after.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*([HL]{1,2})?/g)].map(x=>({ s:x[1].replace(/,/g,''), n:Number(x[1].replace(/,/g,'')), f:x[2]||'' }));
+  let best = null;
+  labRows.forEach((r, i)=>{
+    if (r.kind === 'h') return;
+    const lo = r.it ? labNum(r.it.lo) : null, hi = r.it ? labNum(r.it.hi) : null;
+    let sc = 3*Math.max(nameSim(namePart, r.paper), nameSim(namePart, r.name));
+    if (no === r.no) sc += 1.5;
+    if (lo != null && toks.some(x=>x.n===lo)) sc += 0.75;
+    if (hi != null && toks.some(x=>x.n===hi)) sc += 0.75;
+    if (!best || sc > best.sc) best = { i, sc, lo, hi };
+  });
+  if (!best || best.sc < 2.2) return null;
+  const r = labRows[best.i];
+  let v = '';
+  if (r.kind === 't'){
+    const m = after.match(/Normal|淡黄色|黄色|\+-|±|\d\+|\+|-/);
+    if (m) v = m[0] === '±' ? '+-' : m[0];
+  } else {
+    const ns = toks.slice();
+    // うしろの下限値・上限値を外す
+    if (best.hi != null && ns.length && ns[ns.length-1].n === best.hi) ns.pop();
+    if (best.lo != null && ns.length > 1 && ns[ns.length-1].n === best.lo) ns.pop();
+    if (ns.length) v = ns[0].s;
+  }
+  return v === '' ? null : { i: best.i, sc: best.sc, v };
+}
+// 写真の向き：文字の行が横に並んでいれば、黒い点の数が「行ごと」に大きく変わる
+function labOrient(bmp){
+  const s = 300 / Math.max(bmp.width, bmp.height);
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width*s); c.height = Math.round(bmp.height*s);
+  const g = c.getContext('2d'); g.drawImage(bmp, 0, 0, c.width, c.height);
+  const d = g.getImageData(0,0,c.width,c.height).data, W = c.width, H = c.height;
+  const rows = new Array(H).fill(0), cols = new Array(W).fill(0);
+  let sum = 0; for (let i=0;i<d.length;i+=4) sum += d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11;
+  const th = sum/(W*H) - 40;
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++){ const i=(y*W+x)*4; if (d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11 < th){ rows[y]++; cols[x]++; } }
+  const vr = a=>{ const m = a.reduce((p,q)=>p+q,0)/a.length; return a.reduce((p,q)=>p+(q-m)*(q-m),0)/a.length/(m*m+1); };
+  // 行の変わり方の細かさ（となりとの差）で比べる
+  const jag = a=>{ let s2=0; for (let i=1;i<a.length;i++) s2 += Math.abs(a[i]-a[i-1]); return s2/(a.reduce((p,q)=>p+q,0)+1); };
+  return jag(cols) > jag(rows) * 1.15 ? 90 : 0;
+}
+// 回して、大きさをそろえ、しま模様を消す白黒にする（まわりの明るさと比べる）
+function labPrep(bmp, rot){
+  const w = bmp.width, h = bmp.height, rw = rot%180 ? h : w, rh = rot%180 ? w : h, sc = 2200/Math.max(rw, rh);
+  const c = document.createElement('canvas'); c.width = Math.round(rw*sc); c.height = Math.round(rh*sc);
+  const g = c.getContext('2d');
+  g.translate(c.width/2, c.height/2); g.rotate(rot*Math.PI/180); g.drawImage(bmp, -w*sc/2, -h*sc/2, w*sc, h*sc); g.setTransform(1,0,0,1,0,0);
+  const W = c.width, H = c.height, im = g.getImageData(0,0,W,H), d = im.data;
+  const L = new Uint8ClampedArray(W*H); for (let i=0,j=0;i<d.length;i+=4,j++) L[j] = d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11;
+  const S = new Int32Array((W+1)*(H+1));
+  for (let y=0;y<H;y++){ let row=0; for (let x=0;x<W;x++){ row += L[y*W+x]; S[(y+1)*(W+1)+x+1] = S[y*(W+1)+x+1] + row; } }
+  const r = 20;
+  for (let y=0;y<H;y++){ const y0=Math.max(0,y-r), y1=Math.min(H,y+r+1); for (let x=0;x<W;x++){ const x0=Math.max(0,x-r), x1=Math.min(W,x+r+1);
+    const m = (S[y1*(W+1)+x1]-S[y0*(W+1)+x1]-S[y1*(W+1)+x0]+S[y0*(W+1)+x0])/((x1-x0)*(y1-y0));
+    const v = L[y*W+x] < m*0.82 ? 0 : 255, i=(y*W+x)*4; d[i]=d[i+1]=d[i+2]=v; } }
+  g.putImageData(im, 0, 0);
+  return c;
+}
+function labCrop(c, f0, f1){ const o = document.createElement('canvas'); const x0 = Math.round(c.width*f0), x1 = Math.round(c.width*f1); o.width = x1-x0; o.height = c.height; o.getContext('2d').drawImage(c, x0, 0, o.width, o.height, 0, 0, o.width, o.height); return o; }
+async function labOcrAt(w, bmp, rot){
+  const c = labPrep(bmp, rot);
+  await w.setParameters({ tessedit_pageseg_mode: '6', tessedit_char_whitelist: '' });
+  const lines = [];
+  for (const [a,b] of [[0,0.53],[0.47,1]]){
+    $('lsMsg').textContent = '読み取っています…（' + (a ? '右' : '左') + '半分・はじめての時は1分ほど）';
+    const r = (await w.recognize(labCrop(c, a, b))).data;
+    r.lines.forEach(l=> lines.push(l.text));
+  }
+  const got = {};
+  lines.forEach(t=>{ const p = labParseLine(t); if (p && (!got[p.i] || p.sc > got[p.i].sc)) got[p.i] = p; });
+  return { lines, got, n: Object.keys(got).length };
+}
+// ── 表の形から読む（2026-11-30。10/26 の紙の写真で、数字の項目 47 のうち 44 を正しく読めた）──
+// 1) 少しの傾きを直す 2) 表の外枠（見出しの上下の横線）と真ん中の縦線を探す
+// 3) 灰色と白のしま模様から1行ずつの位置を決める 4) 各行の「結果」の欄だけを切り出して数字として読む
+function labRot(bmp, deg, long){
+  const w = bmp.width, h = bmp.height, a = deg*Math.PI/180;
+  const cw = Math.abs(w*Math.cos(a))+Math.abs(h*Math.sin(a)), ch = Math.abs(w*Math.sin(a))+Math.abs(h*Math.cos(a)), sc = long/Math.max(cw, ch);
+  const c = document.createElement('canvas'); c.width = Math.round(cw*sc); c.height = Math.round(ch*sc);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height);
+  g.translate(c.width/2, c.height/2); g.rotate(a); g.drawImage(bmp, -w*sc/2, -h*sc/2, w*sc, h*sc);
+  return c;
+}
+function labSkewScore(c){
+  const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0,0,W,H).data;
+  let s = 0; for (let i=0;i<d.length;i+=4) s += d[i];
+  const m = s/(W*H), rows = new Float64Array(H);
+  for (let y=0;y<H;y++){ let k=0; for (let x=0;x<W;x++) if (d[(y*W+x)*4] < m-50) k++; rows[y] = k; }
+  let ss = 0; for (let y=1;y<H;y++){ const df = rows[y]-rows[y-1]; ss += df*df; } return ss;
+}
+function labBin(src){   // まわりの明るさと比べる白黒（しま模様を消す）
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  const W = c.width, H = c.height, im = g.getImageData(0,0,W,H), d = im.data;
+  const L = new Uint8ClampedArray(W*H); for (let i=0,j=0;i<d.length;i+=4,j++) L[j] = d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11;
+  const S = new Int32Array((W+1)*(H+1));
+  for (let y=0;y<H;y++){ let row=0; for (let x=0;x<W;x++){ row += L[y*W+x]; S[(y+1)*(W+1)+x+1] = S[y*(W+1)+x+1] + row; } }
+  const r = 20;
+  for (let y=0;y<H;y++){ const y0=Math.max(0,y-r), y1=Math.min(H,y+r+1); for (let x=0;x<W;x++){ const x0=Math.max(0,x-r), x1=Math.min(W,x+r+1);
+    const m = (S[y1*(W+1)+x1]-S[y0*(W+1)+x1]-S[y1*(W+1)+x0]+S[y0*(W+1)+x0])/((x1-x0)*(y1-y0));
+    const v = L[y*W+x] < m*0.82 ? 0 : 255, i=(y*W+x)*4; d[i]=d[i+1]=d[i+2]=v; } }
+  g.putImageData(im, 0, 0); return c;
+}
+function labStripes(GR, xa, xb, ya, yb){   // しま模様の切れ目 → [[上, 下], …]
+  xa = Math.round(xa); xb = Math.round(xb); ya = Math.round(ya); yb = Math.min(GR.height, Math.round(yb));
+  const w = xb-xa, h = yb-ya; if (w <= 0 || h <= 0) return [];
+  const d = GR.getContext('2d').getImageData(xa, ya, w, h).data;
+  const P = new Float32Array(h); for (let y=0;y<h;y++){ let s=0; for (let x=0;x<w;x++){ const i=(y*w+x)*4; s += d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11; } P[y] = s/w; }
+  const Q = new Float32Array(h); for (let y=0;y<h;y++){ let s=0,n=0; for (let k=-2;k<=2;k++) if (y+k>=0 && y+k<h){ s+=P[y+k]; n++; } Q[y] = s/n; }
+  const seg = []; let st = 0, cur = null;
+  for (let y=0;y<h;y++){
+    let mn=1e9, mx=-1e9; for (let k=-40;k<=40;k+=2){ const v = Q[Math.min(h-1, Math.max(0, y+k))]; if (v<mn) mn=v; if (v>mx) mx=v; }
+    const s = (mx-mn) < 6 ? (cur||'w') : (Q[y] < (mn+mx)/2 ? 'g' : 'w');
+    if (cur === null){ cur = s; st = 0; } else if (s !== cur){ seg.push([st+ya, y+ya]); st = y; cur = s; }
+  }
+  seg.push([st+ya, h+ya]);
+  return seg;
+}
+function labRows34(GR, xa, xb, top){   // 34行の上下
+  const sg = labStripes(GR, xa, xb, top, top + 1800);
+  const lens = sg.map(s=>s[1]-s[0]).sort((a,b)=>a-b); if (!lens.length) return null;
+  const med = lens[Math.floor(lens.length/2)];
+  const out = []; let y = top;
+  for (const s of sg){ if (out.length >= 34) break; const L = s[1]-s[0]; if (L >= med*0.6 && L <= med*1.6){ out.push(s); y = s[1]; } else break; }
+  if (out.length < 15) return null;
+  while (out.length < 34){ out.push([y, y+med]); y += med; }
+  return { rows: out, med };
+}
+function labGrid(bmp, rot){
+  let best = 0, bs = -1;
+  for (let a=-3; a<=3.01; a+=0.25){ const s = labSkewScore(labRot(bmp, rot+a, 800)); if (s > bs){ bs = s; best = a; } }
+  const GR = labRot(bmp, rot+best, 2400), BIN = labBin(GR);
+  const W = BIN.width, H = BIN.height, d = BIN.getContext('2d').getImageData(0,0,W,H).data;
+  const D = (x,y)=> d[(y*W+x)*4] === 0;
+  const row = new Int32Array(H); for (let y=0;y<H;y++){ let k=0; for (let x=0;x<W;x++) if (D(x,y)) k++; row[y] = k; }
+  const thin = [];
+  for (let y=10;y<H-10;y++){ const v = row[y]; if (v > W*0.4 && v >= row[y-1] && v >= row[y+1] && row[y-9] < W*0.3 && row[y+9] < W*0.3){ if (!thin.length || y-thin[thin.length-1] > 5) thin.push(y); } }
+  const extent = yc=>{ const dens = new Int32Array(W); for (let y=yc-4;y<=yc+4;y++) for (let x=0;x<W;x++) if (y>=0 && y<H && D(x,y)) dens[x]++;
+    let b = [0,0], a = -1, last = -1; for (let x=0;x<W;x++) if (dens[x] >= 1){ if (a < 0 || x-last > 30) a = x; last = x; if (x-a > b[1]-b[0]) b = [a, x]; } return b; };
+  for (let i=1;i<thin.length;i++){
+    const hb = thin[i];
+    const e1 = extent(hb), e0 = extent(thin[i-1]);
+    const xl = Math.min(e0[0], e1[0]), xr = Math.max(e0[1], e1[1]);
+    if (xr - xl < W*0.6) continue;
+    const midGuess = (xl+xr)/2, hwG = (xr-xl)/2;
+    const r = labRows34(GR, xl + hwG*0.70, xl + hwG*0.84, hb);
+    if (!r || r.med < 12 || r.med > 90) continue;
+    const gap = hb - thin[i-1];
+    if (gap < r.med*1.15 || gap > r.med*2.0) continue;   // 見出しの行（ふつうの行の約1.5倍）の下の線
+    // 真ん中の縦線
+    let mid = Math.round(midGuess), mv = -1;
+    for (let x=Math.round(xl+(xr-xl)*0.4); x<xl+(xr-xl)*0.6; x++){ let k=0; for (let y=Math.round(hb+r.med); y<hb+r.med*30 && y<H; y+=2) if (D(x,y) || D(x+1,y)) k++; if (k > mv){ mv = k; mid = x; } }
+    const RL = r.rows, rr = labRows34(GR, mid + (xr-mid)*0.70, mid + (xr-mid)*0.84, hb);
+    return { GR, hb, top: thin[i-1], xl, xr, mid, RL, RR: rr ? rr.rows : RL };
+  }
+  return null;
+}
+function labCell(src, x0, x1, y0, y1, S){   // 欄を切り出し、大きくして白黒（大津の方法）
+  const pad = 14, w = Math.max(4, Math.round((x1-x0)*S)), h = Math.max(4, Math.round((y1-y0)*S));
+  const c = document.createElement('canvas'); c.width = w+pad*2; c.height = h+pad*2; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height); g.imageSmoothingQuality = 'high'; g.drawImage(src, x0, y0, x1-x0, y1-y0, pad, pad, w, h);
+  const im = g.getImageData(pad,pad,w,h), d = im.data, hist = new Array(256).fill(0), L = new Uint8Array(w*h);
+  for (let i=0,j=0;i<d.length;i+=4,j++){ L[j] = d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11; hist[L[j]]++; }
+  let tot = w*h, sum = 0; for (let t=0;t<256;t++) sum += t*hist[t];
+  let sB=0, wB=0, best=0, th=128; for (let t=0;t<256;t++){ wB += hist[t]; if (!wB) continue; const wF = tot-wB; if (!wF) break; sB += t*hist[t]; const mB=sB/wB, mF=(sum-sB)/wF, v=wB*wF*(mB-mF)*(mB-mF); if (v > best){ best=v; th=t; } }
+  for (let j=0;j<L.length;j++){ const v = L[j] < th ? 0 : 255; d[j*4]=d[j*4+1]=d[j*4+2]=v; }
+  g.putImageData(im, pad, pad); return c;
+}
+function labClean(t){
+  let s = String(t).replace(/\s+/g,'').replace(/[HL].*$/,'').replace(/^\.+|\.+$/g,'');
+  const m = s.match(/\d+(?:\.\d+)?/); return m ? m[0] : '';
+}
+// 小数点を読み落としたとき（「46」と読んだ「4.6」など）、前回の値の小数のけた数に合わせる
+function labFixDot(v, prev){
+  const pn = labNum(prev), vn = labNum(v);
+  if (vn == null || pn == null || pn <= 0 || /\./.test(v)) return v;
+  const pd = (String(prev).split('.')[1] || '').length;
+  if (!pd || v.length <= pd) return v;
+  const cand = v.slice(0, -pd) + '.' + v.slice(-pd);
+  return Math.abs(Math.log(Number(cand)/pn)) < Math.abs(Math.log(vn/pn)) ? cand : v;
+}
+async function labReadGrid(w, G){
+  const got = {};
+  await w.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789.' });
+  try{
+    for (let i=0;i<labRows.length;i++){
+      const r = labRows[i]; if (r.kind !== 'n' || typeof r.no !== 'number') continue;
+      const right = r.no > 34, k = right ? r.no-35 : r.no-1;
+      const x0 = right ? G.mid : G.xl, hw = (right ? G.xr : G.mid) - x0;
+      const rr = (right ? G.RR : G.RL)[k]; if (!rr) continue;
+      const F = right ? { a:0.297, wide:0.481, narrow:0.476 } : { a:0.287, wide:0.468, narrow:0.462 };
+      const tn = (await w.recognize(labCell(G.GR, x0+hw*F.a, x0+hw*F.narrow, rr[0]-1, rr[1]-4, 2.5))).data.text.trim();
+      let v = labClean(tn);
+      if (!v || /\.\s*$/.test(tn)){
+        const ww = labClean((await w.recognize(labCell(G.GR, x0+hw*F.a, x0+hw*F.wide, rr[0]-1, rr[1]-4, 2.5))).data.text.trim());
+        if (ww) v = ww;
+      }
+      if (!v) continue;
+      const pv = labPrev(r.it); if (pv) v = labFixDot(v, pv.v);
+      got[i] = { i, v, sc: 9 };
+    }
+    // 検査日：表の上（採取日時）を読む
+    await w.setParameters({ tessedit_pageseg_mode: '6', tessedit_char_whitelist: '' });
+    const c = document.createElement('canvas'); c.width = G.GR.width; c.height = Math.max(10, G.top);
+    c.getContext('2d').drawImage(G.GR, 0, 0, c.width, c.height, 0, 0, c.width, c.height);
+    const head = (await w.recognize(c)).data.text;
+    return { got, n: Object.keys(got).length, lines: [head] };
+  } finally {
+    await w.setParameters({ tessedit_pageseg_mode: '6', tessedit_char_whitelist: '' });
+  }
+}
+// 読めた数字が、基準値から見てありえる大きさか（上下が逆の写真を見分ける）
+function labPlausible(got){
+  return Object.values(got).filter(p=>{ const it = labRows[p.i].it; const n = labNum(p.v), hi = it ? labNum(it.hi) : null; return n != null && hi != null && hi > 0 && n <= hi*20 && n >= hi/50; }).length;
+}
+function labMakeRows(){
+  labRows = LAB_PAPER.map(p=>({ ...p, it: labItem(p.name), v:'', read:false }));
+}
+async function readLabShot(file){
+  if (!labs){ try { labs = await call('tbGetLabs'); } catch(e){ showErr('先に「血液検査.gs」をスプシに貼ってください（'+(e.message||e)+'）'); return; } }
+  labMakeRows();
+  $('lsImg').src = URL.createObjectURL(file); $('lsImg').style.display = 'block';
+  $('lsDate').value = ''; renderLabRows();
+  $('lsMsg').className = 'ocrMsg'; $('lsMsg').textContent = '読み取っています…';
+  $('labSheet').classList.add('show');
+  try{
+    const [w, bmp] = await Promise.all([getOcr(), createImageBitmap(file)]);
+    const base = labOrient(bmp);
+    let res = null;
+    // まず表の形から読む。上下が逆かもしれないので、ありえない数字が多ければ逆向きも試す
+    for (const rot of (base ? [-90, 90] : [0, 180])){
+      $('lsMsg').textContent = '表の位置を探しています…';
+      await new Promise(r=>setTimeout(r, 30));
+      const G = labGrid(bmp, rot);
+      if (!G) continue;
+      $('lsMsg').textContent = '数字を読んでいます…（はじめての時は1分ほど）';
+      const r = await labReadGrid(w, G);
+      if (!res || labPlausible(r.got) > labPlausible(res.got)) res = r;
+      if (labPlausible(r.got) >= 10) break;
+    }
+    // 表が見つからないときは、行ごとに文字を読む前の方法
+    if (!res || res.n < 10){
+      let r1 = await labOcrAt(w, bmp, base ? -90 : 0);
+      if (r1.n < 10){ const r2 = await labOcrAt(w, bmp, base ? 90 : 180); if (r2.n > r1.n) r1 = r2; }
+      if (!res || r1.n > res.n) res = r1;
+    }
+    Object.values(res.got).forEach(p=>{ labRows[p.i].v = p.v; labRows[p.i].read = true; });
+    // 検査日：「2026/10/26(月) 12:16」のように曜日が付いた日付
+    const all = res.lines.join('\n').normalize('NFKC');
+    const md = all.match(/(20\d\d)\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*\(/) || all.match(/(20\d\d)\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})/);
+    if (md) $('lsDate').value = md[1]+'-'+pad(md[2])+'-'+pad(md[3]);
+    renderLabRows();
+    const need = labRows.filter(r=>r.kind!=='h').length;
+    $('lsMsg').textContent = need + ' 項目のうち ' + res.n + ' 項目を読みました。黄色の欄は読めなかった所です。紙を見て入れてください（その回に測っていない項目は空のままで大丈夫です）。';
+  }catch(e){
+    $('lsMsg').className = 'ocrMsg bad'; $('lsMsg').textContent = '読み取りできませんでした（' + (e.message||e) + '）。紙を見て入れてください。';
+  }
+}
+function openLabHand(){
+  if (!labs){ showErr('読み込み中です。少し待ってからもう一度押してください'); loadLabs(); return; }
+  labMakeRows();
+  $('lsImg').style.display = 'none'; $('lsImg').removeAttribute('src');
+  const n = new Date(); $('lsDate').value = n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate());
+  $('lsMsg').className = 'ocrMsg'; $('lsMsg').textContent = '紙を見て、結果を入れてください。その回に測っていない項目は空のままで大丈夫です。';
+  renderLabRows(true);
+  $('labSheet').classList.add('show');
+}
+function labPrev(it){
+  if (!it || !labs) return null;
+  const s = labSeries(it); return s.length ? s[s.length-1] : null;
+}
+function renderLabRows(hand){
+  let h = '';
+  labRows.forEach((r, i)=>{
+    if (r.kind === 'h'){ h += '<div class="lsHead">'+r.no+'　'+esc(r.name)+'</div>'; return; }
+    const it = r.it, pv = labPrev(it);
+    const lo = it ? labNum(it.lo) : null, hi = it ? labNum(it.hi) : null;
+    const o = it ? labOut(it, { n: labN(it, r.v), hl:'' }) : '';
+    // 前回と大きく違う（2.5倍以上・4割以下）ときは、読み違いかもしれないので黄色にする（仮）
+    const vn = labNum(r.v), pn = pv ? labNum(pv.v) : null;
+    const odd = !hand && vn != null && pn != null && pn > 0 && (vn/pn >= 2.5 || vn/pn <= 0.4);
+    h += '<div class="lsRow'+((!hand && !r.read) || odd ? ' miss' : '')+(o?' out':'')+'"><span class="no">'+r.no+'</span>'
+      + '<span class="nm">'+esc(r.name)+'<small>'+((lo!=null||hi!=null)?'基準 '+(lo??'')+'〜'+(hi??'')+' ':'')+esc(it?it.unit||'':'')+(pv?'　前回 '+esc(pv.v):'')+(it?'':'　（スプシに行がないので足します）')+(odd?'　<b style="color:#8a6408">前回と大きく違います。紙と見くらべてください</b>':'')+'</small></span>'
+      + '<input data-i="'+i+'" value="'+esc(r.v)+'"'+(r.kind==='n'?' inputmode="decimal"':'')+' autocomplete="off">'
+      + (pv && r.kind==='t' ? '<button class="same" data-i="'+i+'" data-v="'+esc(pv.v)+'">前回と同じ（'+esc(pv.v)+'）</button>' : '')
+      + '</div>';
+  });
+  $('lsList').innerHTML = h;
+  $('lsList').querySelectorAll('input').forEach(el=> el.oninput = ()=>{ const r = labRows[el.dataset.i]; r.v = el.value.trim(); r.read = true;
+    const o = r.it ? labOut(r.it, { n: labN(r.it, r.v), hl:'' }) : ''; el.parentNode.classList.toggle('out', !!o); el.parentNode.classList.remove('miss'); });
+  $('lsList').querySelectorAll('.same').forEach(b=> b.onclick = ()=>{ const r = labRows[b.dataset.i]; r.v = b.dataset.v; r.read = true; renderLabRows(hand); });
+}
+$('laBtn').onclick = ()=>{
+  const name = $('laName').value.trim(), v = $('laVal').value.trim();
+  if (!name){ $('laName').focus(); return; }
+  const it = labItem(name);
+  labRows.push({ no:'＋', name, paper:name, kind: labNum(v)==null && v ? 't' : 'n', it: it || { name, lo:$('laLo').value.trim(), hi:$('laHi').value.trim(), unit:$('laUnit').value.trim(), row:null, isNew:true }, v, read:true });
+  ['laName','laVal','laLo','laHi','laUnit'].forEach(k=> $(k).value = '');
+  renderLabRows(); toast('「'+name+'」を足しました（下の方）');
+};
+async function saveLabs(overwrite){
+  const date = $('lsDate').value.replace(/-/g,'/');
+  if (!date){ alert('検査日を入れてください'); return; }
+  const list = labRows.filter(r=> r.kind!=='h' && String(r.v).trim()!=='').map(r=>{
+    const it = r.it; const n = it ? labN(it, r.v) : labNum(r.v);
+    const o = it ? labOut(it, { n, hl:'' }) : '';
+    return { row: it && !it.isNew ? it.row : null, name: it ? it.name : r.name, v: String(r.v).trim(), hl: o, lo: it ? it.lo : '', hi: it ? it.hi : '', unit: it ? it.unit : '' };
+  });
+  if (!list.length){ alert('結果が1つも入っていません'); return; }
+  busy(true);
+  try{
+    const res = await call('tbLabSave', date, list, { overwrite: !!overwrite });
+    busy(false);
+    if (res.skipped.length && !overwrite){
+      if (confirm('もう値が入っている項目があります。\n' + res.skipped.slice(0,8).join('\n') + (res.skipped.length>8?'\nほか '+(res.skipped.length-8)+' 件':'') + '\n\n紙の値で上書きしますか？')) return saveLabs(true);
+    }
+    $('labSheet').classList.remove('show');
+    labs = null; labSel = date.replace(/\/(\d)(?=\/|$)/g, '/0$1');
+    await loadLabs();
+    toast(res.written.length + ' 項目をスプシに入れました' + (res.added.length ? '（行を足した項目：' + res.added.join('・') + '）' : ''));
+    window.scrollTo(0, 0);
+  }catch(e){ busy(false); showErr('入れられませんでした：' + (e.message||e)); }
+}
+$('lbCam').onclick = ()=> $('lbFile').click();
+$('lbFile').onchange = e=>{ const f = e.target.files[0]; e.target.value = ''; if (f) readLabShot(f); };
+$('lbHand').onclick = openLabHand;
+$('lsCancel').onclick = ()=> $('labSheet').classList.remove('show');
+$('lsOk').onclick = ()=> saveLabs(false);
 
 buildStatic();
 // 注意書きが1行に収まるまで文字を小さくする（スマホの文字サイズ設定が大きくても収まるように）
