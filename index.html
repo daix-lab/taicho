@@ -197,6 +197,52 @@
   .askForm select{width:100%;margin-top:8px;font-size:16px;padding:10px}
   .bigText{font-size:18px}
   .err{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:12px;margin-top:12px;display:none;font-size:16px}
+
+  /* ===== 立体的なボタン(2026-11-29) ===== */
+  :is(button,.telBtn){--d:3px;--e:#d4cec2}
+  .bigBtn,.toggle,.slots button,.scale button,.doseRow button,.tonBtns button,.chips button,.round,.goBtn,.telBtn,.saveBar button{
+    box-shadow:0 var(--d) 0 var(--e),0 calc(var(--d) + 3px) 8px rgba(0,0,0,.10),inset 0 1px 0 rgba(255,255,255,.75);
+    transition:transform .06s,box-shadow .06s}
+  :is(button,.telBtn):active:not(:disabled){--d:1px;transform:translateY(2px)}
+  .slots button{background:linear-gradient(#f6f3ec,#e4dfd4);--e:#cbc5b8}
+  .slots button.on{background:linear-gradient(#5aa592,#37766a);--e:#265246}
+  .bigBtn{background:linear-gradient(#f0f8f5,#d3e8e1);--e:#aacdc2;--d:5px}
+  .bigBtn.done{background:linear-gradient(#58a390,#33705f);--e:#24503f}
+  .bigBtn.rest{background:linear-gradient(#f0ede6,#e0dbd0);--e:#c9c3b6}
+  .toggle{background:linear-gradient(#fff,#f1eee7);--e:#d6d0c4}
+  .toggle.on{background:linear-gradient(#f0f8f5,#d6ebe4);--e:#9cc6ba}
+  .scale button{background:linear-gradient(#f9f7f2,#e8e4da);--e:#d3cdc0}
+  .scale button.on{background:linear-gradient(#5aa592,#37766a);--e:#265246}
+  .doseRow button{background:linear-gradient(#f9f7f2,#e8e4da);--e:#d3cdc0;--d:2px}
+  .doseRow button.on{background:linear-gradient(#5aa592,#37766a);--e:#265246}
+  .tonBtns button{background:linear-gradient(#f2faf7,#d5eae3);--e:#a5cbc0}
+  .chips button{background:linear-gradient(#f9f7f2,#e8e4da);--e:#d3cdc0;--d:2px}
+  .round{background:linear-gradient(#f2efe8,#ddd8cd);--e:#c4beb1}
+  .round.plus{background:linear-gradient(#5aa592,#37766a);--e:#265246}
+  .goBtn{background:linear-gradient(#5aa592,#37766a);--e:#265246;--d:4px}
+  .goBtn.light{background:linear-gradient(#fff,#eef6f3);--e:#a5cbc0;border:2px solid var(--accent)}
+  .telBtn{background:linear-gradient(#f7f5f0,#e7e3d9);--e:#cfc9bc}
+  .telBtn.red{background:linear-gradient(#fdf1ea,#f6d9cb);--e:#e0a98f}
+  .saveBar button{background:linear-gradient(#5aa592,#37766a);--e:#265246;--d:5px;
+    box-shadow:0 var(--d) 0 var(--e),0 10px 18px rgba(63,125,110,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+  .saveBar button:disabled{background:#cfcac0;box-shadow:none}
+  nav.tabs button .ic{filter:drop-shadow(0 2px 1px rgba(0,0,0,.3))}
+  nav.tabs button.on .ic{filter:drop-shadow(0 3px 2px rgba(0,0,0,.35))}
+
+  /* ===== 文の折り返し(変なところで切らない) ===== */
+  .tip,.note,.list li,.status,.already,.legend,.sign .detail,.memoList li{text-wrap:pretty}
+  .ph{display:inline-block}
+  .telBtn .nm{overflow-wrap:break-word;word-break:keep-all}
+  .telBtn .no{display:block;white-space:nowrap;margin-top:2px;font-size:16px;font-weight:700}
+  .stat3 div{font-size:12px;white-space:nowrap;padding:8px 2px}
+
+  /* ===== 薬のボタンが画面からはみ出さないように ===== */
+  .medRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .medBox{min-width:0}
+  .toggle{padding:6px 4px}
+  .doseRow{gap:3px}
+  .doseRow button{min-width:0;padding:0;font-size:12px;white-space:nowrap}
+  .doseRow button.on{font-weight:600}
 </style>
 </head>
 <body>
@@ -233,7 +279,7 @@
   <section class="card">
     <h2>きょうの食べものヒント</h2>
     <div class="tip" id="homeTip">—</div>
-    <div class="note">※腎臓のため、カリウムのとりすぎには注意（資料_食事・運動タブ 22行目）。<br>歯や口が痛いときは、やわらかく冷たいものを。</div>
+    <div class="note"><span class="ph">※腎臓のため、カリウムのとりすぎには注意</span><span class="ph">（資料_食事・運動タブ 22行目）。</span><br><span class="ph">歯や口が痛いときは、</span><span class="ph">やわらかく冷たいものを。</span></div>
   </section>
 
   <section class="card">
@@ -333,7 +379,6 @@
 <!-- ===== 診察（案2 診察ポケット） ===== -->
 <div class="view" id="view-pocket">
   <div class="pageTitle">診察ポケット</div>
-  <div class="pageSub">この画面を先生に見せてください</div>
 
   <section class="card">
     <h2>最近2週間の血圧</h2>
@@ -569,7 +614,12 @@ function renderHeader(){
   const L = data.last || {};
   const parts = [];
   if (data.days) parts.push('レンビマ <b>'+data.days.replace('服用','服用 ')+'</b>');
-  if (L.bp) parts.push('前回の血圧 <b>'+L.bp.sys+'/'+L.bp.dia+'</b>（'+L.bp.date.replace(/^\d{4}\//,'')+' '+L.bp.slot+'）');
+  // 最新の血圧(記録のある一番新しい回)と、いま開いている回の前の血圧
+  const bpTxt = (label, b) => '<span class="ph">'+label+' <b>'+b.sys+'/'+b.dia+'</b></span><span class="ph">（'+esc(shortDate(b.date))+' '+esc(b.slot)+'）</span>';
+  const lt = latestBp;
+  const sameAsLast = lt && L.bp && shortDate(lt.date)===shortDate(L.bp.date) && lt.slot===L.bp.slot;
+  if (lt) parts.push(bpTxt('最新の血圧', lt));
+  if (L.bp && !sameAsLast) parts.push(bpTxt('前回の血圧', L.bp));
   $('status').innerHTML = parts.join('<br>') || '&nbsp;';
 }
 
@@ -603,7 +653,7 @@ function renderMeds(){
     const sel = v || medDose[k] || L[k] || (ch[k]||[])[0] || '';
     const dose = doseTxt(sel);
     el.className = 'toggle' + (v ? ' on' : '');
-    el.innerHTML = (v ? '✓ ' : '') + name + '<small>' + (v ? dose+' 飲んだ' : dose+'・押して記録') + '</small>';
+    el.innerHTML = (v ? '✓ ' : '') + name + '<small>' + dose + '<br>' + (v ? '飲んだ' : '押して記録') + '</small>';
     // 量のボタン（スプシのプルダウンの中身。2.5と5.0を先に出す）
     const box = $(k+'Dose');
     const opts = (ch[k]||[]).length ? ch[k] : ['服用（2.5mg）','服用（5.0mg）'];
@@ -721,7 +771,7 @@ async function save(){
   busy(true);
   try{
     data = await call('tbSave', cur.date, cur.slot, f);
-    loadForm(); renderAll(); showErr(''); home = null; pocket = null;
+    loadForm(); renderAll(); showErr(''); home = null; pocket = null; refreshLatest();
     const a = rowNow().alert;
     toast(a ? '保存しました　' + a : '保存しました');
   }catch(e){ showErr('保存できませんでした：' + (e.message||e)); }
@@ -797,6 +847,11 @@ async function tonpuku(delta, name){
 
 // ───── 画面の切りかえ ─────
 let view = 'rec', home = null, pocket = null, memoAll = false;
+let latestBp = null;   // 記録のある一番新しい血圧(ホームの情報から取る)
+async function refreshLatest(){
+  try { const h = await call('tbGetHome'); latestBp = h.latest || null; home = h; if (data && cur.date) renderHeader(); }
+  catch(e){ /* 取れなくても記録の画面は使える */ }
+}
 function showView(v){
   view = v; hideToast();
   document.body.className = 'v-' + v;
@@ -835,9 +890,10 @@ function renderHome(){
   } else {
     const lv = bpLevel(lt.sys, lt.dia, L);
     const word = { ok:'いつも通り', high:'少し高め', warn:'高め' }[lv];
+    const ph = s => '<span class="ph">'+s+'</span>';
     const more = { ok:'このまま記録を続けましょう',
-      high:'少し休んで、時間をおいてもう一度測ってみましょう',
-      warn:'横になって休み、30分ほどしてもう一度測りましょう。<br>頭痛・胸の痛み・息苦しさがあれば病院へ電話' }[lv];
+      high:ph('少し休んで、')+ph('時間をおいてもう一度測ってみましょう'),
+      warn:ph('横になって休み、')+ph('30分ほどしてもう一度測りましょう。')+'<br>'+ph('頭痛・胸の痛み・息苦しさがあれば')+ph('病院へ電話') }[lv];
     sg.className = 'sign ' + lv;
     sg.innerHTML = '<div class="big">'+word+'</div><div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈 '+lt.pulse:'')+'</div><div class="detail">'+more+'</div>';
     $('homeGo').textContent = 'きょうの記録をつける';
@@ -849,16 +905,17 @@ function renderHome(){
   const foods = h.foods||[];
   if (foods.length){ const f = foods[(y*372+m*31+d) % foods.length]; $('homeTip').innerHTML = '<b>'+esc(f.food)+'</b><br>'+esc(f.point); }
   // 困ったとき（目安は仮。主治医に確認して直す）
+  const ph = s => '<span class="ph">'+s+'</span>';
   const sos = [
-    '血圧が <b>180 / 110 以上</b><br>（休んでも下がらない）',
-    '<b>ひどい頭痛</b>・<b>胸の痛み</b>・<b>息苦しさ</b><br>など、これまでにない症状',
-    '<b>片方の足だけ急に</b><br>腫れる・痛む・赤い・熱い',
-    '飲み込みにくい・むせる',
-    '体重が 2〜3日で <b>1kg 以上</b> 増えた<br>（むくみ）'
+    ph('血圧が <b>180 / 110 以上</b>') + ' ' + ph('（休んでも下がらない）'),
+    ph('<b>ひどい頭痛</b>・<b>胸の痛み</b>・<b>息苦しさ</b>') + ' ' + ph('など、これまでにない症状'),
+    ph('<b>片方の足だけ急に</b>') + ' ' + ph('腫れる・痛む・赤い・熱い'),
+    ph('飲み込みにくい・むせる'),
+    ph('体重が 2〜3日で <b>1kg 以上</b> 増えた') + ph('（むくみ）')
   ];
   $('homeSos').innerHTML = sos.map(t=>'<li>'+t+'</li>').join('') + '<li style="font-size:13px;color:var(--sub)">上の目安は仮です。こんなときは病院に電話で相談。</li>';
-  const tels = (h.tels||[]).map(t=>'<a class="telBtn" href="tel:'+t.tel.replace(/-/g,'')+'"><span class="ic">📞</span><span class="nm">'+esc(t.name.replace(/^埼玉医科大学(?=国際)/,''))+(t.sub?'<small>'+esc(t.sub)+'</small>':'')+'</span><span class="no">'+esc(t.tel)+'</span></a>').join('');
-  $('homeTels').innerHTML = tels + '<a class="telBtn red" href="tel:119"><span class="ic">🚑</span><span class="nm">救急車 119</span><span class="no">119</span></a>';
+  const tels = (h.tels||[]).map(t=>'<a class="telBtn" href="tel:'+t.tel.replace(/-/g,'')+'"><span class="ic">📞</span><span class="nm">'+esc(t.name.replace(/^埼玉医科大学(?=国際)/,''))+(t.sub?'<small>'+esc(t.sub)+'</small>':'')+'<span class="no">'+esc(t.tel)+'</span></span></a>').join('');
+  $('homeTels').innerHTML = tels + '<a class="telBtn red" href="tel:119"><span class="ic">🚑</span><span class="nm">救急車 119</span></a>';
   const ft = (h.firstTell||[])[0];
   $('homeFirst').innerHTML = ft ? '救急では最初に：<b>'+esc(ft[0])+'</b><br>'+esc(ft[1]) : '';
 }
@@ -948,10 +1005,12 @@ document.addEventListener('visibilitychange', ()=>{
   if (!dirty()){ const n = nowSlot(); data=null; switchTo(n.date, n.slot); }
   if (view==='home') loadHome();
   if (view==='pocket') loadPocket();
+  refreshLatest();
 });
 
 buildStatic();
 const n0 = nowSlot(); switchTo(n0.date, n0.slot);
+refreshLatest();
 showView('rec');   // 開いたときは「記録」の画面
 </script>
 </body>
