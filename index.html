@@ -1615,9 +1615,44 @@ function parseTable(lines){
     else { const n = t.match(/(\d{2,4})\D+(\d{2,4})\D+(\d{2,4})\D*$/); if (!n || !mo) return; a = n[1]; b = n[2]; c = n[3]; }
     const sys = fixNum(a, 260), dia = fixNum(b, 170), pulse = fixNum(c, 200);
     if (!sys || !dia || !mo) return;
-    recs.push({ y, mo, d, hh, mm, sys, dia, pulse });
+    recs.push({ y, mo, d, hh, mm, sys, dia, pulse, box: l.bbox });
   });
   return recs;
+}
+// 記録表の時刻は薄い灰色の細い字なので、全体を読んだだけでは読み落とし・読み違いが出る
+// （例「00:01」→「0C.01」、「01:34」→「07:34」）。行ごとに時刻の欄だけを切り出し、
+// 大きくして薄い字も残す白黒にして、数字と「:」だけでもう一度読む（2026-11-30）
+async function fixTimes(w, file, cw, recs){
+  const bmp = await createImageBitmap(file);
+  const sc = bmp.width / cw;
+  await w.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789:' });
+  try{
+    for (const r of recs){
+      if (!r.box) continue;
+      const y0 = Math.max(0, (r.box.y0 - 8) * sc), y1 = Math.min(bmp.height, (r.box.y1 + 8) * sc);
+      const W = bmp.width * 0.27, H = y1 - y0;
+      if (H <= 0) continue;
+      const S = Math.min(4, Math.max(1, 120 / H)), pad = 20;
+      const c = document.createElement('canvas'); c.width = Math.round(W*S); c.height = Math.round(H*S) + pad*2;
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(bmp, 0, y0, W, H, 0, pad, W*S, H*S);
+      const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+      for (let i=0;i<d.length;i+=4){
+        const l = d[i]*0.3 + d[i+1]*0.59 + d[i+2]*0.11, sat = Math.max(d[i],d[i+1],d[i+2]) - Math.min(d[i],d[i+1],d[i+2]);
+        const v = (l < 215 && sat < 45) ? 0 : 255;
+        d[i]=d[i+1]=d[i+2]=v;
+      }
+      g.putImageData(im, 0, 0);
+      const t = (await w.recognize(c)).data.text.replace(/\s/g,'');
+      const all = [...t.matchAll(/(\d{1,2}):(\d{2})/g)];
+      const m = all[all.length-1];
+      if (m && okTime(m[1], m[2])){ r.hh = +m[1]; r.mm = +m[2]; }   // 読めなければ1回目の読みのまま
+    }
+  } finally {
+    await w.setParameters({ tessedit_pageseg_mode: '3', tessedit_char_whitelist: '' });
+  }
 }
 
 // 「ホーム」の最新値の画面：時刻の行と「bpm」の間を切り出して、もう一度読む
@@ -1675,7 +1710,11 @@ async function readShot(file){
     await w.setParameters({ tessedit_pageseg_mode: '3', tessedit_char_whitelist: '' });
     const { data } = await w.recognize(canvas);
     const recs = parseTable(data.lines);
-    if (recs.length >= 2) return showTable(recs);
+    if (recs.length >= 2){
+      $('ocrMsg').textContent = '時刻を読み直しています…';
+      await fixTimes(w, file, canvas.width, recs);
+      return showTable(recs);
+    }
     const one = (await parseHome(w, canvas, data)) || recs[0] || null;
     if (!one || !one.sys || !one.dia){
       $('ocrMsg').className = 'ocrMsg bad'; $('ocrMsg').textContent = 'うまく読めませんでした。数字を手で入れてください。'; return;
@@ -1694,10 +1733,10 @@ async function readShot(file){
 
 // 記録表：日・時間帯ごとに1つ選ぶ形で見せる。スプシに入っている回は「入れない」にしておく
 async function showTable(recs){
-  const groups = {};
+  const groups = {}, noTime = [];
   recs.forEach(r=>{
     const pl = placeOf(r.y, r.mo, r.d, r.hh);
-    if (!pl.slot) return;
+    if (!pl.slot){ noTime.push(r); return; }
     const k = pl.date + ' ' + pl.slot;
     (groups[k] = groups[k] || { date: pl.date, slot: pl.slot, list: [] }).list.push(r);
   });
@@ -1724,6 +1763,10 @@ async function showTable(recs){
     });
     h += '<label class="opt none"><input type="radio" name="g'+gi+'" value="-1"'+(g.pick===-1?' checked':'')+'><span>入れない</span></label></div>';
   });
+  if (noTime.length){
+    h += '<div class="ocrMsg bad">時刻が読めなかった回（入れていません）：'
+       + noTime.map(r=> r.mo+'/'+r.d+' '+r.sys+'/'+r.dia).join('、') + '<br>記録の画面で手で入れてください。</div>';
+  }
   $('ocrList').innerHTML = h;
   const n = ocrGroups.filter(g=>g.pick>=0).length;
   $('ocrMsg').className = 'ocrMsg';
@@ -1759,7 +1802,7 @@ async function saveTable(){
     const ri = el ? Number(el.value) : -1;
     if (ri >= 0) todo.push({ g, r: g.list[ri] });
   });
-  if (!todo.length){ $('ocrSheet').classList.remove('show'); return; }
+  if (!todo.length){ $('ocrSheet').classList.remove('show'); toast('新しく入れる回はありませんでした'); return; }
   const over = todo.filter(t=>t.g.done);
   if (over.length && !confirm('入力済みの '+over.length+' 回分を上書きします。よろしいですか？')) return;
   busy(true);
