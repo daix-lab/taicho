@@ -198,6 +198,9 @@
   .sosItem summary::before{content:'▶ '}
   .sosItem details[open] summary::before{content:'▼ '}
   #homeMed{white-space:nowrap;overflow:hidden}
+  .lenInfo{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+  .lenInfo .r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0;font-size:15px;color:var(--sub)}
+  .lenInfo .r b{font-size:17px;color:var(--text,#222)}
   .telBtn .no a{color:inherit;text-decoration:underline}
   .medList{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
   .medList div{font-size:15px;line-height:1.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -444,6 +447,7 @@
   <section class="card">
     <h2>お薬</h2>
     <div class="bigText" id="homeMed">—</div>
+    <div class="lenInfo" id="homeLen"></div>
     <div class="medList" id="homeMedList"></div>
   </section>
 
@@ -1436,9 +1440,29 @@ function renderHomeMedList(){
   if (count > namedOki) lines.push('<div>✓ <b>頓服</b>ほか '+(count-namedOki)+'回（名前の記録なし）</div>');
   el.innerHTML = lines.join('');
 }
+// レンバチニブ：服用日数・前回の服用・最後に飲んでからの時間（スプシのホームタブと同じ内容。時間は開いている間も進める）
+function lenElapsedTxt(l){
+  const [y,m,d] = l.date.split('/').map(Number), [hh,mm] = l.time.split(':').map(Number);
+  const t = Math.max(0, Math.floor((Date.now() - new Date(y,m-1,d,hh,mm).getTime())/60000));
+  return Math.floor(t/60) + '時間' + (t%60) + '分';
+}
+function renderLenvimaInfo(){
+  const el = $('homeLen'); if (!el) return;
+  const l = home && home.lastLenvima;
+  if (!l){ el.innerHTML = ''; return; }
+  const tr = home.todayRec || {};
+  const days = tr.days || l.days;
+  el.innerHTML =
+    (days ? '<div class="r">服用日数<span><b>'+esc(String(days).replace('服用','服用 '))+'</b>'+(tr.days ? '' : '（'+shortDate(l.date)+'）')+'</span></div>' : '')
+    + '<div class="r">前回の服用<span><b>'+shortDate(l.date)+' '+esc(l.time)+'</b></span></div>'
+    + '<div class="r">最後に飲んでから<span><b id="lenElapsed">'+lenElapsedTxt(l)+'</b></span></div>';
+}
+setInterval(()=>{ const l = home && home.lastLenvima, e = $('lenElapsed'); if (l && e) e.textContent = lenElapsedTxt(l); }, 30000);
+document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible' && view==='home') renderLenvimaInfo(); });
 function renderHome(){
   const h = home, L = h.limits;
   renderHomeMedList();
+  renderLenvimaInfo();
   const [y,m,d] = h.today.split('/').map(Number); const dt = new Date(y,m-1,d);
   $('homeDate').textContent = m+'/'+d+'（'+WD[dt.getDay()]+'）のようす';
   const sg = $('homeSign');
