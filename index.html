@@ -393,6 +393,13 @@
   .lbAllR{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:15px;padding:5px 0;border-bottom:1px solid var(--line)}
   .lbAllR small{display:block;color:var(--sub);font-size:12px}
   .lbAllR .v{text-align:right;white-space:nowrap}
+  .lbAllR.tap{cursor:pointer}
+  .lbAllR.tap>span:first-child::after{content:' ▾';color:var(--sub);font-size:12px}
+  .lbAllR.tap.open>span:first-child::after{content:' ▴'}
+  .lbInfo{background:#f3f1ea;border-radius:10px;padding:8px 12px;margin:2px 0 6px;font-size:14px;line-height:1.7;text-wrap:pretty}
+  .lbInfo[hidden]{display:none}
+  .lbInfo b{color:var(--accent)}
+  .lbMean{display:block;color:var(--sub);font-size:13px;line-height:1.6;margin-top:2px}
   .lsDate{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin-top:6px}
   .lsDate input{height:50px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:18px;padding:0 10px}
   .lsRow{display:grid;grid-template-columns:30px 1fr 96px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
@@ -687,6 +694,7 @@
 
   <section class="card">
     <h2>この回の全部の項目</h2>
+    <div class="note" style="margin:0 0 6px">項目をタップすると、説明が出ます。</div>
     <div id="lbAll"></div>
   </section>
 </div>
@@ -1992,6 +2000,84 @@ const LAB_BIG = 0.1;      // 前回より1割以上動いたら「動いた」�
 const nk = s => String(s==null?'':s).normalize('NFKC').replace(/[\s　]/g,'').toLowerCase();
 const labNum = s => { const t = String(s==null?'':s).replace(/,/g,'').trim(); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
 const labLbl = it => LAB_LABEL[it.name] || it.name;
+// ───── 検査項目の説明（2026-11-30 ユーザー指示）─────
+// [何の検査か, 上がると（高いと）, 下がると（低いと）]。一般的な目安で、原因は他の検査や体調と合わせて主治医が判断する。
+const LAB_INFO = {
+ 'アルブミン':['血液中のたんぱく質。栄養状態・肝臓・腎臓の目安','脱水ぎみのときに高く出ることがあります','栄養が足りない・肝臓や腎臓の不調・炎症のサイン。むくみやすくなります'],
+ 'AST(GOT)':['肝臓や筋肉の細胞が壊れると血液に出る酵素','肝臓に負担がかかっています（薬・脂肪・炎症など）。筋肉の疲れでも上がります','ふつうは心配ありません'],
+ 'ALT(GPT)':['おもに肝臓にある酵素。肝臓の状態を映します','肝臓に負担がかかっています（薬・脂肪・炎症など）','ふつうは心配ありません'],
+ '乳酸脱水素酵素(LDH)':['体じゅうの細胞にある酵素','肝臓・筋肉・血液・腫瘍など、どこかの細胞が傷んでいる合図。原因は他の検査と合わせて見ます','ふつうは心配ありません'],
+ 'アルカリフォスファターゼ(ALP_IFCC)':['肝臓・胆道・骨に多い酵素（新しい測り方）','胆汁の流れの滞り・肝臓・骨の変化の可能性','ふつうは心配ありません'],
+ 'アルカリフォスファターゼ(JSCC換算値)':['肝臓・胆道・骨に多い酵素（従来の測り方に直した値）','胆汁の流れの滞り・肝臓・骨の変化の可能性','ふつうは心配ありません'],
+ 'γGTP':['肝臓・胆道の酵素。お酒や薬に反応します','肝臓・胆道に負担がかかっています（薬・お酒・脂肪肝など）','ふつうは心配ありません'],
+ 'アミラーゼ':['すい臓・唾液腺の酵素','すい臓や唾液腺の炎症などの可能性','まれ。ふつうは心配ありません'],
+ 'クレアチニン':['筋肉から出る老廃物。腎臓が捨てています','腎臓の働きが落ちている（老廃物を捨てきれない）。脱水でも上がります','筋肉が少ないときなど。ふつうは心配ありません'],
+ 'eGFR(女性)':['腎臓が血液をどれだけろ過できるか（クレアチニンから計算）','腎臓のろ過する力が保たれています','腎臓のろ過する力が落ちています（腎臓に負担）'],
+ '尿酸':['痛風の原因になる物質','痛風や腎臓への負担につながります','ふつうは心配ありません'],
+ '尿素窒素':['たんぱく質のかす。腎臓が捨てています','腎臓の働き低下・脱水・たんぱく質のとりすぎの可能性','食事が少ない・肝臓の不調の可能性'],
+ '血糖':['血液中の糖','糖尿病の疑いや食後の影響','空腹・薬の影響など。ふらつくことがあります'],
+ 'ナトリウム':['塩分。体の水分のバランスを見ます','脱水の可能性','水分が多い・薬・むくみなどの可能性'],
+ 'クロール':['塩素。ナトリウムと一緒に動きます','脱水などの可能性','嘔吐・下痢などの可能性'],
+ 'カリウム':['心臓や筋肉を動かすミネラル','腎臓の不調や薬の影響。不整脈の心配があります','下痢・嘔吐・利尿薬など。だるさや不整脈の心配があります'],
+ 'マグネシウム':['筋肉・神経・心臓に関わるミネラル','腎臓の働き低下や薬の影響の可能性','下痢・薬・食事不足など。しびれやけいれんが出ることがあります'],
+ 'カルシウム':['骨・筋肉・神経に関わるミネラル','副甲状腺・骨・腫瘍などの可能性','副甲状腺の働き低下（甲状腺の手術後に起こりうる）・ビタミンD不足。しびれやけいれんが出ることがあります'],
+ '補正カルシウム':['アルブミンが低いときに直したカルシウムの値','副甲状腺・骨・腫瘍などの可能性','副甲状腺の働き低下・ビタミンD不足の可能性'],
+ '総ビリルビン':['胆汁の色のもと','肝臓・胆道の不調や血液が壊れている可能性。黄疸が出ることがあります','ふつうは心配ありません'],
+ '直接ビリルビン':['肝臓で処理されたビリルビン','胆汁の流れの滞りの可能性','ふつうは心配ありません'],
+ 'C反応性蛋白(CRP)':['体の炎症の目安','感染・炎症・けがなどで体に炎症があります','炎症がない（低いほど落ち着いています）'],
+ '乳ビ':['血液の濁り（脂肪）の程度。検査の精度に関わります','食後などで脂肪が多く、ほかの値が少し乱れることがあります','ふつうは心配ありません'],
+ '溶血':['採血後に血球が壊れた程度。検査の精度に関わります','カリウムなど一部の値が高く出ることがあります','ふつうは心配ありません'],
+ '比重':['尿の濃さ','水分不足で濃くなっています','水分が多い・腎臓が尿を濃くする力の低下の可能性'],
+ 'pH':['尿の酸性・アルカリ性','アルカリ性。食事や尿路の細菌の影響','酸性。食事や体の状態の影響'],
+ '白血球反応':['尿の中の白血球','膀胱炎など尿路の炎症の可能性','（−がふつう）'],
+ '亜硝酸反応':['尿の中の細菌が作る物質','尿路感染の可能性','（−がふつう）'],
+ '蛋白':['尿にもれ出るたんぱく質。腎臓の傷みを見ます','腎臓に負担がかかっています（高血圧・薬の副作用でも出ます）','（−がふつう）'],
+ '糖':['尿にもれ出る糖','血糖が高い・腎臓の影響の可能性','（−がふつう）'],
+ 'ケトン体':['脂肪が使われたときの物質','空腹・食べられない・糖尿病などの可能性','（−がふつう）'],
+ 'ウロビリノーゲン':['肝臓・胆道に関わる物質','肝臓の負担や血液が壊れている可能性','胆汁の流れが悪い可能性（まれ）'],
+ 'ビリルビン':['尿の中のビリルビン','肝臓・胆道の不調の可能性','（−がふつう）'],
+ '潜血反応':['尿の中の血液','尿路の炎症・結石・出血などの可能性','（−がふつう）'],
+ 'ヒト脳性ナトリウム利尿ペプチド':['心臓の負担の目安（BNP）','心臓に負担がかかっています（むくみ・心不全など）','ふつうは心配ありません'],
+ '白血球数':['感染と戦う細胞','感染・炎症・ストレス・ステロイドなどの影響','感染しやすくなります（薬や骨髄の影響など）'],
+ '赤血球数':['酸素を運ぶ細胞','脱水などで多く見えます','貧血の可能性'],
+ '血色素量':['ヘモグロビン。酸素を運ぶ成分','脱水などで高く見えます','貧血の可能性。だるさ・息切れが出ます'],
+ 'ヘマトクリット値':['血液中の赤血球の割合','脱水などで高く見えます','貧血の可能性'],
+ '平均赤血球容積':['赤血球の大きさ（MCV）','ビタミンB12・葉酸の不足などの可能性','鉄不足などの可能性'],
+ '平均赤血球血色素量':['赤血球1個のヘモグロビン量（MCH）','大きめの赤血球で高くなります','鉄不足などで低くなります'],
+ '平均赤血球血色素濃度':['赤血球の濃さ（MCHC）','まれ','鉄不足などの可能性'],
+ '血小板数':['血を止める細胞','炎症・鉄不足などで増えます','出血しやすくなります（薬や骨髄の影響など）'],
+ '好中球':['白血球の一種（%）。細菌と戦います','細菌感染・ストレス・ステロイドなどの影響','感染しやすくなります'],
+ 'リンパ球':['白血球の一種（%）。ウイルスなどと戦います','ウイルス感染などの可能性','免疫の低下・ストレス・ステロイドなどの影響'],
+ '単球':['白血球の一種（%）','感染や炎症の回復期などに増えます','ふつうは心配ありません'],
+ '好酸球':['白血球の一種（%）。アレルギーに関わります','アレルギー・薬の影響などの可能性','ふつうは心配ありません'],
+ '好塩基球':['白血球の一種（%）','まれ','ふつうは心配ありません'],
+ '好中球数':['好中球の数。細菌と戦います','細菌感染・ストレス・ステロイドなどの影響','感染しやすくなります（抗がん剤などの影響でも）'],
+ 'リンパ球数':['リンパ球の数','ウイルス感染などの可能性','免疫の低下の可能性'],
+ '赤血球分布幅-SD':['赤血球の大きさのばらつき（RDW-SD）','大きさがばらばら。鉄不足やビタミン不足の可能性','ふつうは心配ありません'],
+ '赤血球分布幅-CV':['赤血球の大きさのばらつき（RDW-CV）','大きさがばらばら。鉄不足やビタミン不足の可能性','ふつうは心配ありません'],
+ '血小板分布幅':['血小板の大きさのばらつき（PDW）','血小板が新しくできているときなど','ふつうは心配ありません'],
+ '平均血小板容積':['血小板の大きさ（MPV）','新しい血小板が増えているとき','骨髄の働きが落ちているときなど'],
+ 'サイログロブリン':['甲状腺でつくられるたんぱく質。甲状腺がんの経過を見る腫瘍マーカー','甲状腺の組織やがんが残っている・増えている可能性（主治医が経過で判断します）','低いほど落ち着いています']
+};
+const LAB_INFO_N = {}; Object.keys(LAB_INFO).forEach(k=>{ LAB_INFO_N[nk(k).replace(/[()（）_]/g,'')] = LAB_INFO[k]; });
+function labInfo(name){
+  const n = nk(name).replace(/[()（）_]/g,'');
+  if (LAB_INFO_N[n]) return LAB_INFO_N[n];
+  const ks = Object.keys(LAB_INFO_N).sort((a,b)=>b.length-a.length);
+  let k = ks.find(k=> n.startsWith(k)); if (k) return LAB_INFO_N[k];
+  if (n.length >= 6){ k = ks.find(k=> k.startsWith(n)); if (k) return LAB_INFO_N[k]; }
+  return null;
+}
+// 総括に出す「どうなるか」：変わった向き（悪くなった・良くなった）と、基準の外（高い・低い）
+function labMean(it, c, o){
+  const inf = labInfo(it.name); if (!inf) return '';
+  const parts = [];
+  const add = (label, text)=>{ const p = parts.find(x=>x.text===text); if (p) p.labels.push(label); else parts.push({ labels:[label], text }); };
+  if ((c.worse || c.better) && (c.dir==='↑' || c.dir==='↓')) add(c.worse ? '悪くなった' : '良くなった', c.dir==='↑' ? inf[1] : inf[2]);
+  if (o==='H') add('高い', inf[1]); else if (o==='L') add('低い', inf[2]);
+  return parts.filter(p=>p.text).map(p=>'<small class="lbMean">'+esc(p.labels.join('・'))+'：'+esc(p.text)+'</small>').join('');
+}
+
 function labItem(name){ return labs ? labs.items.find(it=> nk(it.name)===nk(name)) : null; }
 // 尿の検査は「-」を0として比べる（下限が0の項目だけ）
 function labN(it, v){ const n = labNum(v); if (n != null) return n; return (/^[-－]$/.test(String(v).trim()) && labNum(it.lo) === 0) ? 0 : null; }
@@ -2078,7 +2164,8 @@ function renderLabs(){
         + (prev ? '　<span class="ph"><small>前回 '+esc(prev.v)+'（'+fmtD(prev.date)+'）</small> '+(c.dir?'<b>'+c.dir+'</b>':'')
           + (c.worse ? ' <span class="lbWorse">悪くなった</span>' : c.better ? ' <span class="lbBetter">良くなった</span>' : c.note ? ' <small>'+esc(c.note)+'</small>' : '') + '</span>' : '　<small>前回なし</small>')
         + (trend ? '<br><span class="lbWorse" style="font-size:14px">'+esc(trend)+'</span>' : '')
-        + (range || cur.cm ? '<br><small>'+esc(range)+(cur.cm ? '　'+esc(cur.cm) : '')+'</small>' : '') + '</div>');
+        + (range || cur.cm ? '<br><small>'+esc(range)+(cur.cm ? '　'+esc(cur.cm) : '')+'</small>' : '')
+        + labMean(it, c, o) + '</div>');
       // 主治医に聞くこと（記録上の比較から作る問いかけ。判断は主治医）
       if (trend) asks.push({ q: labLbl(it)+'が'+trend+'。'+(nm==='サイログロブリン'?'今後の検査や治療の方針を教えてください。':'どう考えればよいか、気をつけることはありますか。'), on: true });
       else if (c.worse && prev) asks.push({ q: labLbl(it)+'が '+prev.v+' → '+cur.v+' に'+(cur.n>prev.n?'上がりました':'下がりました')+(o?'（'+range+' の外）':'（'+range+'）')+'。どう考えればよいか、気をつけることはありますか。', on: true });
@@ -2141,10 +2228,16 @@ function renderLabs(){
     if (!c[0]) return;
     const o = labOut(it, { n: labN(it, c[0]), hl: c[1] });
     if (h.indexOf('data-g="'+grp+'"') < 0) h += '<div class="lbAllG" data-g="'+esc(grp)+'">'+esc(grp||'')+'</div>';
-    h += '<div class="lbAllR"><span>'+esc(it.name)+((it.lo||it.hi)?'<small>基準 '+esc(String(labNum(it.lo)??''))+'〜'+esc(String(labNum(it.hi)??''))+' '+esc(it.unit||'')+'</small>':'')+(c[2]?'<small>'+esc(c[2])+'</small>':'')+'</span><span class="v"><b>'+esc(c[0])+'</b> '+outTxt(o)+'</span></div>';
+    const inf = labInfo(it.name);
+    h += '<div class="lbAllR'+(inf?' tap':'')+'"'+(inf?' data-info="'+esc(it.name)+'"':'')+'><span>'+esc(it.name)+((it.lo||it.hi)?'<small>基準 '+esc(String(labNum(it.lo)??''))+'〜'+esc(String(labNum(it.hi)??''))+' '+esc(it.unit||'')+'</small>':'')+(c[2]?'<small>'+esc(c[2])+'</small>':'')+'</span><span class="v"><b>'+esc(c[0])+'</b> '+outTxt(o)+'</span></div>' + (inf ? '<div class="lbInfo" hidden><div><b>何の検査：</b>'+esc(inf[0])+'</div><div><b>高い（上がる）と：</b>'+esc(inf[1])+'</div><div><b>低い（下がる）と：</b>'+esc(inf[2])+'</div><div class="note">一般的な目安です。原因は他の検査や体調と合わせて主治医が判断します。</div></div>' : '');
   });
   $('lbAll').innerHTML = h || '<div class="note">ありません</div>';
 }
+$('lbAll').onclick = e=>{
+  const r = e.target.closest('.lbAllR.tap'); if (!r) return;
+  const box = r.nextElementSibling; if (!box || !box.classList.contains('lbInfo')) return;
+  box.hidden = !box.hidden; r.classList.toggle('open', !box.hidden);
+};
 function labChart(it){
   const s = labSeries(it).filter(p=>p.n!=null);
   if (!s.length) return '';
