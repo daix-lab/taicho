@@ -399,6 +399,11 @@
   .lbInfo{background:#f3f1ea;border-radius:10px;padding:8px 12px;margin:2px 0 6px;font-size:14px;line-height:1.7;text-wrap:pretty}
   .lbInfo[hidden]{display:none}
   .lbInfo b{color:var(--accent)}
+  .lbCareBox{border:1px solid #f0c9bd;border-radius:12px;padding:8px 12px;margin:10px 0}
+  .lbCareBox .h{font-size:14px;font-weight:700;color:var(--warn)}
+  .lbCare{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.7;text-wrap:pretty}
+  .lbCare .t{font-size:16px;font-weight:700;margin-bottom:2px}
+  .lbCare b{color:var(--warn)}
   .lbMean{display:block;color:var(--sub);font-size:13px;line-height:1.6;margin-top:2px}
   .lsDate{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin-top:6px}
   .lsDate input{height:50px;border-radius:12px;border:2px solid var(--line);background:#fff;font-size:18px;padding:0 10px}
@@ -2143,7 +2148,7 @@ function renderLabs(){
   if (!labs) return;
   const di = labs.dates.findIndex(d=>d.date===labSel);
   // 総括
-  const lines = [], worse = [], better = [], asks = [];
+  const lines = [], worse = [], worseItems = [], better = [], asks = [];
   LAB_FOCUS.forEach(g=>{
     const rows = [];
     g.names.forEach(nm=>{
@@ -2159,7 +2164,7 @@ function renderLabs(){
       const prev = s[s.length-2] || null, c = labCmp(it, cur, prev), o = labOut(it, cur);
       const run = labRun(it, s);
       const trend = (run.k >= 3 || (nm==='サイログロブリン' && run.k >= 2)) ? fmtD(run.from.date)+'から'+run.k+'回続けて'+(LAB_HIGH_GOOD.includes(it.name)?'下がっている':'上がっている')+'（'+run.from.v+' → '+cur.v+'）' : '';
-      if (c.worse || (trend && o)) worse.push(labLbl(it)); else if (c.better) better.push(labLbl(it));
+      if (c.worse || (trend && o)){ worse.push(labLbl(it)); if (prev) worseItems.push({ it, cur: cur.v, prev: prev.v }); } else if (c.better) better.push(labLbl(it));
       rows.push('<div class="lbLine"><span class="ph">'+esc(labLbl(it))+' <b>'+esc(cur.v)+'</b> '+outTxt(o)+'</span>'
         + (prev ? '　<span class="ph"><small>前回 '+esc(prev.v)+'（'+fmtD(prev.date)+'）</small> '+(c.dir?'<b>'+c.dir+'</b>':'')
           + (c.worse ? ' <span class="lbWorse">悪くなった</span>' : c.better ? ' <span class="lbBetter">良くなった</span>' : c.note ? ' <small>'+esc(c.note)+'</small>' : '') + '</span>' : '　<small>前回なし</small>')
@@ -2190,7 +2195,7 @@ function renderLabs(){
   const one = worse.length ? '注意：' + worse.join('・') + ' が前回より悪くなっています'
     : better.length ? '前回より良くなった項目があります（' + better.join('・') + '）。大きく悪くなった項目はありません'
     : '前回から大きく変わった項目はありません';
-  $('lbSum').innerHTML = labSel ? '<div class="lbOne'+(worse.length?' warn':'')+'">'+esc(labSel)+'　'+esc(one)+'</div>' + lines.join('')
+  $('lbSum').innerHTML = labSel ? '<div class="lbOne'+(worse.length?' warn':'')+'">'+esc(labSel)+'　'+esc(one)+'</div>' + labWorseHtml(worseItems) + lines.join('')
     + (others.length ? '<div class="lbGrp"><div class="t">そのほか（基準の外に出た・戻った）</div>'+others.map(x=>'<div class="lbLine">'+x+'</div>').join('')+'</div>' : '')
     + '<div class="note">前回の結果と比べた記録上のまとめです。「悪くなった」は、基準の外に出た・外のまま前回より1割以上離れた・基準内でも端に近づいた（1割以上の変化）のどれか（仮の決まり）。体調や薬の判断は主治医に確認してください。</div>'
     : '<div class="note">まだ結果がありません</div>';
@@ -2238,6 +2243,37 @@ $('lbAll').onclick = e=>{
   const box = r.nextElementSibling; if (!box || !box.classList.contains('lbInfo')) return;
   box.hidden = !box.hidden; r.classList.toggle('open', !box.hidden);
 };
+// ───── 総括の「注意」の中身：原因・そのままだと・対処（2026-11-30 ユーザー指示）─────
+// 悪い向きのときの一般的な目安（仮）。{ cause:考えられる原因, risk:そのままだと, todo:自分でできること・受診の目安 }。dn は「低いほうが悪い」場合（カリウム）。
+const LAB_CARE = {
+ 'eGFR(女性)':{ cause:'脱水・血圧の薬や痛み止めの影響・高血圧による腎臓への負担・レンバチニブの影響など。一時的な上下のこともあります', risk:'下がり続けると老廃物がたまり、むくみ・だるさが出ます。薬が体に残りやすくもなります。さらに進むと腎不全になります', todo:'水分をこまめにとる（制限がなければ）／痛み止め（ロキソニンなど）を自己判断で使わない／血圧を毎日記録する。尿がとても少ない・強いむくみ・息苦しさがあれば、早めに受診してください' },
+ 'クレアチニン':{ cause:'脱水・腎臓の働きの低下（血圧の薬・痛み止め・高血圧の影響）・肉類の食べすぎや激しい運動の直後など', risk:'腎臓の働きが落ちているサインです。続くと老廃物がたまり、むくみ・だるさが出ます', todo:'水分をこまめにとる／痛み止めを自己判断で使わない／eGFR と合わせて推移を見る。強いむくみ・尿が出ない・息苦しさがあれば早めに受診してください' },
+ '蛋白':{ cause:'高血圧・レンバチニブの副作用（尿にたんぱくが出やすい）・発熱や運動のあとの一時的なものなど', risk:'続くと腎臓に負担がかかり、むくみや血圧の上昇につながります。多いときは薬の量を主治医が調整することがあります', todo:'血圧を毎日記録する／塩分を控えめにする／次の尿検査で続いているか見る。薬の量は自己判断で変えず、主治医に伝えてください' },
+ '尿素窒素':{ cause:'脱水・たんぱく質のとりすぎ・腎臓の働きの低下など', risk:'腎臓の働きが落ちているサインのことがあります。続くとだるさ・食欲低下が出ます', todo:'水分をこまめにとる／食事のたんぱく質をとりすぎない。クレアチニン・eGFR と合わせて主治医に伝えてください' },
+ 'カリウム':{ cause:'高い：腎臓の働きの低下・エナラプリルなど血圧の薬・野菜や果物のとりすぎ／低い：下痢・嘔吐・利尿薬・食事が少ない', risk:'高くても低くても、脈の乱れ（不整脈）・力が入らない・だるさにつながります。ひどいと危険です', todo:'食事を極端に変えず、薬も自己判断で変えない。動悸・脈の乱れ・手足に力が入らない・強い吐き気があれば、早めに受診してください' },
+ '尿酸':{ cause:'お酒・内臓や魚卵などプリン体の多い食事・脱水・腎臓の働きの低下', risk:'痛風発作（足の親指の激しい痛み・腫れ）や、腎臓への負担につながります', todo:'水分をこまめにとる／お酒を控える／プリン体の多い食事を減らす。関節が赤く腫れて痛むときは受診してください' },
+ 'AST(GOT)':{ cause:'薬（レンバチニブなど）の影響・脂肪肝・お酒・風邪・筋肉の疲れや激しい運動のあと', risk:'肝臓に負担がかかっている状態が続くと、肝臓の炎症が進みます。強いときは薬を休む・減らすことがあります（主治医が判断）', todo:'お酒を控える／検査の前日は激しい運動を避ける／市販薬やサプリを増やさない。白目や皮膚が黄色い・強いだるさ・食欲がない・尿が濃いときは早めに受診してください' },
+ 'ALT(GPT)':{ cause:'薬（レンバチニブなど）の影響・脂肪肝・お酒・風邪など', risk:'肝臓に負担がかかっている状態が続くと、肝臓の炎症が進みます。強いときは薬を休む・減らすことがあります（主治医が判断）', todo:'お酒を控える／市販薬やサプリを増やさない／脂っこい食事を控えめにする。白目や皮膚が黄色い・強いだるさ・食欲がない・尿が濃いときは早めに受診してください' },
+ 'γGTP':{ cause:'薬・お酒・脂肪肝・胆道の不調など', risk:'これだけで症状が出ることは少ないですが、続くと肝臓や胆道に負担がかかっていることを示します', todo:'お酒を控える／脂っこい食事を控えめにする／市販薬やサプリを増やさない。AST・ALT と合わせて主治医に伝えてください' },
+ 'アルカリフォスファターゼ(ALP_IFCC)':{ cause:'胆汁の流れの滞り・肝臓の負担・骨の変化・薬の影響など', risk:'肝臓や胆道、骨に何か起きているサインのことがあります。原因は他の検査で調べます', todo:'γGTP・ビリルビンと合わせて主治医に伝える。白目や皮膚が黄色い・便が白っぽい・強い腹痛があれば早めに受診してください' },
+ '乳酸脱水素酵素(LDH)':{ cause:'肝臓・筋肉・血液・腫瘍など、どこかの細胞が傷んでいること。激しい運動のあとや溶血でも上がります', risk:'原因によっては、病気が動いているサインのことがあります。この値だけでは決められません', todo:'ほかの検査と合わせて見るため、次の診察で主治医に伝えてください' },
+ '総ビリルビン':{ cause:'肝臓や胆道の不調・血液が壊れている・体質（軽い高値）など', risk:'高いと白目や皮膚が黄色くなる（黄疸）ことがあります。肝臓や胆道に問題があるサインのことがあります', todo:'白目や皮膚が黄色い・尿が茶色い・便が白っぽいときは早めに受診してください。そうでなければ次の診察で主治医に伝えてください' },
+ 'C反応性蛋白(CRP)':{ cause:'風邪・歯や歯ぐき・尿路などの感染、けが、体の炎症、腫瘍など', risk:'炎症や感染が続いていると、発熱・だるさ・食欲低下が出ます', todo:'熱・咳・のどや歯の痛み・尿の違和感・傷の腫れがないか確認する／休養と水分をとる。熱が続く・強い痛みがあるときは受診してください' },
+ 'アルブミン':{ cause:'食事の量が減っている・炎症・肝臓や腎臓（尿へのたんぱく漏れ）の不調・病気の影響など', risk:'むくみ（足・顔）が出やすくなり、体力が落ちたり、傷が治りにくくなったりします', todo:'たんぱく質（卵・魚・豆腐・乳製品など）を意識してとる／食欲や体重の減りを診察で伝える。むくみが強い・体重が急に増えたときは受診してください' },
+ 'サイログロブリン':{ cause:'甲状腺がんが残っている・大きくなっている可能性、治療の効き具合の変化など（主治医が経過で判断します）', risk:'腫瘍が増えているサインのことがあります。画像検査などで確かめる必要があります', todo:'推移（これまでの数字）を次の診察で見せ、画像検査や治療の方針を主治医に聞く。薬は自己判断でやめない・減らさないでください' }
+};
+const LAB_CARE_N = {}; Object.keys(LAB_CARE).forEach(k=>{ LAB_CARE_N[nk(k).replace(/[()（）_]/g,'')] = LAB_CARE[k]; });
+function labCare(name){ return LAB_CARE_N[nk(name).replace(/[()（）_]/g,'')] || null; }
+// 「悪くなった」項目ごとの 原因・そのままだと・対処
+function labWorseHtml(list){
+  const h = list.map(w=>{
+    const cr = labCare(w.it.name); if (!cr) return '';
+    return '<div class="lbCare"><div class="t">'+esc(labLbl(w.it))+'（'+esc(w.cur)+'・前回 '+esc(w.prev)+'）</div>'
+      + '<div><b>考えられる原因：</b>'+esc(cr.cause)+'</div><div><b>そのままだと：</b>'+esc(cr.risk)+'</div><div><b>対処：</b>'+esc(cr.todo)+'</div></div>';
+  }).join('');
+  return h ? '<div class="lbCareBox"><div class="h">悪くなった項目の、原因・そのままだと・対処</div>' + h
+    + '<div class="note">一般的な目安（仮）です。薬は自己判断で変えたりやめたりせず、次の診察で主治医に伝えてください。強い症状があるときは我慢せず、病院や救急に連絡してください。下の「主治医に聞くこと」にも入れられます。</div></div>' : '';
+}
 function labChart(it){
   const s = labSeries(it).filter(p=>p.n!=null);
   if (!s.length) return '';
