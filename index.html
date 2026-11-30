@@ -498,7 +498,7 @@
     <div class="tonBtns">
       <button data-ton="オキノーム2.5mg">オキノーム<small>2.5mg</small></button>
       <button data-ton="オキノーム5mg">オキノーム<small>5mg</small></button>
-      <button data-ton="">ほかの薬<small>名前を入れる</small></button>
+      <button data-ton="">ほかの薬<small>回数に数えない</small></button>
     </div>
     <button class="tonUndo" id="tonMinus">頓服を1回減らす</button>
     <div class="tonList" id="tonList"></div>
@@ -1173,6 +1173,8 @@ async function restLenvima(){
 }
 
 // この時間帯の頓服の記録（備考の「15:30 名前」）を一覧にして、直す・消すボタンを付ける
+// 頓服の回数（Q列）に数えるのはオキノームだけ。ほかの薬は備考にだけ残す（2026-11-30 ユーザー指示）
+const tonCnt = s => /オキノーム/.test(String(s)) ? 1 : 0;
 function tonEntries(){ return String(rowNow().memo||'').split('　').filter(s=>/^\d{1,2}:\d{2} /.test(s)); }
 function renderTonList(){
   const box = $('tonList'); if (!box) return;
@@ -1191,10 +1193,10 @@ function tonLogReplace(key, a, b){
   if (b) l[i] = b; else l.splice(i, 1);
 }
 async function tonDelete(s){
-  if (!confirm('「'+s+'」を消しますか？\n（頓服の回数も1回減ります）')) return;
+  if (!confirm('「'+s+'」を消しますか？' + (tonCnt(s) ? '\n（頓服の回数も1回減ります）' : '\n（回数には数えていない記録です）'))) return;
   busy(true);
   try{
-    data = await call('tbTonpuku', cur.date, cur.slot, -1, '', s);
+    data = await call('tbTonpuku', cur.date, cur.slot, -tonCnt(s), '', s);
     tonLogReplace(cur.date+cur.slot, s, '');
     renderMeds(); renderLog(); renderHeader(); renderForm();
     toast('消しました');
@@ -1208,8 +1210,8 @@ async function tonEdit(s){
   if (!v || v === s) return;
   busy(true);
   try{
-    data = await call('tbTonpuku', cur.date, cur.slot, -1, '', s);
-    data = await call('tbTonpuku', cur.date, cur.slot, 1, v, '');
+    data = await call('tbTonpuku', cur.date, cur.slot, -tonCnt(s), '', s);
+    data = await call('tbTonpuku', cur.date, cur.slot, tonCnt(v), v, '');
     tonLogReplace(cur.date+cur.slot, s, v);
     renderMeds(); renderLog(); renderHeader(); renderForm();
     toast('直しました');
@@ -1223,12 +1225,12 @@ async function tonpuku(delta, name){
   const key = cur.date+cur.slot;
   if (delta<0){
     if (!(Number(rowNow().tonpuku)>0)) return;
-    const last = (tonLog[key]||[]).slice(-1)[0] || '';
-    if (!confirm('頓服を1回減らしますか？' + (last ? '\n（備考の「'+last+'」も消します）' : '\n（備考の文はそのまま残ります）'))) return;
+    const last = [...(tonLog[key]||[])].reverse().find(x=>tonCnt(x)) || '';
+    if (!confirm('頓服（オキノーム）を1回減らしますか？' + (last ? '\n（備考の「'+last+'」も消します）' : '\n（備考の文はそのまま残ります）'))) return;
     busy(true);
     try{
       data = await call('tbTonpuku', cur.date, cur.slot, -1, '', last);
-      if (last) tonLog[key].pop();
+      if (last) tonLogReplace(key, last, '');
       renderMeds(); renderLog(); renderHeader(); renderForm();
       toast('頓服を1回減らしました');
     }catch(e){ showErr(e.message||e); }
@@ -1242,11 +1244,11 @@ async function tonpuku(delta, name){
   const memo = (isNow ? nowHHMM()+' ' : '') + name;
   busy(true);
   try{
-    data = await call('tbTonpuku', cur.date, cur.slot, 1, memo, '');
+    data = await call('tbTonpuku', cur.date, cur.slot, tonCnt(memo), memo, '');
     (tonLog[key] = tonLog[key] || []).push(memo);
     renderMeds(); renderLog(); renderHeader(); renderForm();
-    toast(memo + ' を記録しました', async ()=>{ busy(true);
-      try{ data = await call('tbTonpuku', cur.date, cur.slot, -1, '', memo); tonLog[key].pop(); renderMeds(); renderLog(); renderHeader(); renderForm(); }
+    toast(memo + ' を記録しました' + (tonCnt(memo) ? '' : '（回数には数えません）'), async ()=>{ busy(true);
+      try{ data = await call('tbTonpuku', cur.date, cur.slot, -tonCnt(memo), '', memo); tonLogReplace(key, memo, ''); renderMeds(); renderLog(); renderHeader(); renderForm(); }
       catch(e){ showErr(e.message||e); } busy(false); });
   }catch(e){ showErr(e.message||e); }
   busy(false);
@@ -1429,8 +1431,9 @@ function renderHomeMedList(){
     const r = rows[s]||{}; count += Number(r.tonpuku)||0;
     String(r.memo||'').split('　').forEach(t=>{ if (/^\d{1,2}:\d{2} /.test(t)) named.push(t); });
   });
-  named.slice(0, count || named.length).forEach(t=>lines.push('<div>✓ <b>頓服</b>'+esc(t)+'</div>'));
-  if (count > named.length) lines.push('<div>✓ <b>頓服</b>ほか '+(count-named.length)+'回（名前の記録なし）</div>');
+  named.forEach(t=>lines.push('<div>✓ <b>頓服</b>'+esc(t)+'</div>'));
+  const namedOki = named.filter(tonCnt).length;
+  if (count > namedOki) lines.push('<div>✓ <b>頓服</b>ほか '+(count-namedOki)+'回（名前の記録なし）</div>');
   el.innerHTML = lines.join('');
 }
 function renderHome(){
