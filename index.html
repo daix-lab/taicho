@@ -203,8 +203,9 @@
   .lenInfo .r b{font-size:17px;color:var(--text,#222)}
   .telBtn .no a{color:inherit;text-decoration:underline}
   .medList{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
-  .medList div{font-size:15px;line-height:1.7;padding-left:7em;text-indent:-7em;overflow-wrap:anywhere}   /* 長いときは折り返す（2行目は薬名の幅にそろえる） */
-  .medList b{display:inline-block;min-width:7em}
+  .medList div{font-size:15px;line-height:1.7;display:flex;gap:6px;align-items:baseline}   /* 左=✓と薬名・右=説明（長いときは右の中で折り返す） */
+  .medList .mk{flex:0 0 9em;white-space:nowrap}
+  .medList .tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
   .note1{font-size:12px;white-space:nowrap;letter-spacing:-.03em;overflow:hidden;text-wrap:nowrap!important;-webkit-text-size-adjust:none;text-size-adjust:none}
   .tip{font-size:17px;line-height:1.6}
   .tip b{font-size:19px}
@@ -1452,16 +1453,16 @@ function renderHomeMedList(){
   const lines = [];
   ['amlo','enala'].forEach(k=>{
     const parts = SLOTS.filter(s=>(rows[s]||{})[k]).map(s=>s+' '+doseTxt(rows[s][k]));
-    if (parts.length) lines.push('<div>✓ <b>'+(k==='amlo'?'アムロジピン':'エナラプリル')+'</b>'+esc(parts.join('・'))+'</div>');
+    if (parts.length) lines.push('<div><span class="mk">✓ <b>'+(k==='amlo'?'アムロジピン':'エナラプリル')+'</b></span><span class="tx">'+esc(parts.join('・'))+'</span></div>');
   });
   let count = 0, named = [];
   SLOTS.forEach(s=>{
     const r = rows[s]||{}; count += Number(r.tonpuku)||0;
     String(r.memo||'').split('　').forEach(t=>{ if (/^\d{1,2}:\d{2} /.test(t)) named.push(t); });
   });
-  named.forEach(t=>lines.push('<div>✓ <b>頓服</b>'+esc(t)+'</div>'));
+  named.forEach(t=>lines.push('<div><span class="mk">✓ <b>頓服</b></span><span class="tx">'+esc(t)+'</span></div>'));
   const namedOki = named.filter(tonCnt).length;
-  if (count > namedOki) lines.push('<div>✓ <b>頓服</b>ほか '+(count-namedOki)+'回（名前の記録なし）</div>');
+  if (count > namedOki) lines.push('<div><span class="mk">✓ <b>頓服</b></span><span class="tx">ほか '+(count-namedOki)+'回（名前の記録なし）</span></div>');
   el.innerHTML = lines.join('');
 }
 // レンバチニブ：服用日数・前回の服用・最後に飲んでからの時間（スプシのホームタブと同じ内容。時間は開いている間も進める）
