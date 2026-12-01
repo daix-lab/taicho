@@ -727,17 +727,12 @@
     <h2>主な項目のグラフ</h2>
     <div class="note" id="lbFrom" style="margin-top:0"></div>
     <div id="lbCharts"></div>
+    <details class="lbMore"><summary>主な15項目の表（直近5回）</summary><div class="lbScroll"><table class="lbTbl" id="lbTable"></table></div></details>
   </section>
 
   <section class="card">
     <h2>血液検査のまとめ（新しい順）</h2>
     <div id="lbNotes"></div>
-  </section>
-
-  <section class="card">
-    <h2>まとめとアラート</h2>
-    <div id="lbAlerts"></div>
-    <details class="lbMore"><summary>主な15項目（直近5回）</summary><div class="lbScroll"><table class="lbTbl" id="lbTable"></table></div></details>
   </section>
 
   <section class="card">
@@ -1784,9 +1779,10 @@ function renderPocket(){
   const who = $('askWho');
   if (!who.childElementCount) who.innerHTML = (P.askWho||[]).map(w=>'<option>'+esc(w)+'</option>').join('');
   // 気になったこと
-  const memos = recent.filter(r=>r.memo).reverse();
+  const memoTxt = r=> String(r.memo||'').replace(/【体調】[^　]*/,'').replace(/^　+|　+$/g,'').trim();   // 【体調】の文は上の「しびれ・口・食欲」と重なるので隠す
+  const memos = recent.filter(r=>memoTxt(r)).reverse();
   const shown = memoAll ? memos : memos.slice(0,6);
-  $('pkMemos').innerHTML = shown.map(r=>'<li><span class="when">'+esc(shortDate(r.date))+' '+esc(r.slot)+(r.pain!=null?'　痛み'+r.pain:'')+'</span>'+esc(r.memo)+'</li>').join('') || '<li>ありません</li>';
+  $('pkMemos').innerHTML = shown.map(r=>'<li><span class="when">'+esc(shortDate(r.date))+' '+esc(r.slot)+(r.pain!=null?'　痛み'+r.pain:'')+'</span>'+esc(memoTxt(r))+'</li>').join('') || '<li>ありません</li>';
   $('pkMore').style.display = (!memoAll && memos.length>6) ? 'inline-block' : 'none';
   // 伝えること
   renderEmg(P.firstTell);   // 救急欄はホーム下部へ移した（2026-12-01）
@@ -1843,8 +1839,6 @@ function renderBrief(){
   rows.push(['痛み・頓服', (pains.length ? '最新 ' + pains[pains.length-1].pain + '／最大 ' + Math.max(...pains.map(r=>r.pain)) + '（0〜10）<br>' : '痛みの記録なし<br>') + '頓服：2週間で ' + ton + '回']);
   const sym = [...rec].reverse().map(r=>({r, mm:String(r.memo||'').match(/【体調】([^　]*)/)})).find(x=>x.mm);
   if (sym) rows.push(['しびれ・口・食欲', esc(sym.mm[1].replace(/:/g,' ').replace(/・/g,'、')) + '（' + shortDate(sym.r.date) + ' ' + sym.r.slot + '）']);
-  const mm = [...recent].reverse().filter(r=>String(r.memo||'').replace(/【体調】[^　]*/,'').trim()).slice(0,3);
-  if (mm.length) rows.push(['最近のメモ', mm.map(r=>'<span class="ph">' + shortDate(r.date) + ' ' + esc(r.slot) + '</span> ' + esc(String(r.memo).replace(/【体調】[^　]*/,'').trim())).join('<br>')]);
   $('mmNow').innerHTML = rows.map(r=>'<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('');
 }
 async function doneMemo(row){
@@ -2469,12 +2463,9 @@ function renderLabs(){
   $('lbCharts').innerHTML = names.map(n=> labChart(labItem(n))).join('');
   // ホームのまとめ
   $('lbNotes').innerHTML = (labs.notes||[]).map(n=>'<div class="lbNote"><div class="d">'+esc(n.date)+'</div><div class="x">'+esc(n.text)+'</div></div>').join('') || '<div class="note">ありません</div>';
-  // まとめとアラート
+  // 主な15項目の表（直近5回）
   const t = labs.table || [];
   const ti = t.findIndex(r=> String(r[0]).indexOf('検査のまとめ')===0);
-  const texts = ti >= 0 ? t.slice(ti+1).map(r=>r[0]).filter(Boolean) : [];
-  $('lbAlerts').innerHTML = (labs.alerts||[]).map(a=>'<div class="lbAlert"><b>'+esc(a.name)+'</b>\n'+esc(a.text)+'</div>').join('')
-    + texts.map(x=>'<div class="lbAlert">'+esc(x)+'</div>').join('');
   const rows = ti >= 0 ? t.slice(0, ti) : t;
   $('lbTable').innerHTML = rows.map((r,i)=>'<tr>'+r.slice(0,8).map(c=> (i===0?'<th>':'<td>')+esc(c).replace(/\n/g,'<br>')+(i===0?'</th>':'</td>')).join('')+'</tr>').join('');
   // この回の全部の項目
