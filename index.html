@@ -1364,6 +1364,14 @@ function stockLocal(s, name, type, qty){
   return n;
 }
 function stockShow(s){ stock = s; if (view === 'stock') renderStockView(s); if (typeof renderHomeStock === 'function') renderHomeStock(s); }
+// お薬タブの並び順（2026-12-01 ユーザー指示）。名前の先頭が合うもので並べ、載っていない薬は下に
+const ST_ORDER = ['チラージンS錠100','チラージンS錠12.5','レンビマ','オキノーム','アムロジピン','エナラプリル','プレガバリン','デノタス','ウルソ'];
+function stOrderOf(name){
+  const n = String(name||'').replace(/[\s　]/g,'');
+  for (let i=0;i<ST_ORDER.length;i++) if (n.indexOf(ST_ORDER[i]) === 0) return i;
+  return ST_ORDER.length;
+}
+function stSorted(items){ return items.map((it,i)=>({it,i})).sort((a,b)=> stOrderOf(a.it.name)-stOrderOf(b.it.name) || a.i-b.i).map(x=>x.it); }
 function renderStockView(s){
   if (!s.ready){
     $('stSub').textContent = '';
@@ -1374,7 +1382,7 @@ function renderStockView(s){
   renderNew();
   $('stSub').innerHTML = (stockPending ? '<span class="ph"><b>スプシに保存中…</b>　</span>' : stockStale ? '<span class="ph">更新中…　</span>' : '')
     + '<span class="ph">あと' + s.warnDays + '日分以下は黄色、</span><span class="ph">' + s.alertDays + '日分以下は赤（仮）</span>';
-  $('stList').innerHTML = s.items.map(it=>{
+  $('stList').innerHTML = stSorted(s.items).map(it=>{
     const meta = [];
     if (it.perDay) meta.push((it.perDayFrom === 'avg' ? '最近2週間の平均 ' : (it.perDayFrom === 'last' ? '最後の量で ' : '')) + '1日 ' + fmtN(it.perDay) + it.unit + 'で計算');
     if (it.counted) meta.push('最後に数えた日 ' + shortDate(it.counted));
@@ -1385,7 +1393,7 @@ function renderStockView(s){
       + '</div>';
   }).join('') || '<div class="note">「薬の在庫」タブに薬がありません</div>';
   const sel = $('stName'), keep = sel.value;
-  sel.innerHTML = s.items.map(it=>'<option>' + esc(it.name) + '</option>').join('');
+  sel.innerHTML = stSorted(s.items).map(it=>'<option>' + esc(it.name) + '</option>').join('');
   if (keep && s.items.some(it=>it.name === keep)) sel.value = keep;
   renderStockForm();
 }
