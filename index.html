@@ -488,6 +488,7 @@
       <span>量 <select id="lenDose"></select></span>
       <button class="linkBtn" id="restBtn">今日は休薬</button>
     </div>
+    <div class="subRow" id="lenTimeRow" style="display:none"><span></span><button class="linkBtn" id="lenTimeBtn">服用時刻を直す</button></div>
 
     <div class="medRow">
       <div class="medBox"><button class="toggle" id="amloBtn" data-k="amlo">アムロジピン<small>—</small></button><div class="doseRow" id="amloDose"></div><div class="medDay" id="amloDay"></div></div>
@@ -880,6 +881,7 @@ function buildStatic(){
 
   // お薬
   $('lenBtn').onclick = takeLenvima;
+  $('lenTimeBtn').onclick = editLenvimaTime;
   $('restBtn').onclick = restLenvima;
   $('amloBtn').onclick = ()=>toggleMed('amlo');
   $('enalaBtn').onclick = ()=>toggleMed('enala');
@@ -1003,6 +1005,7 @@ function renderMeds(){
     b.className='bigBtn'; b.innerHTML='💊 レンビマ 飲んだ'; b.style.flexDirection=''; b.style.gap='';
   }
   $('restBtn').style.visibility = allRest ? 'hidden' : 'visible';
+  $('lenTimeRow').style.display = took ? 'flex' : 'none';
 
   ['amlo','enala'].forEach(k=>{
     const el = $(k+'Btn'), v = form[k];
@@ -1161,6 +1164,25 @@ async function takeLenvima(){
     toast('レンビマ '+t+' で記録しました', async ()=>{ busy(true);
       try{ data = await call('tbUndoLenvima', cur.date, before); renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
   }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
+  busy(false);
+}
+
+// 飲んだ時刻を後から直す（同じ時間帯の記録を新しい時刻で書き直す）
+async function editLenvimaTime(){
+  const took = SLOTS.map(s=>({s, r:data.rows[s]||{}})).find(x=>x.r.time);
+  if (!took) return;
+  let t = prompt('飲んだ時刻を入れてください（例 11:30）', took.r.time); if (t===null) return;
+  t = t.trim().replace(/[０-９：]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0));
+  if (!/^\d{1,2}:\d{2}$/.test(t)){ alert('「11:30」の形で入れてください'); return; }
+  if (t === took.r.time) return;
+  const before = {}; SLOTS.forEach(s=>{ const r=data.rows[s]; if (r) before[s]={lenvima:r.lenvima, time:r.time}; });
+  busy(true);
+  try{
+    data = await call('tbTakeLenvima', cur.date, took.s, $('lenDose').value, t);
+    home = null; renderAll();
+    toast('服用時刻を '+t+' に直しました', async ()=>{ busy(true);
+      try{ data = await call('tbUndoLenvima', cur.date, before); home = null; renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
+  }catch(e){ showErr('直せませんでした：' + (e.message||e)); }
   busy(false);
 }
 
@@ -1691,12 +1713,20 @@ function parseVoice(text){
   if (nums[2] && !out.pulse) out.pulse = String(nums[2]);
   return out;
 }
-let rec = null;
+let rec = null, recTimer = null;
+function micReset(){
+  clearTimeout(recTimer); recTimer = null; rec = null;
+  $('micBtn').classList.remove('on'); $('micBtn').textContent = '🎤 声で入れる';
+}
 function startVoice(){
-  if (rec){ rec.stop(); return; }
+  // 許可の画面を何も選ばずに閉じると、終わりの知らせが来ず固まるので、押し直しで必ず止める
+  if (rec){ const r = rec; micReset(); try{ r.abort(); }catch(e){} return; }
   rec = new SR(); rec.lang = 'ja-JP'; rec.interimResults = false; rec.maxAlternatives = 1;
-  $('micBtn').classList.add('on'); $('micBtn').textContent = '🎤 聞いています…（もう一度押すと止まる）';
+  const me = rec;
+  $('micBtn').classList.add('on'); $('micBtn').textContent = '🎤 マイクの準備中…（もう一度押すと止まる）';
   $('micHeard').textContent = '例：「145 の 92、脈 70」「体重 42.5」';
+  rec.onaudiostart = ()=>{ if (rec===me){ clearTimeout(recTimer); $('micBtn').textContent = '🎤 聞いています…（もう一度押すと止まる）'; } };
+  recTimer = setTimeout(()=>{ if (rec===me){ const r = rec; micReset(); try{ r.abort(); }catch(e){} $('micHeard').textContent = 'マイクが使えませんでした。もう一度押して「許可」を選んでください'; } }, 10000);
   rec.onresult = e=>{
     const text = e.results[0][0].transcript;
     const v = parseVoice(text);
@@ -1707,8 +1737,8 @@ function startVoice(){
     if (keys.length) toast('入れました。合っていたら「保存する」を押してください');
   };
   rec.onerror = e=>{ $('micHeard').textContent = e.error==='not-allowed' ? 'マイクが許可されていません（Chromeの設定でマイクを許可）' : '聞き取れませんでした。もう一度押してください'; };
-  rec.onend = ()=>{ rec = null; $('micBtn').classList.remove('on'); $('micBtn').textContent = '🎤 声で入れる'; };
-  rec.start();
+  rec.onend = ()=>{ if (rec===me) micReset(); };
+  try{ rec.start(); }catch(e){ micReset(); }
 }
 if (SR){ $('micBtn').style.display = 'block'; $('micBtn').onclick = startVoice; }
 
@@ -2222,7 +2252,7 @@ function renderLabs(){
   const one = worse.length ? '注意：' + worse.join('・') + ' が前回より悪くなっています'
     : better.length ? '前回より良くなった項目があります（' + better.join('・') + '）。大きく悪くなった項目はありません'
     : '前回から大きく変わった項目はありません';
-  $('lbSum').innerHTML = labSel ? '<div class="lbOne'+(worse.length?' warn':'')+'">'+esc(labSel)+'　'+esc(one)+'</div>' + labWorseHtml(worseItems) + lines.join('')
+  $('lbSum').innerHTML = labSel ? '<div class="lbOne'+(worse.length?' warn':'')+'">'+esc(labSel)+'<br>'+esc(one)+'</div>' + labWorseHtml(worseItems) + lines.join('')
     + (others.length ? '<div class="lbGrp"><div class="t">そのほか（基準の外に出た・戻った）</div>'+others.map(x=>'<div class="lbLine">'+x+'</div>').join('')+'</div>' : '')
     + '<div class="note">前回の結果と比べた記録上のまとめです。「悪くなった」は、基準の外に出た・外のまま前回より1割以上離れた・基準内でも端に近づいた（1割以上の変化）のどれか（仮の決まり）。体調や薬の判断は主治医に確認してください。</div>'
     : '<div class="note">まだ結果がありません</div>';
@@ -2298,7 +2328,7 @@ function labWorseHtml(list){
     return '<div class="lbCare"><div class="t">'+esc(labLbl(w.it))+'（'+esc(w.cur)+'・前回 '+esc(w.prev)+'）</div>'
       + '<div><b>考えられる原因：</b>'+esc(cr.cause)+'</div><div><b>そのままだと：</b>'+esc(cr.risk)+'</div><div><b>対処：</b>'+esc(cr.todo)+'</div></div>';
   }).join('');
-  return h ? '<div class="lbCareBox"><div class="h">悪くなった項目の、原因・そのままだと・対処</div>' + h
+  return h ? '<div class="lbCareBox"><div class="h">悪くなった項目の解説（原因・放置した場合・対処）</div>' + h
     + '<div class="note">一般的な目安（仮）です。薬は自己判断で変えたりやめたりせず、次の診察で主治医に伝えてください。強い症状があるときは我慢せず、病院や救急に連絡してください。下の「主治医に聞くこと」にも入れられます。</div></div>' : '';
 }
 function labChart(it){
