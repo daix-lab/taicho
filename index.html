@@ -804,7 +804,7 @@ function call(fn, ...args){
     if (window.TB_API){   // アプリ型（別の場所に置いた画面）から呼ぶとき
       fetch(window.TB_API, { method:'POST', body: JSON.stringify({ fn, key: APP_KEY, args }) })
         .then(r=>r.json()).then(j=>{
-          if (j.ok && STOCK_STALE.indexOf(fn) >= 0) stock = null;   // 次に見るとき計算し直す
+          if (j.ok && STOCK_STALE.indexOf(fn) >= 0) stockStale = true;   // 次に見るとき計算し直す（それまでは前の内容を出しておく）
           j.ok ? res(j.data) : rej(new Error(j.error));
         }).catch(rej);
     } else if (window.google && google.script && google.script.run){
@@ -822,6 +822,10 @@ let form = {};             // 入力中の値
 let orig = {};             // その時間帯の今の値
 let undoFn = null;
 let stock = null;          // お薬の残り（サーバーで計算したもの）
+let stockStale = false;    // true：古いかもしれない（出しておき、裏で読み直す。2026-12-01 v45）
+let stockVer = 0;          // 画面側で残りを書き換えた回数（古い読み込みで上書きしないため）
+let stockLoading = null;   // 読み込み中の問い合わせ（同時に2回読まない）
+let stockPending = 0;      // スプシに保存中の操作の数
 const STOCK_STALE = ['tbSave','tbTakeLenvima','tbRestLenvima','tbUndoLenvima','tbTonpuku'];  // 飲んだ数が変わる呼び出し
 
 const $ = id => document.getElementById(id);
@@ -1311,10 +1315,17 @@ function showView(v, noLoad){
 let stType = 'recv';
 const fmtN = n => String(Math.round(n*100)/100);
 async function ensureStock(){
-  if (stock) return stock;
-  try { stock = await call('tbGetStock'); }
-  catch(e){ return { ready:false, err: e.message || String(e), items:[] }; }
-  return stock;
+  if (stock && !stockStale) return stock;
+  if (!stockLoading){
+    const v = stockVer;
+    stockLoading = call('tbGetStock').then(r=>{
+      // 読んでいる間に画面側で書き換えた（受け取りなど）ときは、古い読み込みで上書きしない
+      if (v === stockVer && !stockPending){ stock = r; stockStale = false; }
+      return stock || r;
+    }).catch(e=> stock || { ready:false, err: e.message || String(e), items:[] })
+      .finally(()=>{ stockLoading = null; });
+  }
+  return stockLoading;
 }
 function stockDaysTxt(it){
   if (it.now === null) return it.note || 'まだ数えていません';
@@ -1324,11 +1335,35 @@ function stockDaysTxt(it){
   return 'あと ' + it.daysLeft + '日分（' + shortDate(it.outDate) + 'ごろまで）';
 }
 async function loadStockView(){
-  if (!stock) { $('stList').textContent = '読み込み中…'; }
+  // 前に読んだ内容があれば、すぐ出す（古いかもしれないときは「更新中…」を付けて、裏で読み直す）
+  if (stock && stock.ready){ renderStockView(stock); if (!stockStale) return; }
+  else $('stList').textContent = '読み込み中…';
   const s = await ensureStock();
   if (view !== 'stock') return;
   renderStockView(s);
 }
+// 押した瞬間に、画面側で残りを計算して出す（スプシの計算 stCalc_ と同じ考え方。確定はスプシから返った値で差し替える）
+function stockLocal(s, name, type, qty){
+  const n = JSON.parse(JSON.stringify(s));
+  const it = n.items.find(x=>x.name === name); if (!it) return n;
+  const today = n.today || nowSlot().date;
+  if (type === 'recv'){ if (it.now === null) return n; it.now += qty; }
+  else {
+    it.now = qty; it.counted = today; it.note = '';
+    // 「飲む前に数えた」は、今日の分をスプシ側で引く。毎日決まった数の薬だけ、ここでも引いておく
+    if (type === 'before' && it.kind === '毎日決まった数' && it.perDay) it.now -= it.perDay;
+  }
+  it.now = Math.round(it.now*100)/100;
+  if (it.perDay > 0){
+    it.daysLeft = Math.max(0, Math.floor(it.now / it.perDay + 1e-9));
+    const d = new Date(today.replace(/\//g,'-') + 'T00:00:00'); d.setDate(d.getDate() + it.daysLeft);
+    it.outDate = d.getFullYear() + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + String(d.getDate()).padStart(2,'0');
+  } else it.daysLeft = null;
+  it.level = it.now <= 0 ? 'out' : it.daysLeft === null ? 'ok' : it.daysLeft <= n.alertDays ? 'out' : it.daysLeft <= n.warnDays ? 'low' : 'ok';
+  it.saving = true;
+  return n;
+}
+function stockShow(s){ stock = s; if (view === 'stock') renderStockView(s); if (typeof renderHomeStock === 'function') renderHomeStock(s); }
 function renderStockView(s){
   if (!s.ready){
     $('stSub').textContent = '';
@@ -1337,14 +1372,15 @@ function renderStockView(s){
     return;
   }
   renderNew();
-  $('stSub').innerHTML = '<span class="ph">あと' + s.warnDays + '日分以下は黄色、</span><span class="ph">' + s.alertDays + '日分以下は赤（仮）</span>';
+  $('stSub').innerHTML = (stockPending ? '<span class="ph"><b>スプシに保存中…</b>　</span>' : stockStale ? '<span class="ph">更新中…　</span>' : '')
+    + '<span class="ph">あと' + s.warnDays + '日分以下は黄色、</span><span class="ph">' + s.alertDays + '日分以下は赤（仮）</span>';
   $('stList').innerHTML = s.items.map(it=>{
     const meta = [];
     if (it.perDay) meta.push((it.perDayFrom === 'avg' ? '最近2週間の平均 ' : (it.perDayFrom === 'last' ? '最後の量で ' : '')) + '1日 ' + fmtN(it.perDay) + it.unit + 'で計算');
     if (it.counted) meta.push('最後に数えた日 ' + shortDate(it.counted));
     return '<div class="stItem lv-' + it.level + '"><div class="stTop"><span class="stName">' + esc(it.name) + '</span>'
       + (it.now !== null ? '<span class="stNow"><b>' + fmtN(Math.max(0, it.now)) + '</b>' + esc(it.unit) + '</span>' : '')
-      + '</div><div class="stDays">' + esc(stockDaysTxt(it)) + '</div>'
+      + '</div><div class="stDays">' + esc(stockDaysTxt(it)) + (it.saving ? ' <small style="font-weight:400;color:var(--sub)">（保存中）</small>' : '') + '</div>'
       + (meta.length ? '<div class="stMeta">' + meta.map(m=>'<span class="ph">' + esc(m) + '</span>').join('・') + '</div>' : '')
       + '</div>';
   }).join('') || '<div class="note">「薬の在庫」タブに薬がありません</div>';
@@ -1365,19 +1401,34 @@ async function addStock(){
   if (q === '' || isNaN(Number(q))) { $('stQty').focus(); return; }
   const qty = Number(q);
   if (stType === 'recv' && qty <= 0) { $('stQty').focus(); return; }
-  busy(true);
+  if (!stock || !stock.ready) return;
+  // 押した瞬間に画面を変え、スプシへの保存は裏で行う（2026-12-01 v45 ユーザー指示）
+  const type = stType, before = stock;
+  const it0 = stock.items.find(x=>x.name === name) || {};
+  stockVer++; stockPending++;
+  stockShow(stockLocal(stock, name, type, qty));
+  $('stQty').value = ''; showErr('');
+  const my = stockVer;
+  const job = call('tbStockAdd', name, type, qty);
+  toast(name + '：' + (type === 'recv' ? qty + (it0.unit||'') + ' 足しました' : qty + (it0.unit||'') + ' にしました'), async ()=>{
+    // 取り消し：保存が終わるのを待ってから、その行を消す
+    stockVer++; stockPending++; stockShow(JSON.parse(JSON.stringify(before)));
+    const mine = stockVer;
+    try{
+      const r = await job;
+      const u = await call('tbStockUndo', r.logRow, name, qty);
+      if (mine === stockVer){ stockShow(u); stockStale = false; }
+    }catch(e){ showErr('取り消せませんでした：' + (e.message||e)); stockStale = true; }
+    stockPending--; if (view === 'stock' && stock) renderStockView(stock);
+  });
   try{
-    const r = await call('tbStockAdd', name, stType, qty);
-    stock = r; $('stQty').value = ''; renderStockView(r); showErr('');
-    const it = r.items.find(x=>x.name === name) || {};
-    toast(name + '：' + (stType === 'recv' ? qty + (it.unit||'') + ' 足しました' : qty + (it.unit||'') + ' にしました'), async ()=>{
-      busy(true);
-      try{ stock = await call('tbStockUndo', r.logRow, name, qty); renderStockView(stock); }
-      catch(e){ showErr(e.message||e); }
-      busy(false);
-    });
-  }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
-  busy(false);
+    const r = await job;
+    if (my === stockVer){ stockShow(r); stockStale = false; }   // 後から別の操作をしていたら、その結果を待つ
+  }catch(e){
+    if (my === stockVer) stockShow(before);
+    showErr('記録できませんでした（画面を元に戻しました）：' + (e.message||e));
+  }
+  stockPending--; if (view === 'stock' && stock) renderStockView(stock);
 }
 // 新しい薬を足す(スプシの「薬の在庫」タブにいちばん下の行が足される)
 let nwKind = '毎日決まった数';
@@ -2067,7 +2118,7 @@ document.addEventListener('visibilitychange', ()=>{
   if (!dirty()){ const n = nowSlot(); data=null; switchTo(n.date, n.slot); }
   if (view==='home') loadHome();
   if (view==='pocket') loadPocket();
-  stock = null;                        // ほかの人が記録したかもしれないので計算し直す
+  stockStale = true;                   // ほかの人が記録したかもしれないので計算し直す（前の内容は出したまま）
   if (view==='stock') loadStockView();
   if (view==='labs') loadLabs();
   refreshLatest();
