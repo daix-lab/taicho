@@ -212,6 +212,9 @@
   .sosItem details{margin-top:2px;font-size:14px;color:var(--sub)}
   .sosItem summary{cursor:pointer;color:var(--blue);display:block;text-align:right;list-style:none}
   .sosItem summary::-webkit-details-marker{display:none}
+  #view-home .sosItem summary{font-size:13px;font-weight:400;letter-spacing:0;background:#fdf1e3;border-radius:8px;padding:3px 10px;display:inline-block;float:right}
+  .sosItem details{overflow:hidden}
+  .emgLn+.emgLn{margin-top:8px}
   .sosItem summary::before{content:'▶ '}
   .sosItem details[open] summary::before{content:'▼ '}
   #homeMed{white-space:nowrap;overflow:hidden}
@@ -1659,7 +1662,7 @@ function renderEmg(rows){
   const w = dd && dd.date === (home&&home.today) ? SLOTS.map(s=>(dd.rows[s]||{}).weight).filter(Boolean).pop() : null;
   const w2 = w || (dd && dd.last && dd.last.weight);
   auto.push(['最新の体重（記録より）', w2 ? String(w2).replace(/kg$/,'')+' kg' : '記録なし']);
-  el.innerHTML = emgRows.concat(auto).map(r=>'<tr'+(/⚠/.test(r[0])?' class="alertRow"':'')+'><th>'+esc(r[0])+'</th><td>'+rich(r[1])+'</td></tr>').join('');
+  el.innerHTML = emgRows.concat(auto).map(r=>'<tr'+(/⚠/.test(r[0])?' class="alertRow"':'')+'><th>'+esc(r[0])+'</th><td>'+String(r[1]).split(/\r?\n/).map(x=>'<div class="emgLn">'+rich(x)+'</div>').join('')+'</td></tr>').join('');
 }
 function renderHome(){
   const h = home, L = h.limits;
