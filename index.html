@@ -1204,7 +1204,7 @@ async function restLenvima(){
 // この時間帯の頓服の記録（備考の「15:30 名前」）を一覧にして、直す・消すボタンを付ける
 // 頓服の回数（Q列）に数えるのはオキノームだけ。ほかの薬は備考にだけ残す（2026-11-30 ユーザー指示）
 const tonCnt = s => /オキノーム/.test(String(s)) ? 1 : 0;
-function tonEntries(){ return String(rowNow().memo||'').split('　').filter(s=>/^\d{1,2}:\d{2} /.test(s)); }
+function tonEntries(){ return String(rowNow().memo||'').split('　').filter(s=>/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(s)); }
 function renderTonList(){
   const box = $('tonList'); if (!box) return;
   box.innerHTML = '';
@@ -1270,7 +1270,7 @@ async function tonpuku(delta, name){
     const why = prompt('理由（例 歯痛、下痢。なければ空のまま「OK」）', '');
     if (why && why.trim()) name += '（' + why.trim() + '）'; }
   const isNow = nowSlot().date===cur.date && nowSlot().slot===cur.slot;
-  const memo = (isNow ? nowHHMM()+' ' : '') + name;
+  const memo = (isNow ? nowHHMM() : cur.slot) + ' ' + name;   // 時刻がわからないときは朝・昼・夜を付ける
   busy(true);
   try{
     data = await call('tbTonpuku', cur.date, cur.slot, tonCnt(memo), memo, '');
@@ -1455,20 +1455,19 @@ function renderHomeMedList(){
     const parts = SLOTS.filter(s=>(rows[s]||{})[k]).map(s=>s+' '+doseTxt(rows[s][k]));
     if (parts.length) lines.push('<div><span class="mk">✓ <b>'+(k==='amlo'?'アムロジピン':'エナラプリル')+'</b></span><span class="tx">'+esc(parts.join('・'))+'</span></div>');
   });
-  let count = 0, named = [];
-  SLOTS.forEach(s=>{
-    const r = rows[s]||{}; count += Number(r.tonpuku)||0;
-    String(r.memo||'').split('　').forEach(t=>{ if (/^\d{1,2}:\d{2} /.test(t)) named.push(t); });
-  });
-  // レンビマ以外に飲んだ薬を全部：時刻つきの記録は「薬名／時刻と理由」、回数だけのオキノームは「N回」
   const row = (n, x)=>'<div><span class="mk">✓ <b>'+esc(n)+'</b></span><span class="tx">'+esc(x)+'</span></div>';
-  named.forEach(t=>{
-    const m = t.match(/^(\d{1,2}:\d{2}) (.*)$/); if (!m) return;
-    const q = m[2].match(/^([^（(]+)(.*)$/);
-    lines.push(row((q?q[1]:m[2]).trim(), m[1]+(q&&q[2]?' '+q[2]:'')));
+  // レンビマ以外に飲んだ薬を全部：「薬名／朝昼夜 時刻 理由」。回数だけ残っているオキノームは「朝昼夜 N回」
+  SLOTS.forEach(s=>{
+    const r = rows[s]||{}; let oki = 0;
+    String(r.memo||'').split('　').forEach(t=>{
+      const m = t.match(/^(\d{1,2}:\d{2}|朝|昼|夜) (.*)$/); if (!m) return;
+      const q = m[2].match(/^([^（(]+)(.*)$/);
+      lines.push(row((q?q[1]:m[2]).trim(), s+(/:/.test(m[1])?' '+m[1]:'')+(q&&q[2]?' '+q[2]:'')));
+      oki += tonCnt(m[2]);
+    });
+    const rest = (Number(r.tonpuku)||0) - oki;
+    if (rest > 0) lines.push(row('オキノーム', s+' '+rest+'回（時刻の記録なし）'));
   });
-  const namedOki = named.filter(tonCnt).length;
-  if (count > namedOki) lines.push(row('オキノーム', (count-namedOki)+'回（時刻の記録なし）'));
   el.innerHTML = lines.join('');
 }
 // レンバチニブ：服用日数・前回の服用・最後に飲んでからの時間（スプシのホームタブと同じ内容。時間は開いている間も進める）
