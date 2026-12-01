@@ -185,6 +185,11 @@
   .todayPlan{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:0 12px}
   .todayPlan summary{padding:12px 0;font-size:16px;font-weight:700;cursor:pointer}
   .todayPlan .list{margin:0 0 8px}
+  .calMk{display:inline-block;font-size:12px;font-weight:700;color:#334155;border-radius:6px;padding:1px 7px;margin-right:6px}
+  .calLi a{color:var(--blue)}
+  .calD{margin-top:4px;font-size:14px;color:var(--sub)}
+  .calD summary{cursor:pointer;color:var(--blue)}
+  .calD div{margin-top:4px;line-height:1.7;color:var(--ink)}
   #view-home .card summary{font-size:17px;color:var(--sub);font-weight:700;letter-spacing:.05em;background:#eaf4fb;border-radius:10px;padding:6px 10px;cursor:pointer}
   #view-home .card h2.oneLine{font-size:14px;letter-spacing:0;white-space:nowrap}
   #homeEmg[open] summary{margin-bottom:8px}
@@ -1637,9 +1642,21 @@ function renderTodayPlan(){
   const h = home; if (!h) return;
   const n = s=>{ const m = String(s).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? Number(m[1])*10000+Number(m[2])*100+Number(m[3]) : 0; };
   const list = (h.plan||[]).filter(p=> n(p.date) === n(h.today));
-  $('homeTodaySum').textContent = 'きょうの予定' + (list.length ? '（'+list.length+'件）' : '：なし');
-  $('homeTodayList').innerHTML = list.map(p=>'<li>'+esc(p.what)+(p.memo?'<br><small style="color:var(--sub)">'+esc(p.memo)+'</small>':'')+'</li>').join('') || '<li>きょうの予定はありません</li>';
-  $('homeToday').open = list.length > 0;
+  const cal = ((h.cal||{}).events||[]).filter(e=> n(e.date) === n(h.today));
+  const cnt = list.length + cal.length;
+  $('homeTodaySum').textContent = 'きょうの予定' + (cnt ? '（'+cnt+'件）' : '：なし');
+  $('homeTodayList').innerHTML = cal.map(calLi).join('')
+    + list.map(p=>'<li>'+esc(p.what)+(p.memo?'<br><small style="color:var(--sub)">'+esc(p.memo)+'</small>':'')+'</li>').join('')
+    || '<li>きょうの予定はありません</li>';
+  $('homeToday').open = cnt > 0;
+}
+// Google カレンダーの予定1件（印・時刻・タイトル・場所。詳細は畳む）。2026-12-02
+function calLi(e){
+  const tm = e.allDay ? '終日' : e.start + (e.end && e.end !== e.start ? '〜'+e.end : '');
+  const mk = e.mark ? '<span class="calMk" style="background:'+esc(e.color||'#eee')+'">'+esc(e.mark)+'</span>' : '';
+  const loc = e.loc ? '<span class="when">📍 <a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.loc)+'" target="_blank" rel="noopener">'+esc(e.loc)+'</a></span>' : '';
+  const dsc = e.desc ? '<details class="calD"><summary>順番・持ち物を見る</summary><div>'+rich(e.desc)+'</div></details>' : '';
+  return '<li class="calLi">'+mk+'<b>'+esc(tm)+'</b> '+esc(e.title)+loc+dsc+'</li>';
 }
 // 救急・初めての先生に伝えること（ホーム下部。畳める）
 let emgRows = null;
@@ -1695,7 +1712,12 @@ function renderHome(){
   const tr = h.todayRec;
   $('homeMed').innerHTML = tr.time ? '✓ レンビマ '+tr.time+'に服用しました' + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : '')
     : (tr.lenvima==='休薬' ? 'きょうは休薬日です' : 'レンビマ：きょうはまだ記録がありません' + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : ''));
-  $('homePlan').innerHTML = (h.plan||[]).map(p=>'<li><span class="left">'+esc(String(p.left||'').replace(/^あと/,'').replace(/(\d+)日(?!後)/,'$1日後'))+'</span><span class="when">'+esc(shortDate(p.date))+'</span>'+esc(p.what)+'</li>').join('') || '<li>近い予定はありません</li>';
+  const nn = s=>{ const m = String(s).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? Number(m[1])*10000+Number(m[2])*100+Number(m[3]) : 0; };
+  const calFut = ((h.cal||{}).events||[]).filter(e=> nn(e.date) > nn(h.today));
+  const dayLeft = d=>{ const a = String(d).split('/').map(Number), b = String(h.today).split('/').map(Number);
+    const k = Math.round((new Date(a[0],a[1]-1,a[2]) - new Date(b[0],b[1]-1,b[2]))/86400000); return k === 1 ? 'あした' : k+'日後'; };
+  $('homePlan').innerHTML = calFut.map(e=>'<li class="calLi"><span class="left">'+esc(dayLeft(e.date))+'</span><span class="when">'+esc(shortDate(e.date))+'</span>'+calLi(e).replace(/^<li class="calLi">/,'').replace(/<\/li>$/,'')+'</li>').join('')
+    + (h.plan||[]).map(p=>'<li><span class="left">'+esc(String(p.left||'').replace(/^あと/,'').replace(/(\d+)日(?!後)/,'$1日後'))+'</span><span class="when">'+esc(shortDate(p.date))+'</span>'+esc(p.what)+'</li>').join('') || '<li>近い予定はありません</li>';
   const foods = h.foods||[];
   const tipHtml = (lbl, f)=> '<small style="color:var(--sub)">'+lbl+'</small><br><b>'+esc(f.food)+'</b><br>'+esc(f.point) + (f.care ? '<br><span style="font-size:14px;color:var(--sub)">注意：'+esc(f.care)+'</span>' : '');
   const dayN = y*372+m*31+d;
