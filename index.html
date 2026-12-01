@@ -421,8 +421,8 @@
   .lbAllR small{display:block;color:var(--sub);font-size:12px}
   .lbAllR .v{text-align:right;white-space:nowrap}
   .lbAllR.tap{cursor:pointer}
-  .lbAllR.tap>span:first-child::after{content:' ▾';color:var(--sub);font-size:12px}
-  .lbAllR.tap.open>span:first-child::after{content:' ▴'}
+  .lbAllR.tap>span:first-child::after{content:'▼ 説明 ここをタップ';display:block;margin-top:4px;color:var(--blue);font-size:13px;font-weight:700}
+  .lbAllR.tap.open>span:first-child::after{content:'▲ 閉じる'}
   .lbInfo{background:#f3f1ea;border-radius:10px;padding:8px 12px;margin:2px 0 6px;font-size:14px;line-height:1.7;text-wrap:pretty}
   .lbInfo[hidden]{display:none}
   .lbInfo b{color:var(--accent)}
