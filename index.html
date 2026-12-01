@@ -421,7 +421,7 @@
   .lbAllR small{display:block;color:var(--sub);font-size:12px}
   .lbAllR .v{text-align:right;white-space:nowrap}
   .lbAllR.tap{cursor:pointer}
-  .lbAllR.tap>span:first-child::after{content:'▼ 説明 ここをタップ';display:block;margin-top:4px;color:var(--blue);font-size:13px;font-weight:700}
+  .lbAllR.tap>span:first-child::after{content:'▼ 説明を見る';display:block;margin-top:4px;color:var(--blue);font-size:13px;font-weight:700}
   .lbAllR.tap.open>span:first-child::after{content:'▲ 閉じる'}
   .lbInfo{background:#f3f1ea;border-radius:10px;padding:8px 12px;margin:2px 0 6px;font-size:14px;line-height:1.7;text-wrap:pretty}
   .lbInfo[hidden]{display:none}
@@ -1644,9 +1644,27 @@ function renderTodayPlan(){
   $('homeToday').open = list.length > 0;
 }
 // 救急・初めての先生に伝えること（ホーム下部。畳める）
+let emgRows = null;
 function renderEmg(rows){
-  const el = $('homeFirstAll'); if (!el || !rows || !rows.length) return;
-  el.innerHTML = rows.map(r=>'<tr'+(/⚠/.test(r[0])?' class="alertRow"':'')+'><th>'+esc(r[0])+'</th><td>'+rich(r[1])+'</td></tr>').join('');
+  if (rows && rows.length) emgRows = rows;
+  const el = $('homeFirstAll'); if (!el || !emgRows) return;
+  // 記録から自動で出す行（2026-12-01）：最後に飲んだレンビマ・オキノームの時刻／最新の体重
+  const auto = [];
+  const l = home && home.lastLenvima;
+  const dd = data || (bootCache && bootCache.day);
+  let oki = '';
+  if (dd && home && dd.date === home.today){
+    SLOTS.forEach(s=>{ String((dd.rows[s]||{}).memo||'').split('　').forEach(tk=>{
+      const m = tk.match(/^(\d{1,2}:\d{2}) (オキノーム.*)$/); if (m) oki = '本日 '+m[1]+'（'+m[2].replace(/（.*$/,'')+'）'; }); });
+  }
+  const lines = [];
+  if (l) lines.push('レンビマ：'+shortDate(l.date)+' '+l.time);
+  lines.push('オキノーム：'+(oki || 'きょうの記録なし（時刻を記録した分だけ出ます）'));
+  auto.push(['最後に飲んだ薬', lines.join('\n')]);
+  const w = dd && dd.date === (home&&home.today) ? SLOTS.map(s=>(dd.rows[s]||{}).weight).filter(Boolean).pop() : null;
+  const w2 = w || (dd && dd.last && dd.last.weight);
+  if (w2) auto.push(['最新の体重（記録より）', String(w2).replace(/kg$/,'')+' kg']);
+  el.innerHTML = emgRows.concat(auto).map(r=>'<tr'+(/⚠/.test(r[0])?' class="alertRow"':'')+'><th>'+esc(r[0])+'</th><td>'+rich(r[1])+'</td></tr>').join('');
 }
 function renderHome(){
   const h = home, L = h.limits;
