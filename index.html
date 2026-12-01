@@ -1527,10 +1527,10 @@ function renderHomeMedList(){
   const dd = data || (bootCache && bootCache.day);   // 立ち上げ直後は前回の内容
   if (!dd || dd.date !== home.today){ el.innerHTML = ''; return; }
   const rows = dd.rows || {};
-  const lines = [];
+  const lines = [];   // { h:表示, k:朝昼夜の順番 }。最後に朝→昼→夜の順に並べる
   ['amlo','enala'].forEach(k=>{
     const parts = SLOTS.filter(s=>(rows[s]||{})[k]).map(s=>s+' '+doseTxt(rows[s][k]));
-    if (parts.length) lines.push('<div><span class="mk">✓ <b>'+(k==='amlo'?'アムロジピン':'エナラプリル')+'</b></span><span class="tx">'+esc(parts.join('・'))+'</span></div>');
+    if (parts.length) lines.push({ k: SLOTS.findIndex(s=>(rows[s]||{})[k]), h:'<div><span class="mk">✓ <b>'+(k==='amlo'?'アムロジピン':'エナラプリル')+'</b></span><span class="tx">'+esc(parts.join('・'))+'</span></div>' });
   });
   const row = (n, x)=>'<div><span class="mk">✓ <b>'+esc(n)+'</b></span><span class="tx">'+esc(x)+'</span></div>';
   // レンビマ以外に飲んだ薬を全部（アプリで押した頓服の記録＋スプシの備考に手で書いた薬名）。「薬名／朝昼夜 時刻・量・理由」
@@ -1546,7 +1546,7 @@ function renderHomeMedList(){
         const nm = (q?q[1]:m[2]).trim();
         // 「プレガバリン+ロキソニン湿布」のように1回に複数の薬名があれば、薬ごとに1行にする
         nm.split(/[+＋、,，・]/).map(x=>x.trim()).filter(Boolean).forEach(one=>{
-          lines.push(row(one, s+(/:/.test(m[1])?' '+m[1]:'')+(q&&q[2]?' '+q[2]:'')));
+          lines.push({ k:SLOTS.indexOf(s), h:row(one, s+(/:/.test(m[1])?' '+m[1]:'')+(q&&q[2]?' '+q[2]:'')) });
           seen.add(one);
         });
         oki += tonCnt(m[2]); return;
@@ -1565,14 +1565,14 @@ function renderHomeMedList(){
         if (tmm) rest = rest.replace(tmm[0], '');
         rest = rest.replace(/服用/g,'').replace(/[：:]/g,' ').replace(/\s+/g,' ').trim();
         const extra = [tmTxt, rest].filter(Boolean).join(' ');
-        lines.push(row(k, s+(extra && extra.length <= 14 ? ' '+extra : '')));
+        lines.push({ k:SLOTS.indexOf(s), h:row(k, s+(extra && extra.length <= 14 ? ' '+extra : '')) });
         if (k === 'オキノーム') oki++;
       });
     });
     const left = (Number(r.tonpuku)||0) - oki;
-    if (left > 0) lines.push(row('オキノーム', s+' '+left+'回'));
+    if (left > 0) lines.push({ k:SLOTS.indexOf(s), h:row('オキノーム', s+' '+left+'回') });
   });
-  el.innerHTML = lines.join('');
+  el.innerHTML = lines.map((x,i)=>({x,i})).sort((a,b)=> a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('');
 }
 // レンバチニブ：服用日数・前回の服用・最後に飲んでからの時間（スプシのホームタブと同じ内容。時間は開いている間も進める）
 function lenElapsedTxt(l){
