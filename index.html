@@ -143,7 +143,9 @@
   .tonBtns button small{display:block;font-size:12px;font-weight:400}
   .tonList{margin-top:6px}
   .tonList .it{display:flex;align-items:center;gap:8px;padding:10px 12px;margin-top:6px;border-radius:12px;background:#f3f1ec;border-left:4px solid var(--accent);font-size:16px;font-weight:700}
-  .tonList .tx{flex:1;min-width:0;overflow-wrap:anywhere}
+  .tonList .tx{flex:1 1 100%;min-width:0;overflow-wrap:anywhere;line-height:1.5}
+  .tonList .it{flex-wrap:wrap}
+  .tonList .it button:nth-of-type(1){margin-left:auto}
   .tonList .it button{padding:8px 12px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:14px;font-weight:400;color:var(--blue)}
   .tonList .it button.del{color:var(--warn)}
   .tonUndo{display:block;margin:6px 0 0 auto;padding:6px 4px;font-size:14px;color:var(--blue)}
@@ -170,7 +172,6 @@
   .sign.high{background:var(--high-soft);color:#8a6408}
   .sign.warn{background:var(--warn-soft);color:var(--warn)}
   .sign.warn .big{display:inline-block;background:#fff6d6;border-radius:10px;padding:2px 12px}
-  .sign.ok .big,.sign.high .big,.sign.warn .big{text-decoration:underline double;text-underline-offset:5px}
   .sign.none{background:#ebe7df;color:var(--sub)}
   .sign{border:2px solid transparent}
   .sign.ok{border-color:var(--accent)}
@@ -185,6 +186,7 @@
   #view-home .card summary{font-size:17px;color:var(--sub);font-weight:700;letter-spacing:.05em;background:#eaf4fb;border-radius:10px;padding:6px 10px;cursor:pointer}
   #view-home .card h2.oneLine{font-size:14px;letter-spacing:0;white-space:nowrap}
   #homeEmg[open] summary{margin-bottom:8px}
+  #homeEmg summary{font-size:14px;letter-spacing:0;white-space:nowrap}
   .goBtn{display:block;width:100%;margin-top:12px;min-height:52px;border-radius:14px;background:var(--accent);color:#fff;font-size:18px;font-weight:700}
   .goBtn.light{background:#fff;color:var(--accent);border:2px solid var(--accent)}
   .list{list-style:none;margin:0;padding:0}
@@ -255,8 +257,9 @@
   .scale button{background:linear-gradient(#f9f7f2,#e8e4da);--e:#d3cdc0}
   .scale button.on{background:linear-gradient(#5aa592,#37766a);--e:#265246}
   .doseRow button{background:linear-gradient(#f9f7f2,#e8e4da);--e:#d3cdc0;--d:2px}
-  .doseRow button.on{background:linear-gradient(#5aa592,#37766a);--e:#265246}
-  .tonBtns button{background:linear-gradient(#58a390,#33705f);--e:#24503f;color:#fff}
+  .doseRow button.on{background:linear-gradient(#f9f7f2,#e8e4da);--e:#d3cdc0;color:var(--ink);font-weight:700;border:3px solid var(--accent)}
+  .tonBtns button{background:linear-gradient(#fff,#f1eee7);--e:#d6d0c4;border:2px solid var(--line);color:var(--ink)}
+  .tonBtns button small{color:var(--sub)}
   .chips button{background:linear-gradient(#f9f7f2,#e8e4da);--e:#d3cdc0;--d:2px}
   .round{background:linear-gradient(#f2efe8,#ddd8cd);--e:#c4beb1}
   .round.plus{background:linear-gradient(#5aa592,#37766a);--e:#265246}
