@@ -204,6 +204,7 @@
   .telBtn .no a{color:inherit;text-decoration:underline}
   .medList{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
   .medList div{font-size:16px;line-height:1.9;display:flex;gap:6px;align-items:baseline}   /* 左=✓と薬名・右=説明（長いときは右の中で折り返す） */
+  .medList .medHd{font-size:14px;font-weight:700;color:var(--accent);line-height:1.6;margin-bottom:2px}
   .medList .mk{flex:0 0 8.5em}
   .medList .tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
   .note1{font-size:12px;white-space:nowrap;letter-spacing:-.03em;overflow:hidden;text-wrap:nowrap!important;-webkit-text-size-adjust:none;text-size-adjust:none}
@@ -1572,7 +1573,7 @@ function renderHomeMedList(){
     const left = (Number(r.tonpuku)||0) - oki;
     if (left > 0) lines.push({ k:SLOTS.indexOf(s), h:row('オキノーム', s+' '+left+'回') });
   });
-  el.innerHTML = lines.map((x,i)=>({x,i})).sort((a,b)=> a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('');
+  el.innerHTML = lines.length ? '<div class="medHd">きょうの服用履歴</div>' + lines.map((x,i)=>({x,i})).sort((a,b)=> a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('') : '';
 }
 // レンバチニブ：服用日数・前回の服用・最後に飲んでからの時間（スプシのホームタブと同じ内容。時間は開いている間も進める）
 function lenElapsedTxt(l){
