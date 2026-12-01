@@ -939,6 +939,7 @@ async function switchTo(date, slot){
 
 function rowNow(){ return (data && data.rows[cur.slot]) || {}; }
 
+let blankBP = false;   // OMRON 写真から記録した直後だけ、血圧の欄を空白で出す（記録はスプシに残る）
 function loadForm(){
   const r = rowNow();
   const m = String(r.memo||'').match(/【体調】([^　]*)/);
@@ -949,6 +950,7 @@ function loadForm(){
     amlo: r.amlo||'', enala: r.enala||'', pain: r.pain===''||r.pain==null ? '' : Number(r.pain),
     sleep: r.sleep||'', sym
   };
+  if (blankBP){ orig.sys = orig.dia = orig.pulse = ''; blankBP = false; }
   form = JSON.parse(JSON.stringify(orig)); form.memo = '';
   ['sys','dia','pulse','weight','temp'].forEach(k=> $(k).value = form[k]);
   $('memo').value = '';
@@ -1970,7 +1972,7 @@ async function saveShot(){
     const f = { sys: Number(sys), dia: Number(dia) }; if (pulse) f.pulse = Number(pulse);
     const res = await call('tbSave', date, slot, f);
     $('ocrSheet').classList.remove('show');
-    data = null; home = null; pocket = null;
+    data = null; home = null; pocket = null; blankBP = true;
     await switchTo(date, slot);
     const a = (res.rows[slot]||{}).alert;
     toast(shortDate(date)+' '+slot+' に記録しました' + (a ? '　'+a : ''));
@@ -1995,7 +1997,7 @@ async function saveTable(){
     }
     $('ocrSheet').classList.remove('show');
     data = null; home = null; pocket = null;
-    const last = todo[0].g;
+    const last = todo[0].g; blankBP = true;
     await switchTo(last.date, last.slot);
     toast(todo.length + ' 回分をスプシに記録しました');
   }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
