@@ -281,6 +281,8 @@
   .lv-low .stDays{color:#8a6408}
   .lv-out .stDays{color:var(--warn)}
   .lv-none .stDays{color:var(--sub);font-weight:400}
+  .stItem.need{background:#fdf3d8;border-radius:10px;padding-left:10px;padding-right:10px}
+  .stItem.need .stDays{color:#8a6408;font-weight:700}
   .stMeta{font-size:13px;color:var(--sub);margin-top:2px;text-wrap:pretty}
   .stForm select{width:100%;font-size:18px;padding:10px;border-radius:12px}
   .stTypes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
@@ -1076,6 +1078,7 @@ function renderJudge(){
   if (!changedBP() && saved){ j.className='judge '+(saved.indexOf('重要')>=0?'warn':'high'); j.textContent = saved; return; }
   if (!changedBP() && orig.sys){ j.className='judge ok'; j.textContent='いつも通りの範囲'; return; }
   const L = data.limits;
+  if (s && d && s >= 60 && d >= 30 && !limOk(L)){ j.className='judge'; j.textContent='基準が読めません（色分けをやめています）'; return; }
   if (L && s && d && s >= 60 && d >= 30){
     const side = (a,b)=> a&&b ? '(上下)' : (a ? '(上)' : '(下)');
     if (s>=L.jh || d>=L.jl){ j.className='judge warn'; j.textContent='⚠️【重要】受診検討'+side(s>=L.jh, d>=L.jl)+'　保存前の目安'; return; }
@@ -1327,7 +1330,9 @@ async function ensureStock(){
   }
   return stockLoading;
 }
+function stockNeedCount(it){ return it.now === null && (!it.note || it.note === 'まだ数えていません'); }   // 数え直しが一度もない
 function stockDaysTxt(it){
+  if (stockNeedCount(it)) return 'まず、今の数を数えて入れてください（下の「数え直した」）';
   if (it.now === null) return it.note || 'まだ数えていません';
   if (it.now <= 0) return 'もうありません';
   if (it.daysLeft === null) return '最近は使っていません';
@@ -1366,8 +1371,15 @@ function stockLocal(s, name, type, qty){
 function stockShow(s){ stock = s; if (view === 'stock') renderStockView(s); if (typeof renderHomeStock === 'function') renderHomeStock(s); }
 // お薬タブの並び順（2026-12-01 ユーザー指示）。名前の先頭が合うもので並べ、載っていない薬は下に
 const ST_ORDER = ['チラージンS錠100','チラージンS錠12.5','レンビマ','オキノーム','アムロジピン','エナラプリル','プレガバリン','デノタス','ウルソ'];
+// 薬名を比べる前にそろえる（2026-12-01）：NFKC で全角半角・µ(マイクロ記号)→μ(ミュー)をそろえ、言いかえ表を通す
+const MED_ALIAS = [['ウロソ','ウルソ'], ['チラーヂン','チラージン']];
+function medNorm(s){
+  let n = String(s||'').normalize('NFKC').replace(/\s/g,'');
+  MED_ALIAS.forEach(([a,b])=>{ n = n.split(a).join(b); });
+  return n;
+}
 function stOrderOf(name){
-  const n = String(name||'').replace(/[\s　]/g,'');
+  const n = medNorm(name);
   for (let i=0;i<ST_ORDER.length;i++) if (n.indexOf(ST_ORDER[i]) === 0) return i;
   return ST_ORDER.length;
 }
@@ -1386,7 +1398,7 @@ function renderStockView(s){
     const meta = [];
     if (it.perDay) meta.push((it.perDayFrom === 'avg' ? '最近2週間の平均 ' : (it.perDayFrom === 'last' ? '最後の量で ' : '')) + '1日 ' + fmtN(it.perDay) + it.unit + 'で計算');
     if (it.counted) meta.push('最後に数えた日 ' + shortDate(it.counted));
-    return '<div class="stItem lv-' + it.level + '"><div class="stTop"><span class="stName">' + esc(it.name) + '</span>'
+    return '<div class="stItem lv-' + it.level + (stockNeedCount(it) ? ' need' : '') + '"><div class="stTop"><span class="stName">' + esc(it.name) + '</span>'
       + (it.now !== null ? '<span class="stNow"><b>' + fmtN(Math.max(0, it.now)) + '</b>' + esc(it.unit) + '</span>' : '')
       + '</div><div class="stDays">' + esc(stockDaysTxt(it)) + (it.saving ? ' <small style="font-weight:400;color:var(--sub)">（保存中）</small>' : '') + '</div>'
       + (meta.length ? '<div class="stMeta">' + meta.map(m=>'<span class="ph">' + esc(m) + '</span>').join('・') + '</div>' : '')
@@ -1498,8 +1510,12 @@ async function loadHome(){
   busy(false);
   renderHomeStock(await ensureStock());
 }
+// 基準が読めて、上 > 下 になっているときだけ色分けする（2026-12-01）
+function limOk(L){
+  return !!L && !L.err && ['jh','jl','th','tl'].every(k=> typeof L[k] === 'number' && L[k] > 0) && L.jh > L.jl && L.th > L.tl;
+}
 function bpLevel(sys, dia, L){
-  if (!L || !sys) return null;
+  if (!limOk(L) || !sys) return null;
   if (sys>=L.jh || dia>=L.jl) return 'warn';
   if (sys>=L.th || dia>=L.tl) return 'high';
   return 'ok';
@@ -1534,10 +1550,11 @@ function renderHomeMedList(){
       if (/^【体調】|^起床/.test(tk)) return;
       // スプシに手で書いた備考：「オキノーム2.5mg+プレガバリン」のように、薬名を含む部分を拾う
       tk.split(/[+＋、,，・]/).forEach(pc=>{
-        const k = known.find(n=>pc.indexOf(n) >= 0);
+        const pn = medNorm(pc);
+        const k = known.find(n=>pn.indexOf(medNorm(n)) >= 0);
         if (!k || skip.test(pc) || seen.has(k)) return;
         seen.add(k);
-        const rest = pc.replace(k,'').trim();
+        const rest = pc.indexOf(k) >= 0 ? pc.replace(k,'').trim() : '';   // 表記ゆれ（ウロソなど）のときは、量などは出さない
         lines.push(row(k, s+(rest && rest.length <= 12 ? ' '+rest : '')));
         if (k === 'オキノーム') oki++;
       });
@@ -1580,14 +1597,15 @@ function renderHome(){
       (lt ? '<div class="detail">前回 '+shortDate(lt.date)+' '+lt.slot+'　'+lt.sys+' / '+lt.dia+'</div>' : '');
     $('homeGo').textContent = '血圧を記録する';
   } else {
-    const lv = bpLevel(lt.sys, lt.dia, L);
-    const word = { ok:'いつも通り', high:'少し高め', warn:'高め' }[lv];
+    const lv = bpLevel(lt.sys, lt.dia, L) || 'none';
+    const word = { ok:'いつも通り', high:'少し高め', warn:'高め', none:'基準が読めません' }[lv];
     const ph = s => '<span class="ph">'+s+'</span>';
     const more = { ok:'このまま記録を続けましょう',
       high:ph('少し休んで、')+ph('時間をおいてもう一度測ってみましょう'),
-      warn:ph('横になって休み、')+ph('30分ほどしてもう一度測りましょう。')+'<br>'+ph('頭痛・胸の痛み・息苦しさがあれば')+ph('病院へ電話') }[lv];
+      warn:ph('横になって休み、')+ph('30分ほどしてもう一度測りましょう。')+'<br>'+ph('頭痛・胸の痛み・息苦しさがあれば')+ph('病院へ電話'),
+      none:ph('色分けをやめています。')+ph('数字は下の記録を見てください') }[lv];
     sg.className = 'sign ' + lv;
-    sg.innerHTML = '<div class="big">判定：'+word+'</div><div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div><div class="detail">'+more+'</div>';
+    sg.innerHTML = '<div class="big">'+(lv==='none' ? word : '判定：'+word)+'</div><div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div><div class="detail">'+more+'</div>';
     $('homeGo').textContent = 'きょうの記録をつける';
   }
   const tr = h.todayRec;
@@ -1625,7 +1643,7 @@ function renderHome(){
   const tels = (h.tels||[]).filter(t=>!/7119|救急電話相談|救急車を呼ぶか/.test(t.name+t.sub)).map(t=>'<a class="telBtn" href="tel:'+t.tel.replace(/-/g,'')+'"><span class="ic">📞</span><span class="nm">'+esc(t.name.replace(/^埼玉医科大学(?=国際)/,''))+(t.sub?'<small>'+esc(t.sub)+'</small>':'')+'<span class="no">'+esc(t.tel)+'</span></span></a>').join('');
   $('homeTels').innerHTML = tels + '<div class="telBtn"><span class="ic">☎</span><span class="nm">救急電話相談<span class="no"><a href="tel:%237119">#7119</a> または <a href="tel:0488244199">048-824-4199</a></span></span></div>' + '<a class="telBtn red" href="tel:119"><span class="ic">🚑</span><span class="nm">救急車 119</span></a>';
   const ft = (h.firstTell||[])[0];
-  $('homeFirst').innerHTML = ft ? '救急では最初に：<b>'+esc(ft[0])+'</b><br>'+esc(ft[1]).replace(/\s*[（(]([^）)]*\d{4}[\/\-年]\d{1,2}[^）)]*)[）)]/g,'<small style="display:block;text-align:right">（$1）</small>') : '';
+  $('homeFirst').innerHTML = ft ? '救急では最初に：<b>'+esc(ft[0])+'</b><br>'+esc(ft[1]).replace(/\r?\n/g,'<br>').replace(/\s*[（(]([^）)]*\d{4}[\/\-年]\d{1,2}[^）)]*)[）)]/g,'<small style="display:block;text-align:right">（$1）</small>') : '';
 }
 
 // ───── 案2 診察ポケット ─────
@@ -1640,7 +1658,7 @@ async function loadPocket(){
 }
 function avg(a){ return a.length ? Math.round(a.reduce((x,y)=>x+y,0)/a.length) : null; }
 function renderPocket(){
-  const P = pocket, L = P.limits || {th:135, tl:85};
+  const P = pocket, L = limOk(P.limits) ? P.limits : null;   // 読めないときは基準の点線を出さない
   const [y,m,d] = P.today.split('/').map(Number);
   const dayKey = dt => fmtDate(dt);
   const days = []; for (let i=13;i>=0;i--) days.push(dayKey(new Date(y,m-1,d-i)));
@@ -1657,7 +1675,7 @@ function renderPocket(){
   const X = i => l + i*(W-l-r)/13, Y = v => t + (hi-v)*(H-t-b)/(hi-lo);
   let g = '';
   [60,100,140,180].forEach(v=>{ g += '<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#eee"/><text x="'+(l-4)+'" y="'+(Y(v)+4)+'" font-size="10" text-anchor="end" fill="#999">'+v+'</text>'; });
-  [L.th, L.tl].forEach(v=>{ g += '<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#b8b2a6" stroke-dasharray="4 3"/>'; });
+  (L ? [L.th, L.tl] : []).forEach(v=>{ g += '<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#b8b2a6" stroke-dasharray="4 3"/>'; });
   const line = (k,c)=>{ let path='', dots=''; pts.forEach((p,i)=>{ if (p[k]==null) return; path += (path?'L':'M')+X(i)+','+Y(p[k]); dots += '<circle cx="'+X(i)+'" cy="'+Y(p[k])+'" r="3" fill="'+c+'"/>'; }); return '<path d="'+path+'" fill="none" stroke="'+c+'" stroke-width="2"/>'+dots; };
   g += line('s','#c0582f') + line('d','#3b6ea5');
   pts.forEach((p,i)=>{ if (i%3===1 || i===13){ const [,mm,dd]=p.dk.split('/'); g += '<text x="'+X(i)+'" y="'+(H-6)+'" font-size="10" text-anchor="'+(i===13?'end':'middle')+'" fill="#999">'+Number(mm)+'/'+Number(dd)+'</text>'; } });
@@ -1691,7 +1709,7 @@ function renderPocket(){
 // 長い文を見やすく：「。」で改行し、（　）は途中で切らない
 function rich(s){
   // 短いかっこ(22字まで)はひとかたまりに。長いかっこは普通に流す
-  return esc(s).replace(/（[^（）]*）/g, m=> m.length <= 22 ? '<span class="ph">'+m+'</span>' : m).replace(/。(?=[^<\s])/g, '。<br>');
+  return esc(s).replace(/\r?\n/g, '<br>').replace(/（[^（）]*）/g, m=> m.length <= 22 ? '<span class="ph">'+m+'</span>' : m).replace(/。(?=[^<\s])/g, '。<br>');
 }
 
 // ───── 先生に必ず伝えること ─────
