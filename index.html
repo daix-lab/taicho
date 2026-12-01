@@ -185,11 +185,18 @@
   .todayPlan{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:0 12px}
   .todayPlan summary{padding:12px 0;font-size:16px;font-weight:700;cursor:pointer}
   .todayPlan .list{margin:0 0 8px}
-  .calMk{display:inline-block;font-size:12px;font-weight:700;color:#334155;border-radius:6px;padding:1px 7px;margin-right:6px}
+  .calMk{display:inline-block;font-size:12px;font-weight:700;color:#334155;border-radius:6px;padding:1px 8px;margin-right:8px}
+  .calHd{margin:2px 0 2px}
+  .calTm{font-size:15px;color:var(--sub)}
+  .calTi{font-size:17px;font-weight:700;line-height:1.45}
+  .calLoc{font-size:13px;color:var(--sub);margin-top:2px}
   .calLi a{color:var(--blue)}
-  .calD{margin-top:4px;font-size:14px;color:var(--sub)}
-  .calD summary{cursor:pointer;color:var(--blue)}
-  .calD div{margin-top:4px;line-height:1.7;color:var(--ink)}
+  .calD{margin-top:6px;font-size:14px;overflow:hidden}
+  #view-home .calD summary{display:block;width:fit-content;margin-left:auto;font-size:12px;font-weight:400;letter-spacing:0;color:var(--blue);background:#fdf1e3;border-radius:8px;padding:3px 10px;cursor:pointer;list-style:none}
+  .calD summary::-webkit-details-marker{display:none}
+  .calD summary::before{content:'▶ '}
+  .calD[open] summary::before{content:'▼ '}
+  .calD div{margin-top:6px;line-height:1.7;color:var(--ink);clear:both}
   #view-home .card summary{font-size:17px;color:var(--sub);font-weight:700;letter-spacing:.05em;background:#eaf4fb;border-radius:10px;padding:6px 10px;cursor:pointer}
   #view-home .card h2.oneLine{font-size:14px;letter-spacing:0;white-space:nowrap}
   #homeEmg[open] summary{margin-bottom:8px}
@@ -1654,11 +1661,11 @@ function renderTodayPlan(){
 }
 // Google カレンダーの予定1件（印・時刻・タイトル・場所。詳細は畳む）。2026-12-02
 function calLi(e){
-  const tm = e.allDay ? '終日' : e.start + (e.end && e.end !== e.start ? '〜'+e.end : '');
+  const tm = e.allDay ? '終日' : e.start + '〜';
   const mk = e.mark ? '<span class="calMk" style="background:'+esc(e.color||'#eee')+'">'+esc(e.mark)+'</span>' : '';
-  const loc = e.loc ? '<span class="when">📍 <a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.loc)+'" target="_blank" rel="noopener">'+esc(e.loc)+'</a></span>' : '';
-  const dsc = e.desc ? '<details class="calD"><summary>順番・持ち物を見る</summary><div>'+rich(e.desc)+'</div></details>' : '';
-  return '<li class="calLi">'+mk+'<b>'+esc(tm)+'</b> '+esc(e.title)+loc+dsc+'</li>';
+  const loc = e.loc ? '<div class="calLoc">📍 <a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.loc)+'" target="_blank" rel="noopener">'+esc(e.loc)+'</a></div>' : '';
+  const dsc = e.desc ? '<details class="calD"><summary>詳細を見る</summary><div>'+rich(e.desc)+'</div></details>' : '';
+  return '<li class="calLi"><div class="calHd">'+mk+'<b class="calTm">'+esc(tm)+'</b></div><div class="calTi">'+esc(e.title)+'</div>'+loc+dsc+'</li>';
 }
 // 救急・初めての先生に伝えること（ホーム下部。畳める）
 let emgRows = null;
