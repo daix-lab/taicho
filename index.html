@@ -421,7 +421,7 @@
   .lbAllR small{display:block;color:var(--sub);font-size:12px}
   .lbAllR .v{text-align:right;white-space:nowrap}
   .lbAllR.tap{cursor:pointer}
-  .lbAllR.tap>span:first-child::after{content:'▼ 説明を見る';display:block;margin-top:4px;color:var(--blue);font-size:13px;font-weight:700}
+  .lbAllR.tap>span:first-child::after{content:'▼ 説明を見る';display:block;margin-top:4px;color:var(--blue);font-size:13px;font-weight:400}
   .lbAllR.tap.open>span:first-child::after{content:'▲ 閉じる'}
   .lbInfo{background:#f3f1ea;border-radius:10px;padding:8px 12px;margin:2px 0 6px;font-size:14px;line-height:1.7;text-wrap:pretty}
   .lbInfo[hidden]{display:none}
@@ -1663,7 +1663,7 @@ function renderEmg(rows){
   auto.push(['最後に飲んだ薬', lines.join('\n')]);
   const w = dd && dd.date === (home&&home.today) ? SLOTS.map(s=>(dd.rows[s]||{}).weight).filter(Boolean).pop() : null;
   const w2 = w || (dd && dd.last && dd.last.weight);
-  if (w2) auto.push(['最新の体重（記録より）', String(w2).replace(/kg$/,'')+' kg']);
+  auto.push(['最新の体重（記録より）', w2 ? String(w2).replace(/kg$/,'')+' kg' : '記録なし']);
   el.innerHTML = emgRows.concat(auto).map(r=>'<tr'+(/⚠/.test(r[0])?' class="alertRow"':'')+'><th>'+esc(r[0])+'</th><td>'+rich(r[1])+'</td></tr>').join('');
 }
 function renderHome(){
