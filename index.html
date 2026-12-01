@@ -142,9 +142,9 @@
   .tonBtns button{min-height:58px;border-radius:12px;background:var(--accent-soft);color:var(--accent);font-size:16px;font-weight:700;line-height:1.25}
   .tonBtns button small{display:block;font-size:12px;font-weight:400}
   .tonList{margin-top:6px}
-  .tonList .it{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+  .tonList .it{display:flex;align-items:center;gap:8px;padding:10px 12px;margin-top:6px;border-radius:12px;background:#f3f1ec;border-left:4px solid var(--accent);font-size:16px;font-weight:700}
   .tonList .tx{flex:1;min-width:0;overflow-wrap:anywhere}
-  .tonList .it button{padding:6px 10px;border-radius:10px;background:#f1eee8;font-size:14px;color:var(--blue)}
+  .tonList .it button{padding:8px 12px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:14px;font-weight:400;color:var(--blue)}
   .tonList .it button.del{color:var(--warn)}
   .tonUndo{display:block;margin:6px 0 0 auto;padding:6px 4px;font-size:14px;color:var(--blue)}
 
@@ -172,6 +172,19 @@
   .sign.warn .big{display:inline-block;background:#fff6d6;border-radius:10px;padding:2px 12px}
   .sign.ok .big,.sign.high .big,.sign.warn .big{text-decoration:underline double;text-underline-offset:5px}
   .sign.none{background:#ebe7df;color:var(--sub)}
+  .sign{border:2px solid transparent}
+  .sign.ok{border-color:var(--accent)}
+  .sign.high{border-color:#d6b25a}
+  .sign.warn{border-color:var(--warn)}
+  .sign.none{border-color:#cfc9bc}
+  .sign .bpToday{margin-top:8px;padding-top:8px;border-top:1px dashed currentColor;font-size:16px;line-height:1.7;font-weight:700}
+  .sign .bpToday .h{font-size:13px;opacity:.85}
+  .todayPlan{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:0 12px}
+  .todayPlan summary{padding:12px 0;font-size:16px;font-weight:700;cursor:pointer}
+  .todayPlan .list{margin:0 0 8px}
+  #view-home .card summary{font-size:17px;color:var(--sub);font-weight:700;letter-spacing:.05em;background:#eaf4fb;border-radius:10px;padding:6px 10px;cursor:pointer}
+  #view-home .card h2.oneLine{font-size:14px;letter-spacing:0;white-space:nowrap}
+  #homeEmg[open] summary{margin-bottom:8px}
   .goBtn{display:block;width:100%;margin-top:12px;min-height:52px;border-radius:14px;background:var(--accent);color:#fff;font-size:18px;font-weight:700}
   .goBtn.light{background:#fff;color:var(--accent);border:2px solid var(--accent)}
   .list{list-style:none;margin:0;padding:0}
@@ -203,8 +216,8 @@
   .lenInfo .r b{font-size:17px;color:var(--text,#222)}
   .telBtn .no a{color:inherit;text-decoration:underline}
   .medList{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
-  .medList div{font-size:16px;line-height:1.9;display:flex;gap:6px;align-items:baseline}   /* 左=✓と薬名・右=説明（長いときは右の中で折り返す） */
-  .medList .medHd{font-size:14px;font-weight:700;color:var(--accent);line-height:1.6;margin-bottom:2px}
+  .medList div{font-size:14px;line-height:1.8;display:flex;gap:6px;align-items:baseline}   /* 左=✓と薬名・右=説明（長いときは右の中で折り返す） */
+  .medList .medHd{font-size:13px;font-weight:700;color:var(--accent);line-height:1.6;margin-bottom:2px}
   .medList .mk{flex:0 0 8.5em}
   .medList .tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
   .note1{font-size:12px;white-space:nowrap;letter-spacing:-.03em;overflow:hidden;text-wrap:nowrap!important;-webkit-text-size-adjust:none;text-size-adjust:none}
@@ -237,12 +250,13 @@
   .bigBtn.done{background:linear-gradient(#58a390,#33705f);--e:#24503f}
   .bigBtn.rest{background:linear-gradient(#f0ede6,#e0dbd0);--e:#c9c3b6}
   .toggle{background:linear-gradient(#fff,#f1eee7);--e:#d6d0c4}
-  .toggle.on{background:linear-gradient(#f0f8f5,#d6ebe4);--e:#9cc6ba}
+  .toggle.on{background:linear-gradient(#58a390,#33705f);--e:#24503f;color:#fff;border-color:#33705f}
+  .toggle.on small{color:#fff}
   .scale button{background:linear-gradient(#f9f7f2,#e8e4da);--e:#d3cdc0}
   .scale button.on{background:linear-gradient(#5aa592,#37766a);--e:#265246}
   .doseRow button{background:linear-gradient(#f9f7f2,#e8e4da);--e:#d3cdc0;--d:2px}
   .doseRow button.on{background:linear-gradient(#5aa592,#37766a);--e:#265246}
-  .tonBtns button{background:linear-gradient(#f2faf7,#d5eae3);--e:#a5cbc0}
+  .tonBtns button{background:linear-gradient(#58a390,#33705f);--e:#24503f;color:#fff}
   .chips button{background:linear-gradient(#f9f7f2,#e8e4da);--e:#d3cdc0;--d:2px}
   .round{background:linear-gradient(#f2efe8,#ddd8cd);--e:#c4beb1}
   .round.plus{background:linear-gradient(#5aa592,#37766a);--e:#265246}
@@ -410,6 +424,12 @@
   .lbCareBox{border:1px solid #f0c9bd;border-radius:12px;padding:8px 12px;margin:10px 0}
   .lbCareBox .h{font-size:14px;font-weight:700;color:var(--warn)}
   .lbCare{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.7;text-wrap:pretty}
+  .lbCare summary.t{background:#fff3c4;border-radius:8px;padding:5px 10px;cursor:pointer;list-style:none}
+  .lbCare summary.t::after{content:' ▾';font-size:12px;color:var(--sub)}
+  .lbCare[open] summary.t::after{content:' ▴'}
+  .lbCare summary.t::-webkit-details-marker{display:none}
+  .lbCare[open] summary.t{margin-bottom:4px}
+  .lbMeanD summary{font-size:13px;color:var(--blue);cursor:pointer;margin-top:2px}
   .lbCare .t{font-size:16px;font-weight:700;margin-bottom:2px}
   .lbCare b{color:var(--warn)}
   .lbMean{display:block;color:var(--sub);font-size:13px;line-height:1.6;margin-top:2px}
@@ -448,6 +468,10 @@
   <div class="pageTitle" id="homeDate">きょう</div>
   <div class="sign none" id="homeSign"><div class="big">読み込み中…</div></div>
   <button class="goBtn" id="homeGo">きょうの記録をつける</button>
+  <details class="todayPlan" id="homeToday">
+    <summary id="homeTodaySum">きょうの予定</summary>
+    <ul class="list" id="homeTodayList"></ul>
+  </details>
 
   <section class="card">
     <h2>お薬</h2>
@@ -468,10 +492,10 @@
   </section>
 
   <section class="card">
-    <h2>きょうのおすすめの<br>食べもの・飲みもの</h2>
+    <h2 class="oneLine">きょうのおすすめの食べもの・飲みもの</h2>
     <div class="tip" id="homeTip">—</div>
     <div class="tip" id="homeDrink" style="display:none;margin-top:8px">—</div>
-    <div class="note"><span class="ph">※一般的な目安（仮）。</span><span class="ph">一覧はスプシの資料_食事・運動タブ。</span><br><span class="ph">迷ったら主治医・薬剤師に確認。</span></div>
+    <div class="note"><span class="ph">※一般的な目安（仮）。</span><br><span class="ph">　一覧はスプシの資料_食事・運動タブ。</span><br><span class="ph">　迷ったら主治医・薬剤師に確認。</span></div>
   </section>
 
   <section class="card">
@@ -479,6 +503,13 @@
     <ul class="list" id="homeSos"></ul>
     <div id="homeTels"></div>
     <div class="note" id="homeFirst"></div>
+  </section>
+
+  <section class="card">
+    <details id="homeEmg">
+      <summary>救急・初めての先生に伝えること</summary>
+      <table class="kv stack" id="homeFirstAll"></table>
+    </details>
   </section>
 </div>
 
@@ -666,10 +697,6 @@
     <button class="linkBtn" id="pkMore" style="display:none">もっと見る</button>
   </section>
 
-  <section class="card">
-    <h2>救急・初めての先生に伝えること</h2>
-    <table class="kv stack" id="pkFirst"></table>
-  </section>
 </div>
 
 <!-- ===== 血液検査（2026-11-30） ===== -->
@@ -960,7 +987,7 @@ function loadForm(){
     amlo: r.amlo||'', enala: r.enala||'', pain: r.pain===''||r.pain==null ? '' : Number(r.pain),
     sleep: r.sleep||'', sym
   };
-  if (blankBP){ orig.sys = orig.dia = orig.pulse = ''; blankBP = false; }
+  if (blankBP){ orig.sys = orig.dia = orig.pulse = orig.weight = orig.temp = ''; blankBP = false; }   // 取り込み直後は血圧・体重・体温の欄を空白に（記録はスプシに残る）
   form = JSON.parse(JSON.stringify(orig)); form.memo = '';
   ['sys','dia','pulse','weight','temp'].forEach(k=> $(k).value = form[k]);
   $('memo').value = '';
@@ -1573,7 +1600,7 @@ function renderHomeMedList(){
     const left = (Number(r.tonpuku)||0) - oki;
     if (left > 0) lines.push({ k:SLOTS.indexOf(s), h:row('オキノーム', s+' '+left+'回') });
   });
-  el.innerHTML = lines.length ? '<div class="medHd">きょうの服用履歴</div>' + lines.map((x,i)=>({x,i})).sort((a,b)=> a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('') : '';
+  el.innerHTML = lines.length ? '<div class="medHd">きょうのその他の服用履歴</div>' + lines.map((x,i)=>({x,i})).sort((a,b)=> a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('') : '';
 }
 // レンバチニブ：服用日数・前回の服用・最後に飲んでからの時間（スプシのホームタブと同じ内容。時間は開いている間も進める）
 function lenElapsedTxt(l){
@@ -1594,10 +1621,34 @@ function renderLenvimaInfo(){
 }
 setInterval(()=>{ const l = home && home.lastLenvima, e = $('lenElapsed'); if (l && e) e.textContent = lenElapsedTxt(l); }, 30000);
 document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible' && view==='home') renderLenvimaInfo(); });
+// 判定の下：きょう測った血圧（朝・昼・夜ごと）。記録タブの内容（data）から出す
+function todayBpHtml(){
+  const dd = data || (bootCache && bootCache.day);
+  if (!dd || !home || dd.date !== home.today) return '';
+  const ls = SLOTS.map(s=>({s, r:(dd.rows||{})[s]||{}})).filter(x=>x.r.sys && x.r.dia)
+    .map(x=>'<div>'+x.s+'　'+esc(x.r.sys)+' / '+esc(x.r.dia)+(x.r.pulse?'　脈拍 '+esc(x.r.pulse):'')+'</div>');
+  return ls.length ? '<div class="bpToday"><div class="h">きょうの血圧</div>'+ls.join('')+'</div>' : '';
+}
+// きょうの予定（予定とチェックタブの「これからの予定」のうち、きょうの日付のもの）
+function renderTodayPlan(){
+  const h = home; if (!h) return;
+  const n = s=>{ const m = String(s).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? Number(m[1])*10000+Number(m[2])*100+Number(m[3]) : 0; };
+  const list = (h.plan||[]).filter(p=> n(p.date) === n(h.today));
+  $('homeTodaySum').textContent = 'きょうの予定' + (list.length ? '（'+list.length+'件）' : '：なし');
+  $('homeTodayList').innerHTML = list.map(p=>'<li>'+esc(p.what)+(p.memo?'<br><small style="color:var(--sub)">'+esc(p.memo)+'</small>':'')+'</li>').join('') || '<li>きょうの予定はありません</li>';
+  $('homeToday').open = list.length > 0;
+}
+// 救急・初めての先生に伝えること（ホーム下部。畳める）
+function renderEmg(rows){
+  const el = $('homeFirstAll'); if (!el || !rows || !rows.length) return;
+  el.innerHTML = rows.map(r=>'<tr'+(/⚠/.test(r[0])?' class="alertRow"':'')+'><th>'+esc(r[0])+'</th><td>'+rich(r[1])+'</td></tr>').join('');
+}
 function renderHome(){
   const h = home, L = h.limits;
   renderHomeMedList();
   renderLenvimaInfo();
+  renderTodayPlan();
+  renderEmg(h.firstTell);
   const [y,m,d] = h.today.split('/').map(Number); const dt = new Date(y,m-1,d);
   $('homeDate').textContent = m+'/'+d+'（'+WD[dt.getDay()]+'）のようす';
   const sg = $('homeSign');
@@ -1616,7 +1667,7 @@ function renderHome(){
       warn:ph('横になって休み、')+ph('30分ほどしてもう一度測りましょう。')+'<br>'+ph('頭痛・胸の痛み・息苦しさがあれば')+ph('病院へ電話'),
       none:ph('色分けをやめています。')+ph('数字は下の記録を見てください') }[lv];
     sg.className = 'sign ' + lv;
-    sg.innerHTML = '<div class="big">'+(lv==='none' ? word : '判定：'+word)+'</div><div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div><div class="detail">'+more+'</div>';
+    sg.innerHTML = '<div class="big">'+(lv==='none' ? word : '判定：'+word)+'</div>'+(todayBpHtml() || '<div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div>')+'<div class="detail">'+more+'</div>';
     $('homeGo').textContent = 'きょうの記録をつける';
   }
   const tr = h.todayRec;
@@ -1714,7 +1765,7 @@ function renderPocket(){
   $('pkMemos').innerHTML = shown.map(r=>'<li><span class="when">'+esc(shortDate(r.date))+' '+esc(r.slot)+(r.pain!=null?'　痛み'+r.pain:'')+'</span>'+esc(r.memo)+'</li>').join('') || '<li>ありません</li>';
   $('pkMore').style.display = (!memoAll && memos.length>6) ? 'inline-block' : 'none';
   // 伝えること
-  $('pkFirst').innerHTML = (P.firstTell||[]).map(r=>'<tr'+(/⚠/.test(r[0])?' class="alertRow"':'')+'><th>'+esc(r[0])+'</th><td>'+rich(r[1])+'</td></tr>').join('');
+  renderEmg(P.firstTell);   // 救急欄はホーム下部へ移した（2026-12-01）
   renderBrief();
 }
 // 長い文を見やすく：「。」で改行し、（　）は途中で切らない
@@ -2256,7 +2307,8 @@ function labMean(it, c, o){
   const add = (label, text)=>{ const p = parts.find(x=>x.text===text); if (p) p.labels.push(label); else parts.push({ labels:[label], text }); };
   if ((c.worse || c.better) && (c.dir==='↑' || c.dir==='↓')) add(c.worse ? '悪くなった' : '良くなった', c.dir==='↑' ? inf[1] : inf[2]);
   if (o==='H') add('高い', inf[1]); else if (o==='L') add('低い', inf[2]);
-  return parts.filter(p=>p.text).map(p=>'<small class="lbMean">'+esc(p.labels.join('・'))+'：'+esc(p.text)+'</small>').join('');
+  const ms = parts.filter(p=>p.text).map(p=>'<small class="lbMean">'+esc(p.labels.join('・'))+'：'+esc(p.text)+'</small>').join('');
+  return ms ? '<details class="lbMeanD"><summary>説明</summary>'+ms+'</details>' : '';
 }
 
 function labItem(name){ return labs ? labs.items.find(it=> nk(it.name)===nk(name)) : null; }
@@ -2445,10 +2497,10 @@ function labCare(name){ return LAB_CARE_N[nk(name).replace(/[()（）_]/g,'')] |
 function labWorseHtml(list){
   const h = list.map(w=>{
     const cr = labCare(w.it.name); if (!cr) return '';
-    return '<div class="lbCare"><div class="t">'+esc(labLbl(w.it))+'（'+esc(w.cur)+'・前回 '+esc(w.prev)+'）</div>'
-      + '<div><b>考えられる原因：</b>'+esc(cr.cause)+'</div><div><b>そのままだと：</b>'+esc(cr.risk)+'</div><div><b>対処：</b>'+esc(cr.todo)+'</div></div>';
+    return '<details class="lbCare"><summary class="t">'+esc(labLbl(w.it))+'（'+esc(w.cur)+'・前回 '+esc(w.prev)+'）</summary>'
+      + '<div><b>考えられる原因：</b>'+esc(cr.cause)+'</div><div><b>そのままだと：</b>'+esc(cr.risk)+'</div><div><b>対処：</b>'+esc(cr.todo)+'</div></details>';
   }).join('');
-  return h ? '<div class="lbCareBox"><div class="h">悪くなった項目の解説（原因・放置した場合・対処）</div>' + h
+  return h ? '<div class="lbCareBox"><div class="h">悪くなった項目の解説<br>（原因・放置した場合・対処）</div>' + h
     + '<div class="note">一般的な目安（仮）です。薬は自己判断で変えたりやめたりせず、次の診察で主治医に伝えてください。強い症状があるときは我慢せず、病院や救急に連絡してください。下の「主治医に聞くこと」にも入れられます。</div></div>' : '';
 }
 function labChart(it){
