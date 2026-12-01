@@ -203,8 +203,8 @@
   .lenInfo .r b{font-size:17px;color:var(--text,#222)}
   .telBtn .no a{color:inherit;text-decoration:underline}
   .medList{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
-  .medList div{font-size:15px;line-height:1.7;display:flex;gap:6px;align-items:baseline}   /* 左=✓と薬名・右=説明（長いときは右の中で折り返す） */
-  .medList .mk{flex:0 0 9em}
+  .medList div{font-size:16px;line-height:1.9;display:flex;gap:6px;align-items:baseline}   /* 左=✓と薬名・右=説明（長いときは右の中で折り返す） */
+  .medList .mk{flex:0 0 8.5em}
   .medList .tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
   .note1{font-size:12px;white-space:nowrap;letter-spacing:-.03em;overflow:hidden;text-wrap:nowrap!important;-webkit-text-size-adjust:none;text-size-adjust:none}
   .tip{font-size:17px;line-height:1.6}
@@ -1456,17 +1456,33 @@ function renderHomeMedList(){
     if (parts.length) lines.push('<div><span class="mk">✓ <b>'+(k==='amlo'?'アムロジピン':'エナラプリル')+'</b></span><span class="tx">'+esc(parts.join('・'))+'</span></div>');
   });
   const row = (n, x)=>'<div><span class="mk">✓ <b>'+esc(n)+'</b></span><span class="tx">'+esc(x)+'</span></div>';
-  // レンビマ以外に飲んだ薬を全部：「薬名／朝昼夜 時刻 理由」。回数だけ残っているオキノームは「朝昼夜 N回」
+  // レンビマ以外に飲んだ薬を全部（アプリで押した頓服の記録＋スプシの備考に手で書いた薬名）。「薬名／朝昼夜 時刻・量・理由」
+  const known = ['オキノーム','ロキソニン','プレガバリン'];
+  ((stock && stock.items) || []).forEach(it=>{ const n = String(it.name||'').split(/[\s（(\d]/)[0]; if (n && !known.includes(n)) known.push(n); });
+  const skip = /アムロジピン|エナラプリル|レンビマ|レンバチニブ/;
   SLOTS.forEach(s=>{
-    const r = rows[s]||{}; let oki = 0;
-    String(r.memo||'').split('　').forEach(t=>{
-      const m = t.match(/^(\d{1,2}:\d{2}|朝|昼|夜) (.*)$/); if (!m) return;
-      const q = m[2].match(/^([^（(]+)(.*)$/);
-      lines.push(row((q?q[1]:m[2]).trim(), s+(/:/.test(m[1])?' '+m[1]:'')+(q&&q[2]?' '+q[2]:'')));
-      oki += tonCnt(m[2]);
+    const r = rows[s]||{}; let oki = 0; const seen = new Set();
+    String(r.memo||'').split('　').forEach(tk=>{
+      const m = tk.match(/^(\d{1,2}:\d{2}|朝|昼|夜) (.*)$/);
+      if (m){   // アプリで押した頓服：「15:53 ロキソニン（歯痛）」「昼 ロキソニン」
+        const q = m[2].match(/^([^（(]+)(.*)$/);
+        const nm = (q?q[1]:m[2]).trim();
+        lines.push(row(nm, s+(/:/.test(m[1])?' '+m[1]:'')+(q&&q[2]?' '+q[2]:'')));
+        seen.add(nm); oki += tonCnt(m[2]); return;
+      }
+      if (/^【体調】|^起床/.test(tk)) return;
+      // スプシに手で書いた備考：「オキノーム2.5mg+プレガバリン」のように、薬名を含む部分を拾う
+      tk.split(/[+＋、,，・]/).forEach(pc=>{
+        const k = known.find(n=>pc.indexOf(n) >= 0);
+        if (!k || skip.test(pc) || seen.has(k)) return;
+        seen.add(k);
+        const rest = pc.replace(k,'').trim();
+        lines.push(row(k, s+(rest && rest.length <= 12 ? ' '+rest : '')));
+        if (k === 'オキノーム') oki++;
+      });
     });
-    const rest = (Number(r.tonpuku)||0) - oki;
-    if (rest > 0) lines.push(row('オキノーム', s+' '+rest+'回（時刻の記録なし）'));
+    const left = (Number(r.tonpuku)||0) - oki;
+    if (left > 0) lines.push(row('オキノーム', s+' '+left+'回'));
   });
   el.innerHTML = lines.join('');
 }
