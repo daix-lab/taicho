@@ -369,8 +369,8 @@
   .lbOne.warn{background:var(--warn-soft);color:var(--warn)}
   .lbGrp{margin-top:12px}
   .lbGrp .t{font-size:14px;font-weight:700;color:var(--accent)}
-  .lbLine{font-size:16px;line-height:1.7;padding:4px 0;border-bottom:1px solid var(--line);text-wrap:pretty}
-  .lbLine:last-child{border-bottom:none}
+  .lbLine{font-size:16px;line-height:1.7;padding:8px 12px;margin-top:6px;background:#f3f1ec;border-radius:10px;border-left:4px solid var(--accent);text-wrap:pretty}
+  .lbGrp .t{background:var(--accent-soft);padding:5px 10px;border-radius:8px}
   .lbLine b{font-size:18px}
   .lbLine small{color:var(--sub);font-size:13px}
   .lbH{color:var(--warn);font-weight:700}
@@ -394,7 +394,8 @@
   .lbTbl th,.lbTbl td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
   .lbTbl th:first-child,.lbTbl td:first-child{text-align:left;position:sticky;left:0;background:#fff}
   .lbAllG{font-size:13px;font-weight:700;color:var(--accent);margin-top:10px}
-  .lbAllR{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:15px;padding:5px 0;border-bottom:1px solid var(--line)}
+  .lbAllR{display:grid;grid-template-columns:1fr auto;gap:8px;font-size:15px;padding:8px 10px;margin-top:5px;background:#f3f1ec;border-radius:10px}
+  .lbAllR .v small{color:var(--sub);font-size:12px}
   .lbAllR small{display:block;color:var(--sub);font-size:12px}
   .lbAllR .v{text-align:right;white-space:nowrap}
   .lbAllR.tap{cursor:pointer}
@@ -2321,7 +2322,8 @@ function renderLabs(){
     const o = labOut(it, { n: labN(it, c[0]), hl: c[1] });
     if (h.indexOf('data-g="'+grp+'"') < 0) h += '<div class="lbAllG" data-g="'+esc(grp)+'">'+esc(grp||'')+'</div>';
     const inf = labInfo(it.name);
-    h += '<div class="lbAllR'+(inf?' tap':'')+'"'+(inf?' data-info="'+esc(it.name)+'"':'')+'><span>'+esc(it.name)+((it.lo||it.hi)?'<small>基準 '+esc(String(labNum(it.lo)??''))+'〜'+esc(String(labNum(it.hi)??''))+' '+esc(it.unit||'')+'</small>':'')+(c[2]?'<small>'+esc(c[2])+'</small>':'')+'</span><span class="v"><b>'+esc(c[0])+'</b> '+outTxt(o)+'</span></div>' + (inf ? '<div class="lbInfo" hidden><div><b>何の検査：</b>'+esc(inf[0])+'</div><div><b>高い（上がる）と：</b>'+esc(inf[1])+'</div><div><b>低い（下がる）と：</b>'+esc(inf[2])+'</div><div class="note">一般的な目安です。原因は他の検査や体調と合わせて主治医が判断します。</div></div>' : '');
+    const ps = labSeries(it).filter(p=>p.date<labSel), pv = ps.length ? ps[ps.length-1] : null;
+    h += '<div class="lbAllR'+(inf?' tap':'')+'"'+(inf?' data-info="'+esc(it.name)+'"':'')+'><span>'+esc(it.name)+((it.lo||it.hi)?'<small>基準 '+esc(String(labNum(it.lo)??''))+'〜'+esc(String(labNum(it.hi)??''))+' '+esc(it.unit||'')+'</small>':'')+(c[2]?'<small>'+esc(c[2])+'</small>':'')+'</span><span class="v"><b>'+esc(c[0])+'</b> '+outTxt(o)+(pv?'<small>前回 '+esc(pv.v)+'（'+fmtD(pv.date)+'）</small>':'')+'</span></div>' + (inf ? '<div class="lbInfo" hidden><div><b>何の検査：</b>'+esc(inf[0])+'</div><div><b>高い（上がる）と：</b>'+esc(inf[1])+'</div><div><b>低い（下がる）と：</b>'+esc(inf[2])+'</div><div class="note">一般的な目安です。原因は他の検査や体調と合わせて主治医が判断します。</div></div>' : '');
   });
   $('lbAll').innerHTML = h || '<div class="note">ありません</div>';
 }
