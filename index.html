@@ -1648,7 +1648,9 @@ function renderTodayPlan(){
   $('homeTodayList').innerHTML = cal.map(calLi).join('')
     + list.map(p=>'<li>'+esc(p.what)+(p.memo?'<br><small style="color:var(--sub)">'+esc(p.memo)+'</small>':'')+'</li>').join('')
     || '<li>きょうの予定はありません</li>';
-  $('homeToday').open = cnt > 0;
+  if ((h.cal||{}).err) $('homeTodayList').innerHTML += '<li style="font-size:13px;color:var(--warn)">カレンダー：'+esc(h.cal.err)+'</li>';
+  else if (!h.cal) $('homeTodayList').innerHTML += '<li style="font-size:13px;color:var(--sub)">カレンダー：まだ読み込めていません（gs の貼り直しが要ります）</li>';
+  $('homeToday').open = cnt > 0 || !!(h.cal||{}).err || !h.cal;
 }
 // Google カレンダーの予定1件（印・時刻・タイトル・場所。詳細は畳む）。2026-12-02
 function calLi(e){
