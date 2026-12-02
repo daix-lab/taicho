@@ -1677,8 +1677,8 @@ function renderTodayPlan(){
     + list.map(p=>'<li>'+esc(p.what)+(p.memo?'<br><small style="color:var(--sub)">'+esc(p.memo)+'</small>':'')+'</li>').join('')
     || '<li>きょうの予定はありません</li>';
   if ((h.cal||{}).err) $('homeTodayList').innerHTML += '<li style="font-size:13px;color:var(--warn)">カレンダー：'+esc(h.cal.err)+'</li>';
-  else if (!h.cal) $('homeTodayList').innerHTML += '<li style="font-size:13px;color:var(--sub)">カレンダー：まだ読み込めていません（gs の貼り直しが要ります）</li>';
-  $('homeToday').open = cnt > 0 || !!(h.cal||{}).err || !h.cal;
+  else if (!h.cal) $('homeTodayList').innerHTML += '<li style="font-size:13px;color:var(--sub)">カレンダー：読み込み中…</li>';
+  $('homeToday').open = cnt > 0 || !!(h.cal||{}).err;
 }
 // Google カレンダーの予定1件（印・時刻・タイトル・場所。詳細は畳む）。2026-12-02
 function calLi(e){
@@ -2977,6 +2977,21 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNote1);
 // 新しい内容が届いたら差し替える。届くまでは記録の画面は使えない（古い内容で保存しないため）。
 let booting = true, bootCache = null, bootWrote = false;
 const BOOT_READS = ['tbStart','tbGetDay','tbGetHome','tbGetStock','tbGetPocket','tbGetMemos','tbGetLabs'];
+// ホームのうち「あとでよいもの」（カレンダー・電話・食べもの・救急）。起動のときは本体のあとに別に読む（2026-12-02 高速化）
+const EXTRA_KEYS = ['cal','tels','foods','drinks','firstTell'];
+function mergeExtra(h, prev){
+  if (!h || !prev || h.cal !== undefined) return;
+  EXTRA_KEYS.forEach(k=>{ if (prev[k] !== undefined) h[k] = prev[k]; });
+}
+async function loadHomeExtra(){
+  try{
+    const x = await call('tbGetHome', 'extra');
+    if (!x || x.err || !home) return;
+    EXTRA_KEYS.forEach(k=>{ if (x[k] !== undefined) home[k] = x[k]; });
+    renderHome();
+    try { const c = JSON.parse(localStorage.getItem('tbBoot') || 'null'); if (c){ c.home = home; localStorage.setItem('tbBoot', JSON.stringify(c)); } } catch(e){}
+  }catch(e){}
+}
 async function boot(){
   const n0 = nowSlot();
   cur = { date: n0.date, slot: n0.slot };
@@ -3012,7 +3027,12 @@ async function boot(){
     }
   }
   else if (!data) switchTo(n0.date, n0.slot);
-  if (r.home && !r.home.err){ home = r.home; latestBp = home.latest || null; renderHome(); if (data) renderHeader(); }
+  if (r.home && !r.home.err){
+    mergeExtra(r.home, home);   // 起動のときは「すぐ要るもの」だけ届く。カレンダー・電話などは前回の内容を使い、あとで読み直す
+    const needExtra = r.home.cal === undefined;
+    home = r.home; latestBp = home.latest || null; renderHome(); if (data) renderHeader();
+    if (needExtra) loadHomeExtra();
+  }
   else loadHome();
   if (r.stock && !r.stock.err){ stock = r.stock; renderHomeStock(stock); }
   else renderHomeStock(await ensureStock());
