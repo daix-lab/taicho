@@ -200,7 +200,7 @@
   #view-home .card summary{font-size:17px;color:var(--sub);font-weight:700;letter-spacing:.05em;background:#eaf4fb;border-radius:10px;padding:6px 10px;cursor:pointer}
   #view-home .card h2.oneLine{font-size:14px;letter-spacing:0;white-space:nowrap}
   #homeEmg[open] summary{margin-bottom:8px}
-  #homeEmg summary{font-size:17px;font-weight:700;color:var(--warn);letter-spacing:0;white-space:nowrap;padding:6px 0}
+  #homeEmg summary{font-size:17px;font-weight:700;color:var(--warn);letter-spacing:0;white-space:nowrap;padding:6px 10px;background:#fff3c4}
   .card:has(#homeEmg){background:var(--warn-soft);border:2px solid var(--warn)}
   .goBtn{display:block;width:100%;margin-top:12px;min-height:52px;border-radius:14px;background:var(--accent);color:#fff;font-size:18px;font-weight:700}
   .goBtn.light{background:#fff;color:var(--accent);border:2px solid var(--accent)}
@@ -235,10 +235,20 @@
   .lenInfo .r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0;font-size:15px;color:var(--sub)}
   .lenInfo .r b{font-size:17px;color:var(--text,#222)}
   .telBtn .no a{color:inherit;text-decoration:underline}
+  .updPill{display:inline-flex;align-items:center;gap:5px;vertical-align:middle;margin-left:10px;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:3px 11px 3px 9px}
+  .updPill i{width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:updSpin .9s linear infinite}
+  @keyframes updSpin{to{transform:rotate(360deg)}}
   .medList{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
   .medList div{font-size:14px;line-height:1.8;display:flex;gap:6px;align-items:baseline}   /* 左=✓と薬名・右=説明（長いときは右の中で折り返す） */
   .medList .medHd{font-size:13px;font-weight:700;color:var(--accent);line-height:1.6;margin-bottom:2px}
   .medList .mk{flex:0 0 8.5em}
+  .medList .mrow{display:block;padding:5px 0;border-bottom:1px dashed var(--line)}
+  .medList .mrow:last-child{border-bottom:0}
+  .medList .mh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:16px;line-height:1.5}
+  .medList .mn b{font-size:16px}
+  .medList .mchip{font-size:12px;font-weight:700;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:1px 9px}
+  .medList .mdose{font-size:14px;color:var(--sub)}
+  .medList .mc{font-size:13px;line-height:1.6;color:var(--sub);margin:2px 0 0 1.5em;overflow-wrap:anywhere}
   .medList .tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
   .note1{font-size:12px;white-space:nowrap;letter-spacing:-.03em;overflow:hidden;text-wrap:nowrap!important;-webkit-text-size-adjust:none;text-size-adjust:none}
   .tip{font-size:17px;line-height:1.6}
@@ -446,8 +456,9 @@
   .lbCareBox .h{font-size:14px;font-weight:700;color:var(--warn)}
   .lbCare{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.7;text-wrap:pretty}
   .lbCare summary.t{background:#fff3c4;border-radius:8px;padding:5px 10px;cursor:pointer;list-style:none}
-  .lbCare summary.t::after{content:' ▾';font-size:12px;color:var(--sub)}
-  .lbCare[open] summary.t::after{content:' ▴'}
+  .lbCare summary.t{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .lbCare summary.t::after{content:'▼';flex:0 0 auto;font-size:13px;line-height:1;color:#fff;background:var(--blue);border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center}
+  .lbCare[open] summary.t::after{content:'▲'}
   .lbCare summary.t::-webkit-details-marker{display:none}
   .lbCare[open] summary.t{margin-bottom:4px}
   .lbMeanD summary{font-size:13px;color:var(--blue);cursor:pointer;margin-top:2px}
@@ -1574,9 +1585,15 @@ function renderHomeMedList(){
   const lines = [];   // { h:表示, k:朝昼夜の順番 }。最後に朝→昼→夜の順に並べる
   ['amlo','enala'].forEach(k=>{
     const parts = SLOTS.filter(s=>(rows[s]||{})[k]).map(s=>s+' '+doseTxt(rows[s][k]));
-    if (parts.length) lines.push({ k: SLOTS.findIndex(s=>(rows[s]||{})[k]), h:'<div><span class="mk">✓ <b>'+(k==='amlo'?'アムロジピン':'エナラプリル')+'</b></span><span class="tx">'+esc(parts.join('・'))+'</span></div>' });
+    if (parts.length) lines.push({ k: SLOTS.findIndex(s=>(rows[s]||{})[k]), h:row(k==='amlo'?'アムロジピン':'エナラプリル', parts.join('・')) });
   });
-  const row = (n, x)=>'<div><span class="mk">✓ <b>'+esc(n)+'</b></span><span class="tx">'+esc(x)+'</span></div>';
+  const row = (n, x)=>{
+    n = String(n).replace(/服用$/,'');
+    const m = String(x).match(/^(朝|昼|夜)(?: (\d{1,2}:\d{2}))?\s*(.*)$/);
+    const slot = m ? m[1]+(m[2] ? ' '+m[2] : '') : '', rest = m ? m[3].trim() : String(x);
+    const inl = rest && rest.length <= 8;
+    return '<div class="mrow"><div class="mh"><span class="mn">✓ <b>'+esc(n)+'</b></span>'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '')+(inl ? '<span class="mdose">'+esc(rest)+'</span>' : '')+'</div>'+(rest && !inl ? '<div class="mc">'+esc(rest)+'</div>' : '')+'</div>';
+  };
   // レンビマ以外に飲んだ薬を全部（アプリで押した頓服の記録＋スプシの備考に手で書いた薬名）。「薬名／朝昼夜 時刻・量・理由」
   const known = ['オキノーム','ロキソニン','プレガバリン'];
   ((stock && stock.items) || []).forEach(it=>{ const n = String(it.name||'').split(/[\s（(\d]/)[0]; if (n && !known.includes(n)) known.push(n); });
@@ -2965,7 +2982,7 @@ async function boot(){
     const c = JSON.parse(localStorage.getItem('tbBoot') || 'null');
     if (c && c.date === n0.date && c.home && !c.home.err){
       bootCache = c; home = c.home; latestBp = home.latest || null; renderHome();
-      $('homeDate').textContent += '（更新中…）';
+      $('homeDate').insertAdjacentHTML('beforeend','<span class="updPill" id="updPill"><i></i>更新中</span>');
       // 記録の画面も、前回の内容で先に開けるようにする（待たずに入力できる。新しい内容が届いたら差し替える）
       if (c.day && !c.day.err && c.day.date === n0.date){ data = c.day; loadForm(); renderAll(); }
       if (c.stock && !c.stock.err) renderHomeStock(c.stock);
