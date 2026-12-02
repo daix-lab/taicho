@@ -1690,9 +1690,11 @@ function calLi(e){
 }
 // 救急・初めての先生に伝えること（ホーム下部。畳める）
 let emgRows = null;
+try { emgRows = JSON.parse(localStorage.getItem('tbEmg') || 'null'); } catch(e){}   // 救急の内容は別に覚えておき、起動のたびにすぐ出せるようにする
 function renderEmg(rows){
-  if (rows && rows.length) emgRows = rows;
-  const el = $('homeFirstAll'); if (!el || !emgRows) return;
+  if (rows && rows.length){ emgRows = rows; try { localStorage.setItem('tbEmg', JSON.stringify(rows)); } catch(e){} }
+  const el = $('homeFirstAll'); if (!el) return;
+  if (!emgRows){ el.innerHTML = '<tr><td>読み込み中…（数秒）</td></tr>'; return; }
   // 記録から自動で出す行（2026-12-01）：最後に飲んだレンビマ・オキノームの時刻／最新の体重
   const auto = [];
   const l = home && home.lastLenvima;
@@ -2983,14 +2985,17 @@ function mergeExtra(h, prev){
   if (!h || !prev || h.cal !== undefined) return;
   EXTRA_KEYS.forEach(k=>{ if (prev[k] !== undefined) h[k] = prev[k]; });
 }
-async function loadHomeExtra(){
+async function loadHomeExtra(n){
+  n = n || 0;
   try{
     const x = await call('tbGetHome', 'extra');
-    if (!x || x.err || !home) return;
+    if (!x || x.err || !home) throw new Error('empty');
     EXTRA_KEYS.forEach(k=>{ if (x[k] !== undefined) home[k] = x[k]; });
     renderHome();
     try { const c = JSON.parse(localStorage.getItem('tbBoot') || 'null'); if (c){ c.home = home; localStorage.setItem('tbBoot', JSON.stringify(c)); } } catch(e){}
-  }catch(e){}
+  }catch(e){
+    if (n < 3) setTimeout(()=>loadHomeExtra(n+1), 2500);   // 読めなかったら、少しあけて読み直す（3回まで）
+  }
 }
 async function boot(){
   const n0 = nowSlot();
@@ -3011,6 +3016,7 @@ async function boot(){
   booting = false; bootCache = null;
   if (view === 'rec') busy(false);
   if (!r){ if (!data) switchTo(n0.date, n0.slot); refreshLatest(); loadHome(); return; }
+  if (r.home && !r.home.err) mergeExtra(r.home, home);   // 覚えておく内容にも、カレンダー・電話・救急を残す（これが抜けると次の起動で空になる）
   try { localStorage.setItem('tbBoot', JSON.stringify({ date: n0.date, day: r.day, home: r.home, stock: r.stock })); } catch(e){}
   if (bootWrote){
     // 待っている間に保存などをした：古い内容で上書きしないよう、届いた記録とお薬は使わず読み直す
