@@ -250,7 +250,7 @@
   .medList .mn b{font-size:16px}
   .medList .mchip{font-size:12px;font-weight:700;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:1px 9px}
   .medList .mdose{font-size:14px;color:var(--sub)}
-  .medList .mc{font-size:13px;line-height:1.6;color:var(--sub);margin:2px 0 0 1.5em;overflow-wrap:anywhere}
+  .medList .mc{font-size:13px;line-height:1.6;color:var(--sub);margin:2px 0 0 1.5em;white-space:nowrap;overflow:hidden}
   .medList .tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
   .note1{font-size:12px;white-space:nowrap;letter-spacing:-.03em;overflow:hidden;text-wrap:nowrap!important;-webkit-text-size-adjust:none;text-size-adjust:none}
   .tip{font-size:17px;line-height:1.6}
@@ -749,7 +749,7 @@
   <section class="card">
     <h2>主治医に聞くこと（総括から）</h2>
     <ul class="list lbAsk" id="lbAsk"></ul>
-    <button class="goBtn light" id="lbAskAdd" style="display:none">選んだものを聞くことリストに足す</button>
+    <button class="goBtn light" id="lbAskAdd" style="display:none;white-space:nowrap;font-size:15px;padding-left:6px;padding-right:6px">選んだものを聞くことリストに足す</button>
   </section>
 
   <section class="card">
@@ -1636,6 +1636,7 @@ function renderHomeMedList(){
     if (left > 0) lines.push({ k:SLOTS.indexOf(s), h:row('オキノーム', s+' '+left+'回') });
   });
   el.innerHTML = lines.length ? '<div class="medHd">きょうのその他の服用履歴</div>' + lines.map((x,i)=>({x,i})).sort((a,b)=> a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('') : '';
+  el.querySelectorAll('.mc').forEach(c=>{ let fs = 13; c.style.fontSize = fs+'px'; if (!c.clientWidth) return; while (c.scrollWidth > c.clientWidth && fs > 8){ fs -= .5; c.style.fontSize = fs+'px'; } });   // 長いコメントは1行に収まるまで文字を小さくする
 }
 // レンバチニブ：服用日数・前回の服用・最後に飲んでからの時間（スプシのホームタブと同じ内容。時間は開いている間も進める）
 function lenElapsedTxt(l){
