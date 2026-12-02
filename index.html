@@ -1583,10 +1583,6 @@ function renderHomeMedList(){
   if (!dd || dd.date !== home.today){ el.innerHTML = ''; return; }
   const rows = dd.rows || {};
   const lines = [];   // { h:表示, k:朝昼夜の順番 }。最後に朝→昼→夜の順に並べる
-  ['amlo','enala'].forEach(k=>{
-    const parts = SLOTS.filter(s=>(rows[s]||{})[k]).map(s=>s+' '+doseTxt(rows[s][k]));
-    if (parts.length) lines.push({ k: SLOTS.findIndex(s=>(rows[s]||{})[k]), h:row(k==='amlo'?'アムロジピン':'エナラプリル', parts.join('・')) });
-  });
   const row = (n, x)=>{
     n = String(n).replace(/服用$/,'');
     const m = String(x).match(/^(朝|昼|夜)(?: (\d{1,2}:\d{2}))?\s*(.*)$/);
@@ -1594,6 +1590,10 @@ function renderHomeMedList(){
     const inl = rest && rest.length <= 8;
     return '<div class="mrow"><div class="mh"><span class="mn">✓ <b>'+esc(n)+'</b></span>'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '')+(inl ? '<span class="mdose">'+esc(rest)+'</span>' : '')+'</div>'+(rest && !inl ? '<div class="mc">'+esc(rest)+'</div>' : '')+'</div>';
   };
+  ['amlo','enala'].forEach(k=>{
+    const parts = SLOTS.filter(s=>(rows[s]||{})[k]).map(s=>s+' '+doseTxt(rows[s][k]));
+    if (parts.length) lines.push({ k: SLOTS.findIndex(s=>(rows[s]||{})[k]), h:row(k==='amlo'?'アムロジピン':'エナラプリル', parts.join('・')) });
+  });
   // レンビマ以外に飲んだ薬を全部（アプリで押した頓服の記録＋スプシの備考に手で書いた薬名）。「薬名／朝昼夜 時刻・量・理由」
   const known = ['オキノーム','ロキソニン','プレガバリン'];
   ((stock && stock.items) || []).forEach(it=>{ const n = String(it.name||'').split(/[\s（(\d]/)[0]; if (n && !known.includes(n)) known.push(n); });
