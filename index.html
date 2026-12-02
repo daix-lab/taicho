@@ -2008,6 +2008,9 @@ function placeOf(y, mo, d, hh){
 function parseTable(lines){
   const now = new Date(); let y = now.getFullYear(), mo = null, d = null;
   const recs = [];
+  // 読み取りの行の並びが上から順とは限らないので、上から順（縦の位置）に並べ直してから日付の見出しをたどる（2026-12-02）
+  lines = lines.slice().sort((a,b)=> (a.bbox&&b.bbox) ? a.bbox.y0 - b.bbox.y0 : 0);
+  ocrRaw = lines.map(l=> (l.bbox ? l.bbox.y0 : '?') + ' ' + l.text.replace(/\s+/g,' ').trim()).join('\n');
   lines.forEach(l=>{
     const t = l.text.replace(/\s+/g,' ');
     let m;
@@ -2101,6 +2104,7 @@ function pickInGroup(list){
 }
 
 let ocrGroups = [];   // 記録表を読んだときの候補（日・時間帯ごと）
+let ocrRaw = '';      // 読み取った行（上からの位置つき）。画面の「読み取りの中身」に出す（確認用）
 async function readShot(file){
   const sheet = $('ocrSheet');
   $('ocrImg').src = URL.createObjectURL(file);
@@ -2171,6 +2175,7 @@ async function showTable(recs){
     h += '<div class="ocrMsg bad">時刻が読めなかった回（入れていません）：'
        + noTime.map(r=> r.mo+'/'+r.d+' '+r.sys+'/'+r.dia).join('、') + '<br>記録の画面で手で入れてください。</div>';
   }
+  h += '<details style="margin:10px 0;font-size:12px;color:var(--sub)"><summary>読み取りの中身（確認用）</summary><pre style="white-space:pre-wrap;font-size:11px">' + esc(ocrRaw) + '</pre></details>';
   $('ocrList').innerHTML = h;
   const n = ocrGroups.filter(g=>g.pick>=0).length;
   $('ocrMsg').className = 'ocrMsg';
