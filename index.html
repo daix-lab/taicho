@@ -1692,11 +1692,12 @@ function renderTodayPlan(){
   $('homeToday').open = cnt > 0 || !!(h.cal||{}).err;
 }
 // 「詳細を見る」：説明を出す。予定に id があるときは、中から書き換えられる（2026-12-03）
+let calFresh = false, calErr = '';   // 診断用：予定がサーバーから読めたか（2026-12-03）
 const calKey = e => e.id ? e.id+'|'+e.ts : '';
 function calDetails(e, open){
   const k = calKey(e);
   const body = e.desc ? rich(e.desc) : '<span style="color:var(--sub)">（説明はまだありません）</span>';
-  const noId = '<div class="calMsg" style="color:var(--warn)">※ 書き換えできません：予定の id が届いていません（gs が古いか、読み込み直し中です）</div>';
+  const noId = '<div class="calMsg" style="color:var(--warn)">※ 書き換えできません：予定の id が届いていません（'+(calFresh ? '最新を読み込み済み・届いた項目：'+Object.keys(e).join(',') : '前回の内容を表示中。最新はまだ読めていません'+(calErr ? '：'+esc(calErr) : ''))+'）</div>';
   const btn = !k ? noId : '<div class="calEditRow"><button type="button" class="calEdit" data-k="'+esc(k)+'">✎ '+(e.desc ? '書き換える' : '書く')+'</button></div>';
   return '<details class="calD"'+(open ? ' open' : '')+(k ? ' data-k="'+esc(k)+'"' : '')+'><summary>'+(e.desc ? '詳細を見る' : '説明を書く')+'</summary><div class="calDv">'+body+'</div>'+btn+'</details>';
 }
@@ -3051,9 +3052,11 @@ async function loadHomeExtra(n){
     const x = await call('tbGetHome', 'extra');
     if (!x || x.err || !home) throw new Error('empty');
     EXTRA_KEYS.forEach(k=>{ if (x[k] !== undefined) home[k] = x[k]; });
+    calFresh = true;
     renderHome();
     try { const c = JSON.parse(localStorage.getItem('tbBoot') || 'null'); if (c){ c.home = home; localStorage.setItem('tbBoot', JSON.stringify(c)); } } catch(e){}
   }catch(e){
+    calErr = String(e && e.message || e);
     if (n < 3) setTimeout(()=>loadHomeExtra(n+1), 2500);   // 読めなかったら、少しあけて読み直す（3回まで）
   }
 }
