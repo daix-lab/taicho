@@ -3098,7 +3098,7 @@ async function boot(){
   else if (!data) switchTo(n0.date, n0.slot);
   if (r.home && !r.home.err){
     mergeExtra(r.home, home);   // 起動のときは「すぐ要るもの」だけ届く。カレンダー・電話などは前回の内容を使い、あとで読み直す
-    const needExtra = r.home.cal === undefined;
+    const needExtra = true;   // 前回の内容を残していても、毎回あとで最新に読み直す（これが抜けていて、カレンダー・救急が古いままだった。2026-12-03）
     home = r.home; latestBp = home.latest || null; renderHome(); if (data) renderHeader();
     if (needExtra) loadHomeExtra();
   }
