@@ -248,13 +248,17 @@
   .medList .mrow:last-child{border-bottom:0}
   .medList .mh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:16px;line-height:1.5}
   .medList .mn b{font-size:16px}
-  .medList .mchip{font-size:12px;font-weight:700;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:1px 9px}
+  .medList .mchip{font-size:12px;font-weight:700;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:1px 0;flex:0 0 76px;width:76px;box-sizing:border-box;text-align:center;white-space:nowrap}   /* 朝・昼・夜(時刻)の札は左端。幅をそろえて、✓ の位置を揃える */
+  .medList .mchip.none{background:transparent}
   .medList .mdose{font-size:14px;color:var(--sub)}
-  .medList .mc{font-size:13px;line-height:1.6;color:var(--sub);margin:2px 0 0 1.5em;white-space:nowrap;overflow:hidden}
+  .medList .mc{font-size:13px;line-height:1.6;color:var(--sub);margin:2px 0 0 calc(76px + 8px + 1.5em);white-space:nowrap;overflow:hidden}
   .medList .tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
   .note1{font-size:12px;white-space:nowrap;letter-spacing:-.03em;overflow:hidden;text-wrap:nowrap!important;-webkit-text-size-adjust:none;text-size-adjust:none}
   .tip{font-size:17px;line-height:1.6}
   .tip b{font-size:19px}
+  .tipRow{display:flex;align-items:center;gap:10px}
+  .tipTx{flex:1 1 auto;min-width:0}
+  .tipIc{flex:0 0 auto;font-size:40px;line-height:1}
   .kv{width:100%;border-collapse:collapse;font-size:15px}
   .kv th,.kv td{text-align:left;vertical-align:top;padding:8px 4px;border-bottom:1px solid var(--line)}
   .kv th{width:38%;color:var(--sub);font-weight:700}
@@ -1590,7 +1594,7 @@ function renderHomeMedList(){
     const m = String(x).match(/^(朝|昼|夜)(?: (\d{1,2}:\d{2}))?\s*(.*)$/);
     const slot = m ? m[1]+(m[2] ? ' '+m[2] : '') : '', rest = m ? m[3].trim() : String(x);
     const inl = rest && rest.length <= 8;
-    return '<div class="mrow"><div class="mh"><span class="mn">✓ <b>'+esc(n)+'</b></span>'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '')+(inl ? '<span class="mdose">'+esc(rest)+'</span>' : '')+'</div>'+(rest && !inl ? '<div class="mc">'+esc(rest)+'</div>' : '')+'</div>';
+    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(inl ? '<span class="mdose">'+esc(rest)+'</span>' : '')+'</div>'+(rest && !inl ? '<div class="mc">'+esc(rest)+'</div>' : '')+'</div>';
   };
   ['amlo','enala'].forEach(k=>{
     const parts = SLOTS.filter(s=>(rows[s]||{})[k]).map(s=>s+' '+doseTxt(rows[s][k]));
@@ -1751,7 +1755,16 @@ function renderHome(){
   $('homePlan').innerHTML = calFut.map(e=>'<li class="calLi"><span class="left">'+esc(dayLeft(e.date))+'</span><span class="when">'+esc(shortDate(e.date))+'</span>'+calLi(e).replace(/^<li class="calLi">/,'').replace(/<\/li>$/,'')+'</li>').join('')
     + (h.plan||[]).map(p=>'<li><span class="left">'+esc(String(p.left||'').replace(/^あと/,'').replace(/(\d+)日(?!後)/,'$1日後'))+'</span><span class="when">'+esc(shortDate(p.date))+'</span>'+esc(p.what)+'</li>').join('') || '<li>近い予定はありません</li>';
   const foods = h.foods||[];
-  const tipHtml = (lbl, f)=> '<small style="color:var(--sub)">'+lbl+'</small><br><b>'+esc(f.food)+'</b><br>'+esc(f.point) + (f.care ? '<br><span style="font-size:14px;color:var(--sub)">注意：'+esc(f.care)+'</span>' : '');
+  // 右側のアイコン：名前の言葉から選ぶ（当てはまらなければ食べもの=🍽・飲みもの=🥤）。2026-12-03
+  const tipIcon = (lbl, name)=>{
+    const t = String(name);
+    const map = lbl === '飲みもの'
+      ? [[/麦茶|緑茶|ほうじ茶|お茶|茶/,'🍵'],[/牛乳|ミルク|豆乳|ヨーグルト飲/,'🥛'],[/水|白湯|さ湯/,'💧'],[/ジュース|スムージー|果汁/,'🧃'],[/コーヒー/,'☕'],[/スープ|みそ汁|味噌汁/,'🍲']]
+      : [[/りんご|リンゴ|林檎/,'🍎'],[/もも|桃/,'🍑'],[/洋なし|梨/,'🍐'],[/バナナ/,'🍌'],[/みかん|オレンジ|柑/,'🍊'],[/ぶどう|ブドウ/,'🍇'],[/いちご|イチゴ/,'🍓'],[/すいか|スイカ/,'🍉'],[/キウイ/,'🥝'],[/トマト/,'🍅'],[/にんじん|人参/,'🥕'],[/かぼちゃ|南瓜/,'🎃'],[/きゅうり|ブロッコリー|キャベツ|レタス|ほうれん/,'🥦'],[/卵|たまご/,'🥚'],[/豆腐|納豆|大豆/,'🫘'],[/魚|鮭|さけ|さば|サバ/,'🐟'],[/鶏|肉/,'🍗'],[/ご飯|ごはん|米|おかゆ|お粥|うどん|麺/,'🍚'],[/パン/,'🍞'],[/ヨーグルト|チーズ/,'🥛'],[/スープ|みそ汁|味噌汁/,'🍲'],[/芋|いも|イモ/,'🍠']];
+    const hit = map.find(x=>x[0].test(t));
+    return hit ? hit[1] : (lbl === '飲みもの' ? '🥤' : '🍽');
+  };
+  const tipHtml = (lbl, f)=> '<div class="tipRow"><div class="tipTx"><small style="color:var(--sub)">'+lbl+'</small><br><b>'+esc(f.food)+'</b><br>'+esc(f.point) + (f.care ? '<br><span style="font-size:14px;color:var(--sub)">注意：'+esc(f.care)+'</span>' : '')+'</div><div class="tipIc" aria-hidden="true">'+tipIcon(lbl, f.food)+'</div></div>';
   const dayN = y*372+m*31+d;
   if (foods.length) $('homeTip').innerHTML = tipHtml('食べもの', foods[dayN % foods.length]);
   const drinks = h.drinks||[];
