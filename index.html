@@ -197,7 +197,14 @@
   .calD summary::-webkit-details-marker{display:none}
   .calD summary::before{content:'▶ '}
   .calD[open] summary::before{content:'▼ '}
-  .calD div{margin-top:6px;line-height:1.7;color:var(--ink);clear:both}
+  .calD .calDv{margin-top:6px;line-height:1.7;color:var(--ink);clear:both}
+  .calEditRow{margin-top:6px;text-align:right}
+  .calEdit,.calSave,.calCancel{font:inherit;font-size:13px;border:0;border-radius:8px;padding:5px 12px;cursor:pointer}
+  .calEdit,.calCancel{background:#eef1f4;color:var(--ink)}
+  .calSave{background:var(--blue);color:#fff}
+  .calTa{display:block;width:100%;box-sizing:border-box;margin-top:8px;font:inherit;font-size:15px;line-height:1.6;padding:8px;border:1px solid var(--line);border-radius:8px;resize:vertical}
+  .calBtns{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+  .calMsg{font-size:13px;margin-top:4px}
   #view-home .card summary{font-size:17px;color:var(--sub);font-weight:700;letter-spacing:.05em;background:#eaf4fb;border-radius:10px;padding:6px 10px;cursor:pointer}
   #view-home .card h2.oneLine{font-size:14px;letter-spacing:0;white-space:nowrap}
   #homeEmg[open] summary{margin-bottom:8px}
@@ -1684,12 +1691,52 @@ function renderTodayPlan(){
   else if (!h.cal) $('homeTodayList').innerHTML += '<li style="font-size:13px;color:var(--sub)">カレンダー：読み込み中…</li>';
   $('homeToday').open = cnt > 0 || !!(h.cal||{}).err;
 }
+// 「詳細を見る」：説明を出す。予定に id があるときは、中から書き換えられる（2026-12-03）
+const calKey = e => e.id ? e.id+'|'+e.ts : '';
+function calDetails(e, open){
+  const k = calKey(e);
+  if (!e.desc && !k) return '';
+  const body = e.desc ? rich(e.desc) : '<span style="color:var(--sub)">（説明はまだありません）</span>';
+  const btn = k ? '<div class="calEditRow"><button type="button" class="calEdit" data-k="'+esc(k)+'">✎ '+(e.desc ? '書き換える' : '書く')+'</button></div>' : '';
+  return '<details class="calD"'+(open ? ' open' : '')+(k ? ' data-k="'+esc(k)+'"' : '')+'><summary>'+(e.desc ? '詳細を見る' : '説明を書く')+'</summary><div class="calDv">'+body+'</div>'+btn+'</details>';
+}
+function calFind(k){ return (((home||{}).cal||{}).events||[]).find(e=> calKey(e) === k); }
+function calEditStart(btn){
+  const k = btn.dataset.k, e = calFind(k); if (!e) return;
+  const box = btn.closest('.calD'); if (!box) return;
+  box.querySelector('.calDv').style.display = 'none';
+  btn.parentNode.innerHTML = '<textarea class="calTa" rows="6" maxlength="4000"></textarea>'
+    + '<div class="calBtns"><button type="button" class="calSave" data-k="'+esc(k)+'">保存</button><button type="button" class="calCancel" data-k="'+esc(k)+'">やめる</button></div><div class="calMsg"></div>';
+  const ta = box.querySelector('.calTa'); ta.value = e.desc || ''; ta.focus();
+}
+function calRefreshOne(k, open){
+  const e = calFind(k); if (!e) return;
+  document.querySelectorAll('.calD[data-k="'+k.replace(/"/g,'\\"')+'"]').forEach(el=>{
+    const t = document.createElement('div'); t.innerHTML = calDetails(e, open);
+    if (t.firstChild) el.replaceWith(t.firstChild);
+  });
+}
+document.addEventListener('click', async ev=>{
+  const b = ev.target.closest && ev.target.closest('.calEdit,.calSave,.calCancel'); if (!b) return;
+  if (b.classList.contains('calEdit')) return calEditStart(b);
+  const k = b.dataset.k;
+  if (b.classList.contains('calCancel')) return calRefreshOne(k, true);
+  const box = b.closest('.calD'), ta = box.querySelector('.calTa'), msg = box.querySelector('.calMsg'), e = calFind(k);
+  if (!e) return;
+  b.disabled = true; msg.textContent = '保存中…（数秒）'; msg.style.color = 'var(--sub)';
+  try {
+    const r = await call('tbCalSetDesc', e.id, e.ts, ta.value);
+    e.desc = r.desc;
+    try { const c = JSON.parse(localStorage.getItem('tbBoot') || 'null'); if (c && c.home && home){ c.home = home; localStorage.setItem('tbBoot', JSON.stringify(c)); } } catch(x){}
+    calRefreshOne(k, true);
+  } catch(x){ b.disabled = false; msg.textContent = '保存できませんでした：'+(x.message||x); msg.style.color = 'var(--warn)'; }
+});
 // Google カレンダーの予定1件（印・時刻・タイトル・場所。詳細は畳む）。2026-12-02
 function calLi(e){
   const tm = e.allDay ? '終日' : e.start + '〜';
   const mk = e.mark ? '<span class="calMk" style="background:'+esc(e.color||'#eee')+'">'+esc(e.mark)+'</span>' : '';
   const loc = e.loc ? '<div class="calLoc">📍 <a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.loc)+'" target="_blank" rel="noopener">'+esc(e.loc)+'</a></div>' : '';
-  const dsc = e.desc ? '<details class="calD"><summary>詳細を見る</summary><div>'+rich(e.desc)+'</div></details>' : '';
+  const dsc = calDetails(e, false);
   return '<li class="calLi"><div class="calHd">'+mk+'<b class="calTm">'+esc(tm)+'</b></div><div class="calTi">'+esc(e.title)+'</div>'+loc+dsc+'</li>';
 }
 // 救急・初めての先生に伝えること（ホーム下部。畳める）
