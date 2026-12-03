@@ -1695,9 +1695,9 @@ function renderTodayPlan(){
 const calKey = e => e.id ? e.id+'|'+e.ts : '';
 function calDetails(e, open){
   const k = calKey(e);
-  if (!e.desc && !k) return '';
   const body = e.desc ? rich(e.desc) : '<span style="color:var(--sub)">（説明はまだありません）</span>';
-  const btn = k ? '<div class="calEditRow"><button type="button" class="calEdit" data-k="'+esc(k)+'">✎ '+(e.desc ? '書き換える' : '書く')+'</button></div>' : '';
+  const noId = '<div class="calMsg" style="color:var(--warn)">※ 書き換えできません：予定の id が届いていません（gs が古いか、読み込み直し中です）</div>';
+  const btn = !k ? noId : '<div class="calEditRow"><button type="button" class="calEdit" data-k="'+esc(k)+'">✎ '+(e.desc ? '書き換える' : '書く')+'</button></div>';
   return '<details class="calD"'+(open ? ' open' : '')+(k ? ' data-k="'+esc(k)+'"' : '')+'><summary>'+(e.desc ? '詳細を見る' : '説明を書く')+'</summary><div class="calDv">'+body+'</div>'+btn+'</details>';
 }
 function calFind(k){ return (((home||{}).cal||{}).events||[]).find(e=> calKey(e) === k); }
