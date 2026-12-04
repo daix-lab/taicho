@@ -1487,20 +1487,40 @@ function renderStockView(s){
     if (it.counted) meta.push('最後に数えた日 ' + shortDate(it.counted));
     const bs = 'font-size:18px;padding:4px 14px;margin-left:6px;border-radius:10px;border:1px solid var(--line);background:#fff';
     const mv = stSort ? '<span style="flex:0 0 auto;white-space:nowrap"><button type="button" data-stmv="-1" data-n="' + esc(it.name) + '" style="' + bs + '">▲</button><button type="button" data-stmv="1" data-n="' + esc(it.name) + '" style="' + bs + '">▼</button></span>' : '';
-    return '<div class="stItem lv-' + it.level + (stockNeedCount(it) ? ' need' : '') + '"><div class="stTop"><span class="stName">' + esc(it.name) + '</span>' + mv
+    return '<div class="stItem lv-' + it.level + (stockNeedCount(it) ? ' need' : '') + '"><div class="stTop"><span class="stName">' + esc(it.name) + (it.detail ? '<span style="font-size:14px;font-weight:700;color:var(--sub)"> ' + esc(it.detail) + '</span>' : '') + '</span>' + mv
       + (it.now !== null ? '<span class="stNow"><b>' + fmtN(Math.max(0, it.now)) + '</b>' + esc(it.unit) + '</span>' : '')
       + '</div><div class="stDays">' + esc(stockDaysTxt(it)) + (it.saving ? ' <small style="font-weight:400;color:var(--sub)">（保存中）</small>' : '') + '</div>'
       + (meta.length ? '<div class="stMeta">' + meta.map(m=>'<span class="ph">' + esc(m) + '</span>').join('・') + '</div>' : '')
+      + specChips(it)
       + '</div>';
   }).join('') || '<div class="note">「薬の在庫」タブに薬がありません</div>';
   const sel = $('stName'), keep = sel.value;
-  sel.innerHTML = stSorted(s.items).map(it=>'<option>' + esc(it.name) + '</option>').join('');
+  sel.innerHTML = stSorted(s.items).map(it=>'<option value="' + esc(it.name) + '">' + esc(it.name + (it.detail ? ' ' + it.detail : '')) + '</option>').join('');
   if (keep && s.items.some(it=>it.name === keep)) sel.value = keep;
   renderStockForm();
 }
+// 規格（量）の選び直し（2026-12-04）。スプシの「薬の在庫」タブの M 列に選べる規格があるときだけ出す
+function specChips(it){
+  if (!it.choices || !it.choices.length) return '';
+  const cur = (String(it.detail||'').normalize('NFKC').match(/\d+(?:\.\d+)?\s*mg/i) || [''])[0].replace(/\s/g,'').toLowerCase();
+  return '<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="ph" style="font-size:13px;color:var(--sub)">規格：</span>'
+    + it.choices.map(c=>{
+      const on = c.toLowerCase() === cur;
+      return '<button type="button" data-stspec="' + esc(c) + '" data-n="' + esc(it.name) + '" style="font-size:14px;padding:5px 12px;border-radius:999px;border:1px solid ' + (on ? 'var(--accent)' : 'var(--line)') + ';background:' + (on ? 'var(--accent)' : '#fff') + ';color:' + (on ? '#fff' : 'var(--text,#222)') + ';font-weight:700">' + esc(c) + '</button>';
+    }).join('') + '</div>';
+}
+async function setSpec(name, spec){
+  const it = stock && stock.items.find(x=>x.name === name); if (!it) return;
+  if (!confirm('「' + name + '」の規格を ' + spec + ' にしますか？\n（手もとの数・1日に飲む数は変わりません。規格が変わったら「数え直した」で今の数を入れてください）')) return;
+  busy(true);
+  try{ const r = await call('tbStockSpec', name, spec); stockShow(r); stockStale = false; showErr(''); toast(name + '：規格を ' + spec + ' にしました'); }
+  catch(e){ showErr('規格を変えられませんでした：' + (e.message||e)); }
+  busy(false);
+}
 // 「並べ替え」「▲▼」「元の並びに戻す」のボタン
 document.addEventListener('click', e=>{
-  const b = e.target.closest && e.target.closest('[data-stsort],[data-stmv]'); if (!b) return;
+  const b = e.target.closest && e.target.closest('[data-stsort],[data-stmv],[data-stspec]'); if (!b) return;
+  if (b.dataset.stspec){ setSpec(b.dataset.n, b.dataset.stspec); return; }
   if (b.dataset.stmv){ stMove(b.dataset.n, +b.dataset.stmv); return; }
   if (b.dataset.stsort === 'reset'){ try{ localStorage.removeItem('tbStOrder'); }catch(x){} }
   else stSort = !stSort;
