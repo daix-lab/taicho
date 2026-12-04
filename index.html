@@ -241,7 +241,7 @@
   #homeMed{white-space:nowrap;overflow:hidden}
   .lenInfo{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
   .lenInfo .r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0;font-size:15px;color:var(--sub)}
-  .lenInfo .r b{font-size:17px;color:var(--text,#222)}
+  .lenInfo .r b{font-size:17px;color:var(--ink)}
   .telBtn .no a{color:inherit;text-decoration:underline}
   .updSub{display:block;font-size:12px;font-weight:400;color:var(--accent);margin-top:4px}
   .updBar{display:block;height:3px;background:#dcebe5;border-radius:2px;overflow:hidden;position:relative;margin-top:6px}
@@ -262,6 +262,7 @@
   .medList .mc .mct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .medList .mc.fold{cursor:pointer}
   .medList .mc.fold::after{content:"▼";flex:none;color:var(--accent)}
+  .medList .mc.fold.open{margin-left:0;padding:8px 10px;background:#f1f6f4;border-radius:8px;font-size:14px;line-height:1.7;color:var(--ink)}
   .medList .mc.fold.open .mct{white-space:normal;overflow:visible}
   .medList .mc.fold.open::after{content:"▲"}
   .medList .tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
@@ -1769,7 +1770,8 @@ function renderHomeMedList(){
   // 長いコメントは1行で「…」にして、押すと全文が開く（もう一度押すと畳む）
   el.querySelectorAll('.mc').forEach(c=>{
     const x = c.firstElementChild; if (!x || !x.clientWidth || x.scrollWidth <= x.clientWidth) return;
-    c.classList.add('fold'); c.onclick = ()=> c.classList.toggle('open');
+    c.classList.add('fold'); const full = x.textContent;
+    c.onclick = ()=>{ const op = c.classList.toggle('open'); if (op) x.innerHTML = esc(full).replace(/➡/g,'<br>➡'); else x.textContent = full; };   // 開いたときは「➡」の前で改行して読みやすく
   });
 }
 // レンバチニブ：服用日数・前回の服用・最後に飲んでからの時間（スプシのホームタブと同じ内容。時間は開いている間も進める）
