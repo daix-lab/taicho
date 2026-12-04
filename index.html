@@ -1688,6 +1688,13 @@ function bpLevel(sys, dia, L){
   return 'ok';
 }
 const shortDate = s => { const m = String(s).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? Number(m[2])+'/'+Number(m[3]) : s; };
+// 服用履歴の並べ順（分）：時刻があればその時刻。なければ時間帯の始まり（朝5:00・昼11:00・夜17:00）。0〜4:59 は夜のあとへ
+function homeMedKey(h){
+  const m = String(h).match(/class="mchip">(朝|昼|夜)(?: (\d{1,2}):(\d{2}))?</); if (!m) return 0;
+  if (m[2] === undefined) return {朝:300, 昼:660, 夜:1020}[m[1]];
+  const hh = Number(m[2]);
+  return (hh < 5 ? hh + 24 : hh) * 60 + Number(m[3]);
+}
 // ホームのお薬カード：きょう飲んだ薬を1行ずつ（きょうの記録を開いているときだけ出す）
 function renderHomeMedList(){
   const el = $('homeMedList'); if (!el || !home) return;
@@ -1749,7 +1756,7 @@ function renderHomeMedList(){
     const left = (Number(r.tonpuku)||0) - oki;
     if (left > 0) lines.push({ k:SLOTS.indexOf(s), h:row('オキノーム', s+' '+left+'回') });
   });
-  el.innerHTML = lines.length ? '<div class="medHd">きょうのその他の服用履歴</div>' + lines.map((x,i)=>({x,i})).sort((a,b)=> a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('') : '';
+  el.innerHTML = lines.length ? '<div class="medHd">きょうのその他の服用履歴</div>' + lines.map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('') : '';
   el.querySelectorAll('.mc').forEach(c=>{ let fs = 13; c.style.fontSize = fs+'px'; if (!c.clientWidth) return; while (c.scrollWidth > c.clientWidth && fs > 8){ fs -= .5; c.style.fontSize = fs+'px'; } });   // 長いコメントは1行に収まるまで文字を小さくする
 }
 // レンバチニブ：服用日数・前回の服用・最後に飲んでからの時間（スプシのホームタブと同じ内容。時間は開いている間も進める）
