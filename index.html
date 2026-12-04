@@ -2256,24 +2256,30 @@ async function fillNums(w, file, cw, recs){
       const x0 = bmp.width * 0.30, W = bmp.width * 0.50, H = y1 - y0;
       if (H <= 0) continue;
       const S = Math.min(4, Math.max(1, 120 / H)), pad = 20;
-      const c = document.createElement('canvas'); c.width = Math.round(W*S); c.height = Math.round(H*S) + pad*2;
-      const g = c.getContext('2d');
-      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      g.drawImage(bmp, x0, y0, W, H, 0, pad, W*S, H*S);
-      const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
-      for (let i=0;i<d.length;i+=4){
-        const l = d[i]*0.3 + d[i+1]*0.59 + d[i+2]*0.11, sat = Math.max(d[i],d[i+1],d[i+2]) - Math.min(d[i],d[i+1],d[i+2]);
-        const v = (l < 175 && sat < 45) ? 0 : 255;
-        d[i]=d[i+1]=d[i+2]=v;
+      r.numTx = [];
+      // 1回目：白黒にして読む／読めなければ、白黒にせず濃さだけ強めて読む（2026-12-04）
+      for (const mode of ['bw','gray']){
+        const c = document.createElement('canvas'); c.width = Math.round(W*S); c.height = Math.round(H*S) + pad*2;
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+        g.drawImage(bmp, x0, y0, W, H, 0, pad, W*S, H*S);
+        const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+        for (let i=0;i<d.length;i+=4){
+          const l = d[i]*0.3 + d[i+1]*0.59 + d[i+2]*0.11, sat = Math.max(d[i],d[i+1],d[i+2]) - Math.min(d[i],d[i+1],d[i+2]);
+          const v = mode==='bw' ? ((l < 175 && sat < 45) ? 0 : 255) : Math.max(0, Math.min(255, (l - 90) * 1.8));
+          d[i]=d[i+1]=d[i+2]=v;
+        }
+        g.putImageData(im, 0, 0);
+        const tx = (await w.recognize(c)).data.text;
+        r.numTx.push(mode + ':' + tx.replace(/\s+/g,' ').trim());
+        let tk = [...tx.matchAll(/\d+/g)].map(x=>x[0]);
+        // 「7 1」のように1桁に割れた数字が隣り合って4つ以上になったときは、最初の組をくっつける（例「104 7 1 52」→104 71 52）
+        if (tk.length > 3){ const i = tk.findIndex((v,j)=> v.length===1 && tk[j+1] && tk[j+1].length===1); if (i >= 0) tk.splice(i, 2, tk[i]+tk[i+1]); }
+        tk = tk.filter(v=>v.length>=2);
+        if (tk.length >= 2){ r.sys = fixNum(tk[0], 260); r.dia = fixNum(tk[1], 170); r.pulse = tk[2] ? fixNum(tk[2], 200) : null; r.numRead = tx.replace(/\s+/g,' ').trim(); }
+        if (r.sys && r.dia) break;
       }
-      g.putImageData(im, 0, 0);
-      const tx = (await w.recognize(c)).data.text;
-      let tk = [...tx.matchAll(/\d+/g)].map(x=>x[0]);
-      // 「7 1」のように1桁に割れた数字が隣り合って4つ以上になったときは、最初の組をくっつける（例「104 7 1 52」→104 71 52）
-      if (tk.length > 3){ const i = tk.findIndex((v,j)=> v.length===1 && tk[j+1] && tk[j+1].length===1); if (i >= 0) tk.splice(i, 2, tk[i]+tk[i+1]); }
-      tk = tk.filter(v=>v.length>=2);
-      if (tk.length >= 2){ r.sys = fixNum(tk[0], 260); r.dia = fixNum(tk[1], 170); r.pulse = tk[2] ? fixNum(tk[2], 200) : null; r.numRead = tx.replace(/\s+/g,' ').trim(); }
     }
   } finally {
     await w.setParameters({ tessedit_pageseg_mode: '3', tessedit_char_whitelist: '' });
@@ -2357,6 +2363,7 @@ function pickInGroup(list){
 }
 
 let ocrGroups = [];   // 記録表を読んだときの候補（日・時間帯ごと）
+let ocrDbg = '';
 let ocrRaw = '';      // 読み取った行（上からの位置つき）。画面の「読み取りの中身」に出す（確認用）
 async function readShot(file){
   const sheet = $('ocrSheet');
@@ -2375,6 +2382,7 @@ async function readShot(file){
       $('ocrMsg').textContent = '数字を読み直しています…';
       await fillNums(w, file, canvas.width, recs);
     }
+    ocrDbg = '版 v92／数字の読み直し：対象 ' + recs.filter(r=>r.need).length + ' 行 → 読めた ' + recs.filter(r=>r.need && r.sys && r.dia).length + ' 行\n' + recs.filter(r=>r.need).map(r=> (r.hh+':'+r.mm) + ' ' + (r.numTx||[]).join(' | ')).join('\n');
     recs = recs.filter(r=> r.sys && r.dia);
     if (recs.length >= 2){
       $('ocrMsg').textContent = '時刻を読み直しています…';
@@ -2385,7 +2393,7 @@ async function readShot(file){
     if (!one || !one.sys || !one.dia){
       $('ocrMsg').className = 'ocrMsg bad';
       // 原因をあとで調べられるように、読み取れた文字をたたんで付ける（2026-12-04）
-      $('ocrMsg').innerHTML = 'うまく読めませんでした。数字を手で入れてください。<details style="margin-top:6px;font-size:12px;color:var(--sub);font-weight:400"><summary>読み取れた文字（確認用）</summary><pre style="white-space:pre-wrap;font-size:11px">' + esc(ocrRaw || '（何も読めませんでした）') + '</pre></details>'; return;
+      $('ocrMsg').innerHTML = 'うまく読めませんでした。数字を手で入れてください。<details style="margin-top:6px;font-size:12px;color:var(--sub);font-weight:400"><summary>読み取れた文字（確認用）</summary><pre style="white-space:pre-wrap;font-size:11px">' + esc((ocrDbg ? ocrDbg + '\n――\n' : '') + (ocrRaw || '（何も読めませんでした）')) + '</pre></details>'; return;
     }
     $('oSys').value = one.sys; $('oDia').value = one.dia; if (one.pulse) $('oPulse').value = one.pulse;
     if (one.mo && one.d){
