@@ -427,6 +427,8 @@
   .opt{display:grid;grid-template-columns:28px 64px 1fr auto;align-items:center;gap:6px;min-height:46px;border-top:1px solid var(--line);font-size:16px}
   .opt input{width:22px;height:22px}
   .opt b{font-size:19px}
+  .opt:has(.num){grid-template-columns:28px 46px 1fr 1fr 1fr;gap:4px}
+  .opt .num{width:100%;min-width:0;height:40px;font-size:18px;font-weight:700;text-align:center;border:1px solid var(--line);border-radius:8px;padding:0 2px;box-sizing:border-box}
   .opt.none{grid-template-columns:28px 1fr;color:var(--sub)}
   .ocrMsg{font-size:15px;margin-top:8px;color:var(--sub)}
   .ocrMsg.bad{color:var(--warn);font-weight:700}
@@ -2435,7 +2437,9 @@ async function showTable(recs){
        + (g.done ? '<span class="gdone">スプシに入力済み '+g.done+'</span>' : '') + (g.missing ? '<span class="gdone">スプシに行がありません</span>' : '') + '</div>';
     g.list.forEach((r, ri)=>{
       h += '<label class="opt"><input type="radio" name="g'+gi+'" value="'+ri+'"'+(g.pick===ri?' checked':'')+(g.missing?' disabled':'')+'>'
-         + '<span>'+(r.hh!=null ? r.hh+':'+pad(r.mm) : '時刻？')+'</span><b>'+r.sys+' / '+r.dia+'</b><span>脈拍 '+(r.pulse||'—')+'</span></label>';
+         + '<span>'+(r.hh!=null ? r.hh+':'+pad(r.mm) : '時刻？')+'</span>'
+         + ['sys','dia','pulse'].map(f=> '<input class="num" type="number" inputmode="numeric" data-gi="'+gi+'" data-ri="'+ri+'" data-f="'+f+'" placeholder="'+(f==='sys'?'上':f==='dia'?'下':'脈拍')+'" value="'+(r[f]||'')+'"'+(g.missing?' disabled':'')+'>').join('')
+         + '</label>';
     });
     h += '<label class="opt none"><input type="radio" name="g'+gi+'" value="-1"'+(g.pick===-1?' checked':'')+'><span>入れない</span></label></div>';
   });
@@ -2445,9 +2449,17 @@ async function showTable(recs){
   }
   h += '<details style="margin:10px 0;font-size:12px;color:var(--sub)"><summary>読み取りの中身（確認用）</summary><pre style="white-space:pre-wrap;font-size:11px">' + esc(ocrRaw) + '</pre></details>';
   $('ocrList').innerHTML = h;
-  const n = ocrGroups.filter(g=>g.pick>=0).length;
+  // 読み違いを手で直す：数字を直すと、その行を選んだ状態にする（2026-12-04）
+  $('ocrList').oninput = e=>{
+    const t = e.target; if (!t.classList || !t.classList.contains('num')) return;
+    const g = ocrGroups[+t.dataset.gi]; if (!g) return;
+    const v = t.value.trim();
+    g.list[+t.dataset.ri][t.dataset.f] = v === '' ? null : Number(v);
+    const rb = t.closest('label').querySelector('input[type=radio]'); if (rb && !rb.disabled) rb.checked = true;
+  };
+  const n =ocrGroups.filter(g=>g.pick>=0).length;
   $('ocrMsg').className = 'ocrMsg';
-  $('ocrMsg').textContent = recs.length+'回分を読みました。スプシにまだない '+n+' 回分に印を付けています。数字が違うときは「入れない」にして、記録の画面で直してください。';
+  $('ocrMsg').textContent = recs.length+'回分を読みました。スプシにまだない '+n+' 回分に印を付けています。数字が違うときは、その場で数字を直せます（直した行が選ばれます）。入れたくない回は「入れない」にしてください。';
 }
 
 async function saveShot(){
@@ -2480,6 +2492,13 @@ async function saveTable(){
     if (ri >= 0) todo.push({ g, r: g.list[ri] });
   });
   if (!todo.length){ $('ocrSheet').classList.remove('show'); toast('新しく入れる回はありませんでした'); return; }
+  for (const t of todo){
+    const r = t.r;
+    if (!(r.sys >= 60 && r.sys <= 260 && r.dia >= 30 && r.dia <= 170 && r.sys > r.dia) || (r.pulse && !(r.pulse >= 30 && r.pulse <= 220))){
+      alert(shortDate(t.g.date)+' '+t.g.slot+' の数字がおかしいようです（'+r.sys+'/'+r.dia+(r.pulse?' 脈拍'+r.pulse:'')+'）。直してください');
+      return;
+    }
+  }
   const over = todo.filter(t=>t.g.done);
   if (over.length && !confirm('入力済みの '+over.length+' 回分を上書きします。よろしいですか？')) return;
   busy(true);
