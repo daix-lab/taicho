@@ -258,7 +258,11 @@
   .medList .mchip{font-size:12px;font-weight:700;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:1px 0;flex:0 0 76px;width:76px;box-sizing:border-box;text-align:center;white-space:nowrap}   /* 朝・昼・夜(時刻)の札は左端。幅をそろえて、✓ の位置を揃える */
   .medList .mchip.none{background:transparent}
   .medList .mdose{font-size:14px;color:var(--sub)}
-  .medList .mc{font-size:13px;line-height:1.6;color:var(--sub);margin:2px 0 0 calc(76px + 8px + 1.5em);white-space:nowrap;overflow:hidden}
+  .medList .mc{font-size:13px;line-height:1.6;color:var(--sub);margin:2px 0 0 calc(76px + 8px + 1.5em);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .medList .mc.fold{cursor:pointer;position:relative;padding-right:1.4em}
+  .medList .mc.fold::after{content:"▼";color:var(--accent);position:absolute;right:0;top:0}
+  .medList .mc.fold.open{white-space:normal;overflow:visible}
+  .medList .mc.fold.open::after{content:"▲"}
   .medList .tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
   .note1{font-size:12px;white-space:nowrap;letter-spacing:-.03em;overflow:hidden;text-wrap:nowrap!important;-webkit-text-size-adjust:none;text-size-adjust:none}
   .tip{font-size:17px;line-height:1.6}
@@ -1704,10 +1708,14 @@ function renderHomeMedList(){
   const lines = [];   // { h:表示, k:朝昼夜の順番 }。最後に朝→昼→夜の順に並べる
   const row = (n, x)=>{
     n = String(n).replace(/服用$/,'');
+    // 薬名に量がくっついているとき（例「オキノーム2.5mg」）は、名前（太字）と量（太字にしない）に分ける
+    let nd = '';
+    { const q = n.match(/^(.*?)\s*(\d+(?:\.\d+)?\s*(?:mg|μg|µg|ｍｇ|g|ml|mL|錠|個|包|回|滴|粒|カプセル).*)$/); if (q && q[1]){ n = q[1]; nd = q[2].replace(/\s+/g,''); } }
     const m = String(x).match(/^(朝|昼|夜)(?: (\d{1,2}:\d{2}))?\s*(.*)$/);
     const slot = m ? m[1]+(m[2] ? ' '+m[2] : '') : '', rest = m ? m[3].trim() : String(x);
     const inl = rest && rest.length <= 8;
-    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(inl ? '<span class="mdose">'+esc(rest)+'</span>' : '')+'</div>'+(rest && !inl ? '<div class="mc">'+esc(rest)+'</div>' : '')+'</div>';
+    const dz = [nd, inl ? rest : ''].filter(Boolean).join(' ');   // 量は薬名のあとに空白をあけて、太字にしない
+    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose">'+esc(dz)+'</span>' : '')+'</div>'+(rest && !inl ? '<div class="mc">'+esc(rest)+'</div>' : '')+'</div>';
   };
   ['amlo','enala'].forEach(k=>{
     // 飲んだ時間帯ごとに1行。時刻は備考の「アムロジピン時刻7:30」から（なければ朝・昼・夜だけ）
@@ -1757,7 +1765,11 @@ function renderHomeMedList(){
     if (left > 0) lines.push({ k:SLOTS.indexOf(s), h:row('オキノーム', s+' '+left+'回') });
   });
   el.innerHTML = lines.length ? '<div class="medHd">きょうのその他の服用履歴</div>' + lines.map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('') : '';
-  el.querySelectorAll('.mc').forEach(c=>{ let fs = 13; c.style.fontSize = fs+'px'; if (!c.clientWidth) return; while (c.scrollWidth > c.clientWidth && fs > 8){ fs -= .5; c.style.fontSize = fs+'px'; } });   // 長いコメントは1行に収まるまで文字を小さくする
+  // 長いコメントは1行で「…」にして、押すと全文が開く（もう一度押すと畳む）
+  el.querySelectorAll('.mc').forEach(c=>{
+    if (!c.clientWidth || c.scrollWidth <= c.clientWidth) return;
+    c.classList.add('fold'); c.onclick = ()=> c.classList.toggle('open');
+  });
 }
 // レンバチニブ：服用日数・前回の服用・最後に飲んでからの時間（スプシのホームタブと同じ内容。時間は開いている間も進める）
 function lenElapsedTxt(l){
