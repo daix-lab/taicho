@@ -124,7 +124,7 @@
     width:calc(100% - 28px);max-width:492px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
   .toast.show{display:flex}
   .toast button{color:#9fd6c6;font-weight:700;font-size:16px;white-space:nowrap}
-  .loading{position:fixed;inset:0;background:rgba(246,244,239,.7);display:none;align-items:center;justify-content:center;z-index:20;font-size:18px;color:var(--sub)}
+  .loading{position:fixed;inset:0;background:rgba(246,244,239,.7);display:none;align-items:center;justify-content:center;z-index:40;font-size:18px;color:var(--sub)}
   .loading.show{display:flex}
   /* 降圧剤の量 */
   .medBox{display:flex;flex-direction:column;gap:6px}
@@ -2338,7 +2338,8 @@ function toast(msg, undo){
   toastTimer = setTimeout(hideToast, undo ? 7000 : 3500);
 }
 function hideToast(){ $('toast').classList.remove('show'); undoFn = null; }
-function busy(on, msg){ $('loading').textContent = msg || '記録しています…'; $('loading').classList.toggle('show', on); }
+function busy(on, msg){ $('loading').textContent = msg || '記録しています…'; $('loading').classList.toggle('show', on);
+  $('oOk').disabled = on; $('oOk').textContent = on ? '記録中…' : 'この内容で記録'; }   // 読み取りの画面の上にも出るようにし、押した合図と二度押しの防止を足した（2026-12-04）
 function showErr(m){ $('err').textContent = m; $('err').style.display = m ? 'block' : 'none'; }
 
 // 開いたまま時間がたったら、次に触ったときに今の時間帯へ
