@@ -258,10 +258,11 @@
   .medList .mchip{font-size:12px;font-weight:700;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:1px 0;flex:0 0 76px;width:76px;box-sizing:border-box;text-align:center;white-space:nowrap}   /* 朝・昼・夜(時刻)の札は左端。幅をそろえて、✓ の位置を揃える */
   .medList .mchip.none{background:transparent}
   .medList .mdose{font-size:14px;color:var(--sub)}
-  .medList .mc{font-size:13px;line-height:1.6;color:var(--sub);margin:2px 0 0 calc(76px + 8px + 1.5em);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .medList .mc.fold{cursor:pointer;position:relative;padding-right:1.4em}
-  .medList .mc.fold::after{content:"▼";color:var(--accent);position:absolute;right:0;top:0}
-  .medList .mc.fold.open{white-space:normal;overflow:visible}
+  .medList .mc{display:flex;align-items:flex-start;gap:4px;font-size:13px;line-height:1.6;color:var(--sub);margin:2px 0 0 calc(76px + 8px + 1.5em)}
+  .medList .mc .mct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .medList .mc.fold{cursor:pointer}
+  .medList .mc.fold::after{content:"▼";flex:none;color:var(--accent)}
+  .medList .mc.fold.open .mct{white-space:normal;overflow:visible}
   .medList .mc.fold.open::after{content:"▲"}
   .medList .tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
   .note1{font-size:12px;white-space:nowrap;letter-spacing:-.03em;overflow:hidden;text-wrap:nowrap!important;-webkit-text-size-adjust:none;text-size-adjust:none}
@@ -1715,7 +1716,7 @@ function renderHomeMedList(){
     const slot = m ? m[1]+(m[2] ? ' '+m[2] : '') : '', rest = m ? m[3].trim() : String(x);
     const inl = rest && rest.length <= 8;
     const dz = [nd, inl ? rest : ''].filter(Boolean).join(' ');   // 量は薬名のあとに空白をあけて、太字にしない
-    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose">'+esc(dz)+'</span>' : '')+'</div>'+(rest && !inl ? '<div class="mc">'+esc(rest)+'</div>' : '')+'</div>';
+    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose">'+esc(dz)+'</span>' : '')+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
   };
   ['amlo','enala'].forEach(k=>{
     // 飲んだ時間帯ごとに1行。時刻は備考の「アムロジピン時刻7:30」から（なければ朝・昼・夜だけ）
@@ -1767,7 +1768,7 @@ function renderHomeMedList(){
   el.innerHTML = lines.length ? '<div class="medHd">きょうのその他の服用履歴</div>' + lines.map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('') : '';
   // 長いコメントは1行で「…」にして、押すと全文が開く（もう一度押すと畳む）
   el.querySelectorAll('.mc').forEach(c=>{
-    if (!c.clientWidth || c.scrollWidth <= c.clientWidth) return;
+    const x = c.firstElementChild; if (!x || !x.clientWidth || x.scrollWidth <= x.clientWidth) return;
     c.classList.add('fold'); c.onclick = ()=> c.classList.toggle('open');
   });
 }
