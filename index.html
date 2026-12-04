@@ -1446,10 +1446,27 @@ function medNorm(s){
   MED_ALIAS.forEach(([a,b])=>{ n = n.split(a).join(b); });
   return n;
 }
-function stOrderOf(name){
+// 並び順は、このスマホの中に覚える（▲▼で入れ替え・2026-12-04 ユーザー指示）。決めていないときは上の ST_ORDER
+let stSort = false;
+function stCustom(){ try{ const a = JSON.parse(localStorage.getItem('tbStOrder') || 'null'); return Array.isArray(a) ? a : null; }catch(e){ return null; } }
+function stDefaultOrderOf(name){
   const n = medNorm(name);
   for (let i=0;i<ST_ORDER.length;i++) if (n.indexOf(ST_ORDER[i]) === 0) return i;
   return ST_ORDER.length;
+}
+function stOrderOf(name){
+  const c = stCustom();
+  if (c){ const i = c.indexOf(medNorm(name)); return i >= 0 ? i : c.length + stDefaultOrderOf(name); }
+  return stDefaultOrderOf(name);
+}
+function stMove(name, dir){
+  if (!stock || !stock.items) return;
+  const names = stSorted(stock.items).map(x=>medNorm(x.name));
+  const i = names.indexOf(medNorm(name)), j = i + dir;
+  if (i < 0 || j < 0 || j >= names.length) return;
+  const x = names[i]; names[i] = names[j]; names[j] = x;
+  try{ localStorage.setItem('tbStOrder', JSON.stringify(names)); }catch(e){ showErr('並び順をこのスマホに覚えられませんでした'); }
+  renderStockView(stock);
 }
 function stSorted(items){ return items.map((it,i)=>({it,i})).sort((a,b)=> stOrderOf(a.it.name)-stOrderOf(b.it.name) || a.i-b.i).map(x=>x.it); }
 function renderStockView(s){
@@ -1461,12 +1478,16 @@ function renderStockView(s){
   }
   renderNew();
   $('stSub').innerHTML = (stockPending ? '<span class="ph"><b>スプシに保存中…</b>　</span>' : stockStale ? '<span class="ph">更新中…　</span>' : '')
-    + '<span class="ph">あと' + s.warnDays + '日分以下は黄色、</span><span class="ph">' + s.alertDays + '日分以下は赤（仮）</span>';
+    + '<span class="ph">あと' + s.warnDays + '日分以下は黄色、</span><span class="ph">' + s.alertDays + '日分以下は赤（仮）</span>'
+    + '<div style="margin-top:6px"><button type="button" data-stsort="1" style="font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--accent);font-weight:700">' + (stSort ? '並べ替えを終わる' : '並べ替え') + '</button>'
+    + (stSort && stCustom() ? ' <button type="button" data-stsort="reset" style="font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--sub)">元の並びに戻す</button>' : '') + '</div>';
   $('stList').innerHTML = stSorted(s.items).map(it=>{
     const meta = [];
     if (it.perDay) meta.push((it.perDayFrom === 'avg' ? '最近2週間の平均 ' : (it.perDayFrom === 'last' ? '最後の量で ' : '')) + '1日 ' + fmtN(it.perDay) + it.unit + 'で計算');
     if (it.counted) meta.push('最後に数えた日 ' + shortDate(it.counted));
-    return '<div class="stItem lv-' + it.level + (stockNeedCount(it) ? ' need' : '') + '"><div class="stTop"><span class="stName">' + esc(it.name) + '</span>'
+    const bs = 'font-size:18px;padding:4px 14px;margin-left:6px;border-radius:10px;border:1px solid var(--line);background:#fff';
+    const mv = stSort ? '<span style="flex:0 0 auto;white-space:nowrap"><button type="button" data-stmv="-1" data-n="' + esc(it.name) + '" style="' + bs + '">▲</button><button type="button" data-stmv="1" data-n="' + esc(it.name) + '" style="' + bs + '">▼</button></span>' : '';
+    return '<div class="stItem lv-' + it.level + (stockNeedCount(it) ? ' need' : '') + '"><div class="stTop"><span class="stName">' + esc(it.name) + '</span>' + mv
       + (it.now !== null ? '<span class="stNow"><b>' + fmtN(Math.max(0, it.now)) + '</b>' + esc(it.unit) + '</span>' : '')
       + '</div><div class="stDays">' + esc(stockDaysTxt(it)) + (it.saving ? ' <small style="font-weight:400;color:var(--sub)">（保存中）</small>' : '') + '</div>'
       + (meta.length ? '<div class="stMeta">' + meta.map(m=>'<span class="ph">' + esc(m) + '</span>').join('・') + '</div>' : '')
@@ -1477,6 +1498,14 @@ function renderStockView(s){
   if (keep && s.items.some(it=>it.name === keep)) sel.value = keep;
   renderStockForm();
 }
+// 「並べ替え」「▲▼」「元の並びに戻す」のボタン
+document.addEventListener('click', e=>{
+  const b = e.target.closest && e.target.closest('[data-stsort],[data-stmv]'); if (!b) return;
+  if (b.dataset.stmv){ stMove(b.dataset.n, +b.dataset.stmv); return; }
+  if (b.dataset.stsort === 'reset'){ try{ localStorage.removeItem('tbStOrder'); }catch(x){} }
+  else stSort = !stSort;
+  if (stock) renderStockView(stock);
+});
 function renderStockForm(){
   document.querySelectorAll('#stTypes button').forEach(b=> b.classList.toggle('on', b.dataset.t === stType));
   const it = stock && stock.items ? stock.items.find(x=>x.name === $('stName').value) : null;
