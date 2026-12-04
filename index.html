@@ -357,6 +357,8 @@
 
   .medDay{display:flex;justify-content:space-between;gap:2px;font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap}
   .medDay .yes{color:var(--accent);font-weight:700}
+  .medTm{margin-top:3px;font-size:12px;color:var(--sub);text-align:center;white-space:nowrap}
+  .medTm button{font:inherit;font-size:12px;color:var(--accent);background:none;border:0;padding:2px 4px;text-decoration:underline;text-underline-offset:3px}
   .medDay .now{text-decoration:underline;text-underline-offset:3px}
   /* ===== 診察の見やすさ・先生に必ず伝えること ===== */
   .legend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
@@ -573,8 +575,8 @@
     <div class="subRow" id="lenTimeRow" style="display:none"><span></span><button class="linkBtn" id="lenTimeBtn">服用時刻を直す</button></div>
 
     <div class="medRow">
-      <div class="medBox"><button class="toggle" id="amloBtn" data-k="amlo">アムロジピン<small>—</small></button><div class="doseRow" id="amloDose"></div><div class="medDay" id="amloDay"></div></div>
-      <div class="medBox"><button class="toggle" id="enalaBtn" data-k="enala">エナラプリル<small>—</small></button><div class="doseRow" id="enalaDose"></div><div class="medDay" id="enalaDay"></div></div>
+      <div class="medBox"><button class="toggle" id="amloBtn" data-k="amlo">アムロジピン<small>—</small></button><div class="doseRow" id="amloDose"></div><div class="medDay" id="amloDay"></div><div class="medTm" id="amloTm"></div></div>
+      <div class="medBox"><button class="toggle" id="enalaBtn" data-k="enala">エナラプリル<small>—</small></button><div class="doseRow" id="enalaDose"></div><div class="medDay" id="enalaDay"></div><div class="medTm" id="enalaTm"></div></div>
     </div>
     <div class="note note1">※薬の下の「朝・昼・夜」は、きょう飲んだ量(mg)です。<br>※1日2回飲む日は、もう一度の時間帯に切りかえて押す。</div>
 
@@ -1098,6 +1100,15 @@ function renderMeds(){
       const val = s===cur.slot ? form[k] : (rows[s]||{})[k];
       return '<span class="'+(s===cur.slot?'now':'')+(val?' yes':'')+'">'+s+' '+(val ? doseTxt(val).replace(/mg$/,'') : 'ー')+'</span>';
     }).join('');
+    // 飲んだ時刻（備考の「アムロジピン時刻7:30」から読む。保存済みの記録があるときだけ出す）
+    const tm = $(k+'Tm'), saved = rowNow()[k], mt = medTimeOf(k, rowNow().memo);
+    tm.innerHTML = '';
+    if (saved){
+      const b = document.createElement('button');
+      b.textContent = mt ? '飲んだ時刻 '+mt+'（直す）' : '時刻を入れる';
+      b.onclick = ()=>editMedTime(k);
+      tm.appendChild(b);
+    }
     // 量のボタン（スプシのプルダウンの中身。2.5と5.0を先に出す）
     const box = $(k+'Dose');
     const opts = (ch[k]||[]).length ? ch[k] : ['服用（2.5mg）','服用（5.0mg）'];
@@ -1204,6 +1215,32 @@ function renderSave(){
 // ───── 操作 ─────
 const medDose = {};   // 量のボタンで選んだ量
 const doseTxt = v => String(v||'').replace(/^服用[（(]|[)）]$/g,'').replace(/\.0mg/,'mg');
+// 飲んだ時刻は備考に「アムロジピン時刻7:30」の形で残す（スプシの列は増やさない）
+const MEDNAME = { amlo:'アムロジピン', enala:'エナラプリル' };
+const medTok = (k, t) => MEDNAME[k] + '時刻' + t;
+function medTimeOf(k, memo){
+  const m = String(memo||'').match(new RegExp(MEDNAME[k] + '時刻(\\d{1,2}:\\d{2})'));
+  return m ? m[1] : '';
+}
+// 時刻を尋ねる。空のまま OK／キャンセルは ''、形が違うときは入れ直してもらう（null＝やめる）
+function promptTime(msg, def){
+  let t = prompt(msg, def||''); if (t === null) return '';
+  t = t.trim().replace(/[０-９：]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0));
+  if (t && !/^\d{1,2}:\d{2}$/.test(t)){ alert('「7:30」の形で入れてください'); return promptTime(msg, def); }
+  return t;
+}
+async function editMedTime(k){
+  const old = medTimeOf(k, rowNow().memo);
+  const t = promptTime(MEDNAME[k]+'を飲んだ時刻を入れてください（例 7:30）。空にすると時刻を消します', old);
+  if (t === old) return;
+  busy(true);
+  try{
+    data = await call('tbTonpuku', cur.date, cur.slot, 0, t ? medTok(k, t) : '', old ? medTok(k, old) : '');
+    home = null; renderAll();
+    toast(t ? MEDNAME[k]+'の時刻を '+t+' にしました' : MEDNAME[k]+'の時刻を消しました');
+  }catch(e){ showErr('直せませんでした：' + (e.message||e)); }
+  busy(false);
+}
 function toggleMed(k){
   const ch = data.choices||{}, L = data.last||{};
   form[k] = form[k] ? '' : (medDose[k] || L[k] || (ch[k]||[])[0] || '服用（2.5mg）');
@@ -1215,9 +1252,22 @@ async function save(){
   if ((f.sys!==undefined || f.dia!==undefined) && ((form.sys && !form.dia) || (!form.sys && form.dia))){
     if (!confirm('上と下のどちらかが空です。このまま保存しますか？')) return;
   }
+  // アムロジピン・エナラプリル：新しく飲んだら時刻を備考に残す／外したら時刻の記録も消す
+  const rmTok = [], addTok = [];
+  const isNowSlot = nowSlot().date===cur.date && nowSlot().slot===cur.slot;
+  for (const k of ['amlo','enala']){
+    if (form[k] && !orig[k]){
+      let t = isNowSlot ? nowHHMM() : promptTime('飲んだ時刻を入れてください（例 7:30）。わからなければ空のまま「OK」', '');
+      if (t) addTok.push(medTok(k, t));
+    } else if (!form[k] && orig[k]){
+      const mt = medTimeOf(k, rowNow().memo); if (mt) rmTok.push(medTok(k, mt));
+    }
+  }
+  if (addTok.length) f.memo = [f.memo].concat(addTok).filter(Boolean).join('　');
   busy(true);
   try{
     data = await call('tbSave', cur.date, cur.slot, f);
+    for (const tok of rmTok) data = await call('tbTonpuku', cur.date, cur.slot, 0, '', tok);
     loadForm(); renderAll(); showErr(''); home = null; pocket = null; refreshLatest();
     const a = rowNow().alert;
     toast(a ? '保存しました　' + a : '保存しました');
@@ -1653,8 +1703,12 @@ function renderHomeMedList(){
     return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(inl ? '<span class="mdose">'+esc(rest)+'</span>' : '')+'</div>'+(rest && !inl ? '<div class="mc">'+esc(rest)+'</div>' : '')+'</div>';
   };
   ['amlo','enala'].forEach(k=>{
-    const parts = SLOTS.filter(s=>(rows[s]||{})[k]).map(s=>s+' '+doseTxt(rows[s][k]));
-    if (parts.length) lines.push({ k: SLOTS.findIndex(s=>(rows[s]||{})[k]), h:row(k==='amlo'?'アムロジピン':'エナラプリル', parts.join('・')) });
+    // 飲んだ時間帯ごとに1行。時刻は備考の「アムロジピン時刻7:30」から（なければ朝・昼・夜だけ）
+    SLOTS.forEach((s,i)=>{
+      const r = rows[s]||{}; if (!r[k]) return;
+      const t = medTimeOf(k, r.memo);
+      lines.push({ k:i, h:row(MEDNAME[k], s+(t?' '+t:'')+' '+doseTxt(r[k])) });
+    });
   });
   // レンビマ以外に飲んだ薬を全部（アプリで押した頓服の記録＋スプシの備考に手で書いた薬名）。「薬名／朝昼夜 時刻・量・理由」
   const known = ['オキノーム','ロキソニン','プレガバリン'];
