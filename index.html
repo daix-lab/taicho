@@ -777,10 +777,7 @@
     </details>
   </section>
 
-  <section class="card">
-    <h2>レンビマ休薬中に飲んだ薬</h2>
-    <div class="medList" id="pkRest"><div class="note">読み込み中…</div></div>
-  </section>
+  <div class="medList" id="pkRest" aria-hidden="true" style="position:absolute;left:-9999px;top:0;width:320px;height:0;overflow:hidden"></div>
 
   <section class="card">
     <h2>先生に聞くこと</h2>
@@ -2220,16 +2217,66 @@ async function loadPocket(){
 }
 // ───── レンビマ休薬中に飲んだ薬（診察タブ。2026-12-05 v97）─────
 // 最近の休薬の続き（最後の服用の時刻〜次の服用の時刻）に飲んだ薬を、日ごとに時刻つきで出す。チラージン・ウルソ・デノタスは記録していないので出ない
-// レンビマの服用間隔の履歴（スプシ R列=服用時刻・S列=前回から。直近28日・新しい順。2026-12-06 v116）
+// レンビマの服用間隔の履歴（スプシ R列=服用時刻・S列=前回から。直近28日・新しい順）。
+// 行をタップすると、前回の服用〜その服用の間に飲んだ薬を開く。休薬をはさんだ行には「休薬」の印（2026-12-06 v119）
+let ivDoses = [], ivOpen = new Set();
 function renderIntervals(){
   const box = $('pkInterval'); if (!box || !pocket) return;
-  const rs = (pocket.records||[]).filter(r=>r.date && r.lenvima && !/^休薬/.test(String(r.lenvima)) && /^\d{1,2}:\d{2}/.test(String(r.time||'')));
-  if (!rs.length){ box.innerHTML = '<div class="note">'+((pocket.records||[]).some(r=>'time' in r) ? 'この4週間に、服用時刻の記録がありません' : '時刻の情報がまだ届いていません（スプシ側の gs を貼り直して新バージョンでデプロイすると出ます）')+'</div>'; return; }
-  box.innerHTML = '<div style="display:block">' + rs.slice().reverse().map(r=>{
+  const recs = pocket.records||[];
+  ivDoses = recs.filter(r=>r.date && r.lenvima && !/^休薬/.test(String(r.lenvima)) && /^\d{1,2}:\d{2}/.test(String(r.time||'')))
+    .map(r=>({ date:r.date, slot:r.slot, time:String(r.time).match(/^\d{1,2}:\d{2}/)[0], since:r.since }));
+  if (!ivDoses.length){ box.innerHTML = '<div class="note">'+(recs.some(r=>'time' in r) ? 'この4週間に、服用時刻の記録がありません' : '時刻の情報がまだ届いていません（スプシ側の gs を貼り直して新バージョンでデプロイすると出ます）')+'</div>'; return; }
+  const restDates = recs.filter(r=>r.date && /^休薬/.test(String(r.lenvima||''))).map(r=>r.date);
+  box.innerHTML = '<div style="display:block">' + ivDoses.map((r,i)=>{
+    const prev = i > 0 ? ivDoses[i-1] : null;
+    const rest = prev && restDates.some(d=>d > prev.date && d < r.date);
     const [y,m,d] = r.date.split('/').map(Number), wd = '日月火水木金土'[new Date(y,m-1,d).getDay()];
-    return '<div class="r" style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dotted var(--line,#ddd)"><span>'+m+'/'+d+'（'+wd+'）'+esc(r.slot)+' <b>'+esc(String(r.time).match(/^\d{1,2}:\d{2}/)[0])+'</b></span><span>前回から <b>'+esc(r.since||'—')+'</b></span></div>';
-  }).join('') + '</div>';
+    return '<div class="ivItem" data-i="'+i+'" style="border-bottom:1px dotted var(--line,#ddd)">'
+      + '<div class="ivHead" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;cursor:'+(prev?'pointer':'default')+'">'
+      + '<span>'+(prev?'<span class="ivArw" style="color:var(--sub)">▸ </span>':'')+m+'/'+d+'（'+wd+'）'+esc(r.slot)+' <b>'+esc(r.time)+'</b>'+(rest?' <span style="font-size:12px;font-weight:700;color:#fff;background:var(--accent,#2f7d6b);border-radius:8px;padding:1px 7px">休薬</span>':'')+'</span>'
+      + '<span>前回から <b>'+esc(r.since||'—')+'</b></span></div>'
+      + '<div class="ivBody" style="display:none;padding:2px 0 8px"></div></div>';
+  }).reverse().join('') + '</div>';
+  ivOpen.forEach(k=>{ const el = box.querySelector('.ivItem[data-i="'+k+'"]'); if (el) openIvItem(el); });
 }
+function ivKey(t){ const [h,m] = String(t).split(':').map(Number); return (h<5 ? h+24 : h)*60 + m; }
+// 前回の服用（prev）から今回の服用（cur）までの間に飲んだ薬を、日ごとに時刻つきで出す。チラージン・ウルソ・デノタスは記録していないので出ない
+async function medsBetweenHtml(prev, cur){
+  const dates = Array.from(new Set((pocket.records||[]).map(r=>r.date).filter(d=>d && d >= prev.date && d <= cur.date))).sort();
+  const sK = ivKey(prev.time), eK = ivKey(cur.time);
+  const list = [];
+  for (const d of dates){
+    const dd = (data && data.date === d) ? data : await call('tbGetDay', d);
+    const ok = h=>{ const k = homeMedKey(h); return (d !== prev.date || k > sK) && (d !== cur.date || k < eK); };
+    const ls = buildMedLines(dd.rows||{}, d).map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x).filter(x=>ok(x.h));
+    if (ls.length) list.push({ d, ls });
+  }
+  if (!list.length) return '<div class="note">この間に記録された薬はありません</div>';
+  const cnt = {};
+  list.forEach(g=>g.ls.forEach(x=>{ const m = x.h.match(/<span class="mn">✓ <b>(.*?)<\/b>/); if (m) cnt[m[1]] = (cnt[m[1]]||0) + 1; }));
+  const WDs = ['日','月','火','水','木','金','土'];
+  let h = '<div class="medHd">合計：' + Object.keys(cnt).map(n=>n+' '+cnt[n]+'回').join('／') + '</div>';
+  list.forEach(g=>{
+    const [yy,mm,dd2] = g.d.split('/').map(Number);
+    h += '<div class="medHd" style="margin-top:8px">'+mm+'/'+dd2+'（'+WDs[new Date(yy,mm-1,dd2).getDay()]+'）</div>' + g.ls.map(x=>x.h).join('');
+  });
+  return h + '<div style="font-size:12px;color:var(--sub);margin-top:4px">※チラージン・ウルソ・デノタスは入っていません</div>';
+}
+async function openIvItem(el){
+  const i = Number(el.dataset.i), prev = i > 0 ? ivDoses[i-1] : null; if (!prev) return;
+  const body = el.querySelector('.ivBody'), arw = el.querySelector('.ivArw');
+  ivOpen.add(i); body.style.display = 'block'; if (arw) arw.textContent = '▾ ';
+  body.innerHTML = '<div class="note">読み込み中…</div>';
+  try{ body.innerHTML = await medsBetweenHtml(prev, ivDoses[i]); foldMedComments(body); }
+  catch(err){ body.innerHTML = '<div class="note" style="color:var(--warn)">読み込めませんでした：'+esc(err.message||String(err))+'</div>'; }
+}
+function refreshIntervalsOpen(){ document.querySelectorAll('#pkInterval .ivItem').forEach(el=>{ if (ivOpen.has(Number(el.dataset.i))) openIvItem(el); }); }
+document.addEventListener('click', ev=>{
+  const h = ev.target.closest && ev.target.closest('#pkInterval .ivHead'); if (!h) return;
+  const el = h.parentNode, i = Number(el.dataset.i); if (!(i > 0)) return;
+  if (ivOpen.has(i)){ ivOpen.delete(i); el.querySelector('.ivBody').style.display = 'none'; el.querySelector('.ivArw').textContent = '▸ '; }
+  else openIvItem(el);
+});
 async function renderRestMeds(){
   const box = $('pkRest'); if (!box || !pocket) return;
   try{
@@ -2301,6 +2348,7 @@ document.addEventListener('click', async ev=>{
     if (data && data.date === d) data = r;
     toast(n+' の時刻を '+(t || s)+' にしました');
     if (typeof renderRestMeds === 'function') renderRestMeds();
+    if (typeof refreshIntervalsOpen === 'function') refreshIntervalsOpen();
     if (typeof renderHomeMedList === 'function') renderHomeMedList();
   }catch(e){ showErr('直せませんでした：' + (e.message||e)); }
   busy(false);
@@ -2326,6 +2374,7 @@ document.addEventListener('click', async ev=>{
     if (data && data.date === d) data = r;
     toast(n+' の量を '+dose+' にしました');
     if (typeof renderRestMeds === 'function') renderRestMeds();
+    if (typeof refreshIntervalsOpen === 'function') refreshIntervalsOpen();
     if (typeof renderHomeMedList === 'function') renderHomeMedList();
   }catch(e){ showErr('入れられませんでした：' + (e.message||e)); }
   busy(false);
