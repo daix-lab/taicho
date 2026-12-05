@@ -53,6 +53,9 @@
   .bigBtn .sub{display:block;font-size:14px;font-weight:500;opacity:.9}
   .subRow{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:15px;color:var(--sub)}
   .linkBtn{padding:8px 4px;color:var(--blue);font-size:15px}
+  .subRow:has(.subBtns){flex-wrap:wrap;gap:8px}
+  .subBtns{display:flex;gap:8px;flex:1 1 100%}   /* 量の下に、2つのボタンを同じ幅で横にならべる */
+  .pillBtn{flex:1;padding:10px 8px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--blue);font-size:15px;white-space:nowrap}
   select{font:inherit;font-size:15px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:#fff}
 
   .medRow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
@@ -584,9 +587,8 @@
     <button class="bigBtn" id="lenBtn">💊 レンビマ 飲んだ</button>
     <div class="subRow">
       <span>量 <select id="lenDose"></select></span>
-      <button class="linkBtn" id="restBtn">今日は休薬</button>
+      <span class="subBtns"><button class="pillBtn" id="lenTimeBtn" style="display:none">服用時刻を直す</button><button class="pillBtn" id="restBtn">今日は休薬</button></span>
     </div>
-    <div class="subRow" id="lenTimeRow" style="display:none"><span></span><button class="linkBtn" id="lenTimeBtn">服用時刻を直す</button></div>
 
     <div class="medRow">
       <div class="medBox"><button class="toggle" id="amloBtn" data-k="amlo">アムロジピン<small>—</small></button><div class="doseRow" id="amloDose"></div><div class="medDay" id="amloDay"></div><div class="medTm" id="amloTm"></div></div>
@@ -1106,7 +1108,7 @@ function renderMeds(){
     b.className='bigBtn'; b.innerHTML='💊 レンビマ 飲んだ'; b.style.flexDirection=''; b.style.gap='';
   }
   $('restBtn').style.visibility = allRest ? 'hidden' : 'visible';
-  $('lenTimeRow').style.display = took ? 'flex' : 'none';
+  $('lenTimeBtn').style.display = took ? '' : 'none';
 
   ['amlo','enala'].forEach(k=>{
     const el = $(k+'Btn'), v = form[k];
@@ -1324,9 +1326,7 @@ async function takeLenvima(){
 async function editLenvimaTime(){
   const took = SLOTS.map(s=>({s, r:data.rows[s]||{}})).find(x=>x.r.time);
   if (!took) return;
-  let t = prompt('飲んだ時刻を入れてください（例 11:30）', took.r.time); if (t===null) return;
-  t = t.trim().replace(/[０-９：]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0));
-  if (!/^\d{1,2}:\d{2}$/.test(t)){ alert('「11:30」の形で入れてください'); return; }
+  const t = await askTime('レンビマを飲んだ時刻を選んでください', took.r.time, false); if (!t) return;
   if (t === took.r.time) return;
   const before = {}; SLOTS.forEach(s=>{ const r=data.rows[s]; if (r) before[s]={lenvima:r.lenvima, time:r.time}; });
   busy(true);
@@ -1418,16 +1418,20 @@ function askTime(msg, def, allowBlank){
     const bx = document.createElement('div');
     bx.style.cssText = 'background:#fff;border-radius:16px;padding:20px;width:100%;max-width:340px;box-shadow:0 8px 30px rgba(0,0,0,.3)';
     const p = document.createElement('div'); p.textContent = msg; p.style.cssText = 'font-size:15px;font-weight:700;margin-bottom:12px';
-    const inp = document.createElement('input'); inp.type = 'time'; inp.value = (/^\d{1,2}:\d{2}$/.test(def||'') ? def : nowHHMM()).replace(/^(\d):/, '0$1:');
-    inp.style.cssText = 'display:block;width:100%;box-sizing:border-box;font-size:28px;text-align:center;padding:10px;border:1px solid #ccc;border-radius:12px;margin-bottom:14px';
+    // v106：スマホ標準の時計の画面は右下の「設定」が切れるので、時・分を選ぶ欄（プルダウン）を自分で作る
+    const [dh, dm] = (/^\d{1,2}:\d{2}$/.test(def||'') ? def : nowHHMM()).split(':').map(Number);
+    const sel = (n, v, step)=>{ const s = document.createElement('select'); s.style.cssText = 'flex:1;min-width:0;font-size:28px;padding:10px 4px;border:1px solid #ccc;border-radius:12px;background:#fff;text-align:center;text-align-last:center'; for (let i=0;i<n;i+=step){ const o = document.createElement('option'); o.value = i; o.textContent = String(i).padStart(2,'0'); s.appendChild(o); } s.value = String(v); if (s.value !== String(v)) s.value = String(Math.round(v/step)*step % n); return s; };
+    const hh = sel(24, dh, 1), mm = sel(60, dm, 1);
+    const inp = document.createElement('div'); inp.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:28px';
+    const colon = document.createElement('span'); colon.textContent = '：'; inp.append(hh, colon, mm);
+    Object.defineProperty(inp, 'value', { get: ()=> hh.value + ':' + String(mm.value).padStart(2,'0') });
     const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end';
     const done = v=>{ ov.remove(); res(v); };
     const mk = (txt, v, primary)=>{ const b = document.createElement('button'); b.textContent = txt; b.style.cssText = 'padding:12px 16px;border-radius:12px;font-size:16px;border:1px solid #ccc;background:'+(primary?'#3f7d6e':'#fff')+';color:'+(primary?'#fff':'#333'); b.onclick = v; return b; };
     row.append(mk('キャンセル', ()=>done(null)));
     if (allowBlank) row.append(mk('時間帯だけ', ()=>done('')));
-    row.append(mk('OK', ()=>{ if (!inp.value) return; done(inp.value.replace(/^0(\d):/, '$1:')); }, true));
+    row.append(mk('OK', ()=>{ if (!inp.value) return; done(inp.value); }, true));
     bx.append(p, inp, row); ov.append(bx); document.body.append(ov);
-    setTimeout(()=>{ try{ inp.focus(); }catch(e){} }, 50);
   });
 }
 // 時刻のない頓服の記録（「朝 オキノーム2.5mg」）に、飲んだ時刻を入れる
