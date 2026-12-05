@@ -259,7 +259,9 @@
   .medList .mchip.none{background:transparent}
   .medList .mdose.miss{color:var(--warn);font-size:12px;font-weight:400;text-decoration:underline;cursor:pointer;padding:2px 4px}   /* 量の記録がないとき */
   .medList .mdose{font-size:14px;color:var(--sub)}
-  .medList .mdose.ed{cursor:pointer;padding:2px 4px}
+  .medList .mdose{margin-left:auto;display:inline-flex;align-items:baseline;justify-content:flex-end}   /* 量は右づめ。鉛筆の場所は、鉛筆のない行にも同じ幅であけて、量の右端をそろえる */
+  .medList .mdose .pen{display:inline-block;width:1.6em;text-align:center;color:var(--accent)}
+  .medList .mdose.ed,.medList .mdose.miss{cursor:pointer}
   .medList .rng{display:inline-block;width:5.5em}   /* 休薬の「最後の服用／次の服用」の日付をそろえる */
   .medList .mc{display:flex;align-items:flex-start;gap:4px;font-size:13px;line-height:1.6;color:var(--sub);margin:2px 0 0 calc(76px + 8px + 1.5em)}
   .medList .mc .mct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1360,7 +1362,9 @@ function renderTonList(){
     const x = document.createElement('span'); x.className = 'tx'; x.textContent = s;
     const e = document.createElement('button'); e.textContent = '直す'; e.onclick = ()=>tonEdit(s);
     const r = document.createElement('button'); r.className = 'del'; r.textContent = '消す'; r.onclick = ()=>tonDelete(s);
-    d.append(x, e, r); box.appendChild(d);
+    if (/^(朝|昼|夜) /.test(s)){ const t = document.createElement('button'); t.textContent = '時刻を入れる'; t.onclick = ()=>tonSetTime(s); d.append(x, t, e, r); }
+    else d.append(x, e, r);
+    box.appendChild(d);
   });
 }
 // ───── ひとことメモを後から直す・消す（2026-12-05 v96）─────
@@ -1404,6 +1408,28 @@ async function hitoEdit(s){
   busy(false);
 }
 
+// 時刻を聞く。キャンセル→null／空→''／「7:30」の形→その時刻（全角も可）。形が違えば聞き直す
+function askTime(msg, def){
+  for (;;){
+    let t = prompt(msg, def); if (t === null) return null;
+    t = t.trim().replace(/[０-９：]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0));
+    if (!t) return '';
+    if (/^\d{1,2}:\d{2}$/.test(t)) return t;
+    alert('「7:30」の形で入れてください');
+  }
+}
+// 時刻のない頓服の記録（「朝 オキノーム2.5mg」）に、飲んだ時刻を入れる
+async function tonSetTime(s){
+  const t = askTime('飲んだ時刻（例 7:30）', ''); if (!t) return;
+  const nw = s.replace(/^(朝|昼|夜) /, t + ' ');
+  busy(true);
+  try{
+    data = await call('tbTonpuku', cur.date, cur.slot, 0, nw, s);
+    tonLogReplace(cur.date+cur.slot, s, nw);
+    home = null; renderAll(); toast('時刻を入れました');
+  }catch(e){ showErr('入れられませんでした：' + (e.message||e)); }
+  busy(false);
+}
 function tonLogReplace(key, a, b){
   const l = tonLog[key]; if (!l) return;
   const i = l.lastIndexOf(a); if (i < 0) return;
@@ -1467,7 +1493,12 @@ async function tonpuku(delta, name){
     const why = prompt('理由（例 歯痛、下痢。なければ空のまま「OK」）', '');
     if (why && why.trim()) name += '（' + why.trim() + '）'; }
   const isNow = nowSlot().date===cur.date && nowSlot().slot===cur.slot;
-  const memo = (isNow ? nowHHMM() : cur.slot) + ' ' + name;   // 時刻がわからないときは朝・昼・夜を付ける
+  let when = isNow ? nowHHMM() : cur.slot;   // 時刻がわからないときは朝・昼・夜を付ける
+  if (!isNow){   // 今の時間帯でないとき（あとから記録）は、飲んだ時刻を聞く（2026-12-05 v103）
+    const t = askTime('飲んだ時刻（例 7:30）。わからなければ空のまま「OK」', ''); if (t === null) return;
+    if (t) when = t;
+  }
+  const memo = when + ' ' + name;
   busy(true);
   try{
     data = await call('tbTonpuku', cur.date, cur.slot, tonCnt(memo), memo, '');
@@ -1794,7 +1825,7 @@ function buildMedLines(rows, date){
     const slot = m ? m[1]+(m[2] ? ' '+m[2] : '') : '', rest = m ? m[3].trim() : String(x);
     const inl = rest && rest.length <= 8 && !/^[（(]/.test(rest);   // （理由）で始まる文は短くても説明の行へ（薬名と量の横には出さない）
     const dz = [nd, inl ? rest : ''].filter(Boolean).join(' ');   // 量は薬名のあとに空白をあけて、太字にしない
-    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose'+(fixed ? '' : ' ed')+'"'+(fixed ? '' : ' data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'" data-c="'+esc(dz)+'"')+'>'+esc(dz)+(fixed ? '' : ' ✎')+'</span>' : (/湿布|軟膏|テープ|貼/.test(n) ? '' : '<span class="mdose miss" data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'" data-c="">量なし ✎入れる</span>'))+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
+    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose'+(fixed ? '' : ' ed')+'"'+(fixed ? '' : ' data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'" data-c="'+esc(dz)+'"')+'>'+esc(dz)+'<span class="pen">'+(fixed ? '' : '✎')+'</span></span>' : (/湿布|軟膏|テープ|貼/.test(n) ? '' : '<span class="mdose miss" data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'" data-c="">量なし<span class="pen">✎</span></span>'))+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
   };
   ['amlo','enala'].forEach(k=>{
     // 飲んだ時間帯ごとに1行。時刻は備考の「アムロジピン時刻7:30」から（なければ朝・昼・夜だけ）
