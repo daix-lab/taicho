@@ -1409,18 +1409,29 @@ async function hitoEdit(s){
 }
 
 // 時刻を聞く。キャンセル→null／空→''／「7:30」の形→その時刻（全角も可）。形が違えば聞き直す
-function askTime(msg, def){
-  for (;;){
-    let t = prompt(msg, def); if (t === null) return null;
-    t = t.trim().replace(/[０-９：]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0));
-    if (!t) return '';
-    if (/^\d{1,2}:\d{2}$/.test(t)) return t;
-    alert('「7:30」の形で入れてください');
-  }
+// v104：入力欄でなく、スマホの時刻ピッカー（時・分を回して選ぶ）の小さな画面で聞く。allowBlank が true なら「時間帯だけ」のボタンも出す
+function askTime(msg, def, allowBlank){
+  return new Promise(res=>{
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
+    const bx = document.createElement('div');
+    bx.style.cssText = 'background:#fff;border-radius:16px;padding:20px;width:100%;max-width:340px;box-shadow:0 8px 30px rgba(0,0,0,.3)';
+    const p = document.createElement('div'); p.textContent = msg; p.style.cssText = 'font-size:15px;font-weight:700;margin-bottom:12px';
+    const inp = document.createElement('input'); inp.type = 'time'; inp.value = (/^\d{1,2}:\d{2}$/.test(def||'') ? def : nowHHMM()).replace(/^(\d):/, '0$1:');
+    inp.style.cssText = 'display:block;width:100%;box-sizing:border-box;font-size:28px;text-align:center;padding:10px;border:1px solid #ccc;border-radius:12px;margin-bottom:14px';
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end';
+    const done = v=>{ ov.remove(); res(v); };
+    const mk = (txt, v, primary)=>{ const b = document.createElement('button'); b.textContent = txt; b.style.cssText = 'padding:12px 16px;border-radius:12px;font-size:16px;border:1px solid #ccc;background:'+(primary?'#3f7d6e':'#fff')+';color:'+(primary?'#fff':'#333'); b.onclick = v; return b; };
+    row.append(mk('キャンセル', ()=>done(null)));
+    if (allowBlank) row.append(mk('時間帯だけ', ()=>done('')));
+    row.append(mk('OK', ()=>{ if (!inp.value) return; done(inp.value.replace(/^0(\d):/, '$1:')); }, true));
+    bx.append(p, inp, row); ov.append(bx); document.body.append(ov);
+    setTimeout(()=>{ try{ inp.focus(); }catch(e){} }, 50);
+  });
 }
 // 時刻のない頓服の記録（「朝 オキノーム2.5mg」）に、飲んだ時刻を入れる
 async function tonSetTime(s){
-  const t = askTime('飲んだ時刻（例 7:30）', ''); if (!t) return;
+  const t = await askTime('飲んだ時刻を選んでください', '', false); if (!t) return;
   const nw = s.replace(/^(朝|昼|夜) /, t + ' ');
   busy(true);
   try{
@@ -1495,7 +1506,7 @@ async function tonpuku(delta, name){
   const isNow = nowSlot().date===cur.date && nowSlot().slot===cur.slot;
   let when = isNow ? nowHHMM() : cur.slot;   // 時刻がわからないときは朝・昼・夜を付ける
   if (!isNow){   // 今の時間帯でないとき（あとから記録）は、飲んだ時刻を聞く（2026-12-05 v103）
-    const t = askTime('飲んだ時刻（例 7:30）。わからなければ空のまま「OK」', ''); if (t === null) return;
+    const t = await askTime('飲んだ時刻を選んでください', '', true); if (t === null) return;
     if (t) when = t;
   }
   const memo = when + ' ' + name;
