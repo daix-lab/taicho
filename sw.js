@@ -1,6 +1,6 @@
 // 画面のファイルだけをスマホに保存して、すばやく開けるようにする。
 // 記録のデータ（スプシとのやり取り）は保存しない。
-const CACHE = 'taicho-v110';   // 画面を新しくしたら数字を上げる
+const CACHE = 'taicho-v111';   // 画面を新しくしたら数字を上げる
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './cat/ok.png', './cat/high.png', './cat/warn.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
