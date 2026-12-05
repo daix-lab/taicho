@@ -1258,7 +1258,7 @@ function promptTime(msg, def){
 }
 async function editMedTime(k){
   const old = medTimeOf(k, rowNow().memo);
-  const t = promptTime(MEDNAME[k]+'を飲んだ時刻を入れてください（例 7:30）。空にすると時刻を消します', old);
+  const t = promptTime(MEDNAME[k]+'の服用時刻を入れてください（例 7:30）。空にすると時刻を消します', old);
   if (t === old) return;
   busy(true);
   try{
@@ -1330,7 +1330,7 @@ async function takeLenvima(){
 async function editLenvimaTime(){
   const took = SLOTS.map(s=>({s, r:data.rows[s]||{}})).find(x=>x.r.time);
   if (!took) return;
-  const t = await askTime('レンビマを飲んだ時刻を選んでください', took.r.time, false); if (!t) return;
+  const t = await askTime('レンビマの服用時刻を選んでください', took.r.time, false); if (!t) return;
   if (t === took.r.time) return;
   const before = {}; SLOTS.forEach(s=>{ const r=data.rows[s]; if (r) before[s]={lenvima:r.lenvima, time:r.time}; });
   busy(true);
@@ -2160,7 +2160,7 @@ async function renderRestMeds(){
 document.addEventListener('click', async ev=>{
   const el = ev.target.closest && ev.target.closest('.mchip.ted'); if (!el) return;
   const { td:d, ts:s, tn:n, tk:k, tc:oldT } = el.dataset;
-  const t = await askTime(n+'を飲んだ時刻を選んでください', oldT, true); if (t === null) return;
+  const t = await askTime(n+'の服用・使用時刻を選んでください', oldT, true); if (t === null) return;
   if (t === oldT) return;
   busy(true);
   try{
