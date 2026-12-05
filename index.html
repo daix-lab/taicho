@@ -257,7 +257,7 @@
   .medList .mn b{font-size:16px}
   .medList .mchip{font-size:12px;font-weight:700;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:1px 0;flex:0 0 76px;width:76px;box-sizing:border-box;text-align:center;white-space:nowrap}   /* 朝・昼・夜(時刻)の札は左端。幅をそろえて、✓ の位置を揃える */
   .medList .mchip.none{background:transparent}
-  .medList .mdose.miss{color:var(--warn);font-size:12px;font-weight:400}   /* 量の記録がないとき */
+  .medList .mdose.miss{color:var(--warn);font-size:12px;font-weight:400;text-decoration:underline;cursor:pointer;padding:2px 4px}   /* 量の記録がないとき */
   .medList .mdose{font-size:14px;color:var(--sub)}
   .medList .mc{display:flex;align-items:flex-start;gap:4px;font-size:13px;line-height:1.6;color:var(--sub);margin:2px 0 0 calc(76px + 8px + 1.5em)}
   .medList .mc .mct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1768,7 +1768,7 @@ function renderHomeMedList(){
   const el = $('homeMedList'); if (!el || !home) return;
   const dd = data || (bootCache && bootCache.day);   // 立ち上げ直後は前回の内容
   if (!dd || dd.date !== home.today){ el.innerHTML = ''; return; }
-  const lines = buildMedLines(dd.rows || {});
+  const lines = buildMedLines(dd.rows || {}, dd.date);
   el.innerHTML = lines.length ? '<div class="medHd">きょうのその他の服用履歴</div>' + lines.map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('') : '';
   foldMedComments(el);
 }
@@ -1781,7 +1781,7 @@ function foldMedComments(el){
   });
 }
 // 1日分の記録（rows）から、レンビマ以外に飲んだ薬を1行ずつ作る（ホームと「休薬中に飲んだ薬」で共通。2026-12-05）
-function buildMedLines(rows){
+function buildMedLines(rows, date){
   const lines = [];   // { h:表示, k:朝昼夜の順番 }。呼ぶ側で並べる
   const row = (n, x)=>{
     n = String(n).replace(/服用$/,'');
@@ -1792,7 +1792,7 @@ function buildMedLines(rows){
     const slot = m ? m[1]+(m[2] ? ' '+m[2] : '') : '', rest = m ? m[3].trim() : String(x);
     const inl = rest && rest.length <= 8 && !/^[（(]/.test(rest);   // （理由）で始まる文は短くても説明の行へ（薬名と量の横には出さない）
     const dz = [nd, inl ? rest : ''].filter(Boolean).join(' ');   // 量は薬名のあとに空白をあけて、太字にしない
-    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose">'+esc(dz)+'</span>' : (/湿布|軟膏|テープ|貼/.test(n) ? '' : '<span class="mdose miss">量なし</span>'))+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
+    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose">'+esc(dz)+'</span>' : (/湿布|軟膏|テープ|貼/.test(n) ? '' : '<span class="mdose miss" data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'">量なし ✎入れる</span>'))+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
   };
   ['amlo','enala'].forEach(k=>{
     // 飲んだ時間帯ごとに1行。時刻は備考の「アムロジピン時刻7:30」から（なければ朝・昼・夜だけ）
@@ -2081,15 +2081,16 @@ async function renderRestMeds(){
     else if (endDay) want.push([endDay, ()=>true]);   // 休薬明けの日で、まだ飲んでいない
     for (const [d, ok] of want){
       const dd = await get(d);
-      const ls = buildMedLines(dd.rows||{}).map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x).filter(x=>ok(x.h));
+      const ls = buildMedLines(dd.rows||{}, d).map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x).filter(x=>ok(x.h));
       if (ls.length) list.push({ d, ls });
     }
     const cnt = {};
     list.forEach(g=>g.ls.forEach(x=>{ const m = x.h.match(/<span class="mn">✓ <b>(.*?)<\/b>/); if (m) cnt[m[1]] = (cnt[m[1]]||0) + 1; }));
     const WDs = ['日','月','火','水','木','金','土'];
-    let h = '<div class="note" style="margin-bottom:6px">'
-      + (startTxt ? '最後の服用 '+esc(startTxt) : '休薬のはじめ '+shortDate(dates[s])) + ' 〜 ' + (endTxt ? '次の服用 '+esc(endTxt) : 'いまも休薬中')
-      + '<div style="font-size:12px;white-space:nowrap;margin-top:2px">チラージン・ウロソ・デノタスは入っていません</div></div>';
+    let h = '<div style="margin:2px 0 8px;font-size:15px;line-height:1.7">'
+      + '<div><span style="color:var(--sub);font-size:13px">はじめ　</span><b>' + (startTxt ? '最後の服用 '+esc(startTxt) : '休薬のはじめ '+shortDate(dates[s])) + '</b></div>'
+      + '<div><span style="color:var(--sub);font-size:13px">おわり　</span><b>' + (endTxt ? '次の服用 '+esc(endTxt) : 'いまも休薬中') + '</b></div>'
+      + '<div style="font-size:12px;color:var(--sub);margin-top:2px">※チラージン・ウロソ・デノタスは入っていません</div></div>';
     if (!list.length) h += '<div class="note">この間に記録された薬はありません</div>';
     else {
       h += '<div class="medHd">合計：' + Object.keys(cnt).map(n=>n+' '+cnt[n]+'回').join('／') + '</div>';
@@ -2101,6 +2102,28 @@ async function renderRestMeds(){
     box.innerHTML = h; foldMedComments(box);
   }catch(err){ box.innerHTML = '<div class="note" style="color:var(--warn)">読み込めませんでした：'+esc(err.message||String(err))+'</div>'; }
 }
+// 「量なし」を押して量を入れる（2026-12-05 v100）。その日・その時間帯の備考のうち、薬名を含む文に量を足す
+document.addEventListener('click', async ev=>{
+  const el = ev.target.closest && ev.target.closest('.mdose.miss'); if (!el || !el.dataset.d) return;
+  const { d, s, n } = el.dataset;
+  let dose = prompt('「'+n+'」の量（例 75mg、1錠、5mg）', ''); if (dose === null) return;
+  dose = dose.trim().replace(/[０-９．]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[\s　]/g, '');
+  if (!dose) return;
+  busy(true);
+  try{
+    const dd = (data && data.date === d) ? data : await call('tbGetDay', d);
+    const toks = String(((dd.rows||{})[s]||{}).memo||'').split('　');
+    const old = toks.find(t=>t.indexOf(n) >= 0 && !/^【体調】/.test(t));
+    if (!old){ busy(false); alert('備考の中に「'+n+'」の文が見つかりませんでした。記録タブの頓服の一覧から直してください。'); return; }
+    const nw = old.replace(n, n + dose);
+    const r = await call('tbTonpuku', d, s, 0, nw, old);
+    if (data && data.date === d) data = r;
+    toast(n+' に '+dose+' を入れました');
+    if (typeof renderRestMeds === 'function') renderRestMeds();
+    if (typeof renderHomeMedList === 'function') renderHomeMedList();
+  }catch(e){ showErr('入れられませんでした：' + (e.message||e)); }
+  busy(false);
+});
 function avg(a){ return a.length ? Math.round(a.reduce((x,y)=>x+y,0)/a.length) : null; }
 function renderPocket(){
   const P = pocket, L = limOk(P.limits) ? P.limits : null;   // 読めないときは基準の点線を出さない
