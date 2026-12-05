@@ -55,7 +55,9 @@
   .linkBtn{padding:8px 4px;color:var(--blue);font-size:15px}
   .subRow:has(.subBtns){flex-wrap:wrap;gap:8px}
   .subBtns{display:flex;gap:8px;flex:1 1 100%}   /* 量の下に、2つのボタンを同じ幅で横にならべる */
-  .pillBtn{flex:1;padding:10px 8px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--blue);font-size:15px;white-space:nowrap}
+  .lenGroup{border:2px solid var(--line);border-radius:18px;padding:10px;margin-top:6px}   /* レンビマのボタン・量・2つの小ボタンを枠で囲み、下のアムロジピン・エナラプリルと分ける */
+  .lenGroup .bigBtn{margin-top:0}
+  .pillBtn{line-height:1.3;flex:1;padding:10px 8px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--blue);font-size:15px;white-space:nowrap}
   select{font:inherit;font-size:15px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:#fff}
 
   .medRow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
@@ -584,10 +586,12 @@
   <!-- お薬 -->
   <section class="card">
     <h2>お薬</h2>
+    <div class="lenGroup">
     <button class="bigBtn" id="lenBtn">💊 レンビマ 飲んだ</button>
     <div class="subRow">
       <span>量 <select id="lenDose"></select></span>
-      <span class="subBtns"><button class="pillBtn" id="lenTimeBtn" style="display:none">服用時刻を直す</button><button class="pillBtn" id="restBtn">今日は休薬</button></span>
+      <span class="subBtns"><button class="pillBtn" id="lenTimeBtn" style="display:none">レンビマの<br>服用時刻を直す</button><button class="pillBtn" id="restBtn">レンビマ<br>今日は休薬</button></span>
+    </div>
     </div>
 
     <div class="medRow">
