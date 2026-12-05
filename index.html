@@ -432,6 +432,16 @@
   .sheetBtns{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:14px;position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--bg);padding:10px 0 16px}
   .sheetBtns button{min-height:58px;border-radius:14px;font-size:18px;font-weight:700;background:#ebe7df}
   .sheetBtns .ok{background:var(--accent);color:#fff}
+  .homeAlert{background:#fdecea;border:2px solid #e3a59a;border-radius:16px;padding:12px 14px;margin:0 0 12px}
+  .homeAlert b.hd{display:block;font-size:17px;color:var(--warn);margin-bottom:6px}
+  .homeAlert .ln{font-size:16px;line-height:1.6;padding:3px 0;border-top:1px dashed #e3a59a}
+  .homeAlert .ln:first-of-type{border-top:0}
+  .homeAlert .ln small{display:block;color:var(--sub);font-size:13px}
+  nav.tabs button{position:relative}
+  nav.tabs button .dotRed{position:absolute;top:6px;left:calc(50% + 10px);width:12px;height:12px;border-radius:50%;background:#d6452d;border:2px solid #fff;display:none}
+  nav.tabs button.hasDot .dotRed{display:block}
+  .ampm .tt{font-weight:700;margin-top:10px}
+  .ampm .sm{font-size:15px;line-height:1.6;margin:2px 0 0}
   .sumBody h4{margin:14px 0 4px;font-size:17px;color:var(--accent);border-left:5px solid var(--accent);padding-left:8px}
   .sumBody .r{font-size:16px;line-height:1.6;white-space:pre-wrap;padding:2px 0}
   .grp{background:#fff;border-radius:14px;padding:8px 12px;margin-top:8px}
@@ -534,6 +544,7 @@
 <!-- ===== ホーム（案3 ほっとホーム） ===== -->
 <div class="view" id="view-home">
   <div class="pageTitle" id="homeDate">きょう</div>
+  <div class="homeAlert" id="homeAlert" style="display:none"></div>
   <div class="sign none" id="homeSign"><div class="big">読み込み中…</div></div>
   <button class="goBtn" id="homeGo">きょうの記録をつける</button>
   <button class="goBtn light" id="homeShare" style="margin-top:8px">💌 家族に今日のようすを送る</button>
@@ -572,6 +583,16 @@
     <ul class="list" id="homeSos"></ul>
     <div id="homeTels"></div>
     <div class="note" id="homeFirst"></div>
+  </section>
+
+  <section class="card">
+    <details id="homeBackup">
+      <summary>データのバックアップ（保存）</summary>
+      <div class="note" style="margin-top:8px">スプレッドシートの中身を、このスマホにファイルで保存します。機種変更・もしもの備えです。個人の健康の情報が入っているので、保存したファイルは人に渡さないでください。</div>
+      <button class="goBtn light" id="bkJson" style="margin-top:8px">💾 全部のバックアップを保存する</button>
+      <button class="goBtn light" id="bkCsv" style="margin-top:8px">📊 毎日の記録を表（CSV）で保存する</button>
+      <div class="note" id="bkMsg"></div>
+    </details>
   </section>
 
   <section class="card">
@@ -746,6 +767,11 @@
     <div class="stat3" id="pkStats"></div>
   </section>
 
+  <section class="card ampm">
+    <h2>朝と夜のちがい（最近4週間）</h2>
+    <div id="pkAmpm"></div>
+  </section>
+
   <section class="card">
     <h2>お薬</h2>
     <div class="bigText" id="pkLen"></div>
@@ -818,7 +844,7 @@
 <nav class="tabs">
   <button data-v="home"><span class="ic">🏠</span>ホーム</button>
   <button data-v="rec"><span class="ic">✏️</span>記録</button>
-  <button data-v="stock"><span class="ic">💊</span>お薬</button>
+  <button data-v="stock"><span class="ic">💊</span>お薬<i class="dotRed"></i></button>
   <button data-v="pocket"><span class="ic">🩺</span>診察</button>
   <button data-v="labs"><span class="ic">🧪</span>検査</button>
 </nav>
@@ -1786,6 +1812,7 @@ async function addNewDrug(){
   busy(false);
 }
 function renderHomeStock(s){
+  try { renderHomeAlert(s); } catch(e){}
   const el = $('homeStock');
   if (!s.ready){ el.innerHTML = '<div class="note">' + esc(s.err || 'スプシの準備がまだです') + '</div>'; return; }
   const warn = s.items.filter(it=>it.level === 'out' || it.level === 'low');
@@ -1806,6 +1833,53 @@ function renderPkStock(s){
   const rows = s.items.filter(it=>it.now !== null);
   t.innerHTML = rows.length ? '<tr><th colspan="2" style="width:auto">薬の残り</th></tr>' + rows.map(it=>'<tr><th>' + esc(it.name) + '</th><td>'
     + fmtN(Math.max(0, it.now)) + esc(it.unit) + (it.daysLeft === 0 ? '（明日の分が足りません）' : (it.daysLeft !== null ? '（あと' + it.daysLeft + '日分）' : '')) + '</td></tr>').join('') : '';
+}
+
+// ───── 薬の足りない通知（ホームの赤い欄・お薬タブの赤い印。2026-12-06 v115）─────
+// 次の診察(予定・カレンダーに「診察・受診・外来・通院・診療」とある日)までに、残りが足りるかを見る。スプシの読み書きなし
+function nextVisit(){
+  if (!home) return null;
+  const re = /診察|受診|外来|通院|診療/;
+  const num = s=>{ const m = String(s).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? Number(m[1])*10000+Number(m[2])*100+Number(m[3]) : 0; };
+  const cand = [];
+  (home.plan||[]).forEach(p=>{ if (re.test(p.what) && num(p.date) >= num(home.today)) cand.push({ date:p.date, label:p.what }); });
+  ((home.cal||{}).events||[]).forEach(e=>{ if (re.test(e.title) && num(e.date) >= num(home.today)) cand.push({ date:e.date, label:e.title }); });
+  if (!cand.length) return null;
+  cand.sort((a,b)=> num(a.date)-num(b.date));
+  const v = cand[0], a = String(v.date).split('/').map(Number), b = String(home.today).split('/').map(Number);
+  v.days = Math.round((new Date(a[0],a[1]-1,a[2]) - new Date(b[0],b[1]-1,b[2]))/86400000);
+  return v;
+}
+function stockAlerts(s){
+  if (!s || !s.ready) return null;
+  const visit = nextVisit();
+  const short = [], low = [];
+  s.items.forEach(it=>{
+    if (it.now === null || it.now === undefined) return;
+    const gone = it.now <= 0;
+    const left = gone ? 0 : it.daysLeft;
+    if (!gone && (left === null || left === undefined)) return;   // 最近使っていない薬
+    if (visit && visit.days > 0 && left < visit.days) short.push({ it, left, gone });
+    else if (it.level === 'out' || it.level === 'low') low.push({ it, left, gone });
+  });
+  return { visit, short, low };
+}
+function renderHomeAlert(s){
+  const box = $('homeAlert'); if (!box) return;
+  const tab = document.querySelector('nav.tabs button[data-v="stock"]');
+  const A = stockAlerts(s);
+  const n = A ? A.short.length + A.low.length : 0;
+  if (tab) tab.classList.toggle('hasDot', n > 0);
+  if (!A || !n){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  const when = it=>{ const x = it.left; return it.gone ? 'もうありません' : (x === 0 ? '明日の分が足りません' : 'あと'+x+'日分' + (it.it.outDate ? '（'+shortDate(it.it.outDate)+'ごろまで）' : '')); };
+  let h = '<b class="hd">💊 薬の残りに注意</b>';
+  if (A.short.length){
+    const v = A.visit;
+    h += '<div style="font-size:14px;color:var(--sub);margin-bottom:2px">次の診察：'+esc(shortDate(v.date))+'（'+(v.days === 1 ? 'あした' : v.days+'日後')+'）までに足りなくなりそう</div>';
+    h += A.short.map(o=>'<div class="ln"><b>'+esc(o.it.name)+'</b>　'+esc(when(o))+'<small>診察の '+Math.max(1, v.days - (o.left||0))+'日前に切れる見込み。処方を先生にお願いする</small></div>').join('');
+  }
+  if (A.low.length) h += A.low.map(o=>'<div class="ln"><b>'+esc(o.it.name)+'</b>　'+esc(when(o))+'</div>').join('');
+  box.innerHTML = h; box.style.display = 'block';
 }
 
 // ───── 案3 ほっとホーム ─────
@@ -2042,6 +2116,7 @@ function renderHome(){
   renderHomeMedList();
   renderLenvimaInfo();
   renderTodayPlan();
+  try { renderHomeAlert(stock); } catch(e){}
   renderEmg(h.firstTell);
   const [y,m,d] = h.today.split('/').map(Number); const dt = new Date(y,m-1,d);
   $('homeDate').textContent = m+'/'+d+'（'+WD[dt.getDay()]+'）のようす';
@@ -2230,6 +2305,45 @@ document.addEventListener('click', async ev=>{
   }catch(e){ showErr('入れられませんでした：' + (e.message||e)); }
   busy(false);
 });
+// ───── 朝と夜のちがい（診察タブ。2026-12-06 v115）─────
+function renderAmPm(P, L){
+  const el = $('pkAmpm'); if (!el) return;
+  const [y,m,d] = P.today.split('/').map(Number);
+  const N = 28, days = []; for (let i=N-1;i>=0;i--) days.push(fmtDate(new Date(y,m-1,d-i)));
+  const ok = limOk(L);
+  const pts = slot => days.map(dk=>{ const l = P.records.filter(r=>r.date===dk && r.slot===slot && r.sys && r.dia); return { dk, s:avg(l.map(r=>r.sys)), d:avg(l.map(r=>r.dia)) }; });
+  const rangeAvg = (ps, a, b)=>{ const q = ps.slice(a,b).filter(p=>p.s!=null); return q.length ? { s:avg(q.map(p=>p.s)), d:avg(q.map(p=>p.d)), n:q.length } : null; };
+  const chart = (ps)=>{
+    const W=340,H=150,l=30,r=8,t=8,b=20, lo=50, hi=200;
+    const X = i => l + i*(W-l-r)/(N-1), Y = v => t + (hi-v)*(H-t-b)/(hi-lo);
+    let g = '';
+    [60,100,140,180].forEach(v=>{ g += '<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#eee"/><text x="'+(l-4)+'" y="'+(Y(v)+4)+'" font-size="10" text-anchor="end" fill="#999">'+v+'</text>'; });
+    if (ok) [L.th, L.tl].forEach(v=>{ g += '<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#b8b2a6" stroke-dasharray="4 3"/>'; });
+    const line = (k,c)=>{ let path='', dots='', prev=false; ps.forEach((p,i)=>{ if (p[k]==null){ prev=false; return; } path += (prev?'L':'M')+X(i)+','+Y(p[k]); prev=true; dots += '<circle cx="'+X(i)+'" cy="'+Y(p[k])+'" r="2.5" fill="'+c+'"/>'; }); return '<path d="'+path+'" fill="none" stroke="'+c+'" stroke-width="2"/>'+dots; };
+    g += line('s','#c0582f') + line('d','#3b6ea5');
+    ps.forEach((p,i)=>{ if (i%7===0 || i===N-1){ const [,mm,dd]=p.dk.split('/'); g += '<text x="'+X(i)+'" y="'+(H-5)+'" font-size="10" text-anchor="'+(i===N-1?'end':(i===0?'start':'middle'))+'" fill="#999">'+Number(mm)+'/'+Number(dd)+'</text>'; } });
+    return '<svg class="chart" viewBox="0 0 340 150">'+g+'</svg>';
+  };
+  const word = (cur, prev)=>{
+    if (!cur) return '最近1週間の記録がありません';
+    const out = [];
+    if (prev){ const df = cur.s - prev.s; out.push(df >= 6 ? '先週より上がっています' : df <= -6 ? '先週より下がっています' : '先週とほぼ同じです'); }
+    if (ok) out.push((cur.s >= L.th || cur.d >= L.tl) ? '平均は「高め」の目安以上です' : '平均は「高め」の目安より低めです');
+    return out.join('。');
+  };
+  let h = '', avgs = {};
+  ['朝','夜'].forEach(slot=>{
+    const ps = pts(slot), cur = rangeAvg(ps, N-7, N), prev = rangeAvg(ps, N-14, N-7), all = rangeAvg(ps, 0, N);
+    avgs[slot] = all;
+    h += '<div class="tt">'+slot+'</div>' + (ps.some(p=>p.s!=null) ? chart(ps) : '<div class="note">この4週間の記録がありません</div>')
+      + '<div class="sm">この1週間の平均 <b>'+(cur ? cur.s+' / '+cur.d : '—')+'</b>'+(prev ? '（先週 '+prev.s+' / '+prev.d+'）' : '')+'<br>'+esc(word(cur, prev))+'</div>';
+  });
+  h += '<div class="legend"><span class="lg"><i style="background:#c0582f"></i>上</span><span class="lg"><i style="background:#3b6ea5"></i>下</span><span class="lg"><i style="border-top:2px dashed #b8b2a6;height:0;background:none"></i>点線は高めの目安</span></div>';
+  if (avgs['朝'] && avgs['夜']){ const df = avgs['朝'].s - avgs['夜'].s;
+    h += '<div class="note">4週間の平均は、朝 '+avgs['朝'].s+' / '+avgs['朝'].d+'、夜 '+avgs['夜'].s+' / '+avgs['夜'].d+'。上の血圧は、'+(Math.abs(df) < 5 ? '朝と夜でほぼ同じ' : df > 0 ? '朝のほうが'+df+'高い' : '夜のほうが'+(-df)+'高い')+'です。</div>'; }
+  h += '<div class="note"><span class="ph">※一言は、平均の比べ方だけで決めた目安です。診断ではありません。</span><br><span class="ph">　気になるときは主治医に確認。</span></div>';
+  el.innerHTML = h;
+}
 function avg(a){ return a.length ? Math.round(a.reduce((x,y)=>x+y,0)/a.length) : null; }
 function renderPocket(){
   const P = pocket, L = limOk(P.limits) ? P.limits : null;   // 読めないときは基準の点線を出さない
@@ -2277,6 +2391,7 @@ function renderPocket(){
   const shown = memoAll ? memos : memos.slice(0,6);
   $('pkMemos').innerHTML = shown.map(r=>'<li><span class="when">'+esc(shortDate(r.date))+' '+esc(r.slot)+(r.pain!=null?'　痛み'+r.pain:'')+'</span>'+esc(memoTxt(r))+'</li>').join('') || '<li>ありません</li>';
   $('pkMore').style.display = (!memoAll && memos.length>6) ? 'inline-block' : 'none';
+  try { renderAmPm(P, L); } catch(e){ const x = $('pkAmpm'); if (x) x.innerHTML = '<div class="note">表示できませんでした</div>'; }
   // 伝えること
   renderEmg(P.firstTell);   // 救急欄はホーム下部へ移した（2026-12-01）
   renderBrief();
@@ -2286,6 +2401,46 @@ function rich(s){
   // 短いかっこ(22字まで)はひとかたまりに。長いかっこは普通に流す
   return esc(s).replace(/\r?\n/g, '<br>').replace(/（[^（）]*）/g, m=> m.length <= 22 ? '<span class="ph">'+m+'</span>' : m).replace(/。(?=[^<\s])/g, '。<br>');
 }
+
+// ───── データのバックアップ（ホーム下。2026-12-06 v115）─────
+// スプシ側に tbBackupAll があれば全タブを保存。まだなければ、いま読める範囲(直近28日の記録・メモ・薬の残り・検査)だけ保存する
+async function fetchBackup(){
+  try { return await call('tbBackupAll'); }
+  catch(e){
+    if (!/使えない呼び出し/.test(String(e.message||e))) throw e;
+    const [pocketNow, memosNow, stockNow, labsNow] = await Promise.all([call('tbGetPocket'), call('tbGetMemos').catch(()=>null), call('tbGetStock').catch(()=>null), call('tbGetLabs').catch(()=>null)]);
+    return { partial:true, savedAt: nowSlot().date, book:'（簡易版）', note:'スプシ側が未更新のため、直近28日の記録などだけです', pocket: pocketNow, memos: memosNow, stock: stockNow, labs: labsNow };
+  }
+}
+async function saveBlobFile(blob, name){
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files:[file] })){ try{ await navigator.share({ files:[file], title:name }); return 'share'; }catch(e){ if (e && e.name === 'AbortError') return 'cancel'; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  return 'download';
+}
+function csvOf(rows){ return rows.map(r=>r.map(c=>{ const s = String(c==null?'':c); return /[",\r\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; }).join(',')).join('\r\n'); }
+async function doBackup(kind){
+  const msg = $('bkMsg'), btn = $(kind === 'csv' ? 'bkCsv' : 'bkJson');
+  msg.textContent = '読み込んでいます…（数秒）'; btn.disabled = true;
+  try{
+    const B = await fetchBackup();
+    const stamp = String(B.savedAt||'').replace(/\D/g,'').slice(0,8) || fmtDate(new Date()).replace(/\//g,'');
+    if (kind === 'csv'){
+      const rows = B.sheets && B.sheets['毎日の記録'];
+      if (!rows){ msg.textContent = 'スプシ側が未更新のため、表(CSV)は作れません。上の「全部のバックアップ」を使ってください。'; btn.disabled = false; return; }
+      const r = await saveBlobFile(new Blob(['﻿'+csvOf(rows)], { type:'text/csv' }), '体調ボタン帳_毎日の記録_'+stamp+'.csv');
+      if (r !== 'cancel') msg.textContent = '保存しました（'+rows.length+'行）。'; else msg.textContent = '';
+    } else {
+      const names = B.sheets ? Object.keys(B.sheets) : [];
+      const total = names.reduce((x,k)=>x+B.sheets[k].length, 0);
+      const r = await saveBlobFile(new Blob([JSON.stringify(B)], { type:'application/json' }), '体調ボタン帳_バックアップ_'+stamp+'.json');
+      msg.textContent = r === 'cancel' ? '' : (B.partial ? '簡易版を保存しました（'+B.note+'）。' : '保存しました（'+names.length+'個のタブ・合計'+total+'行）。');
+    }
+  }catch(e){ msg.textContent = '保存できませんでした：'+(e.message||e); }
+  btn.disabled = false;
+}
+$('bkJson').onclick = ()=> doBackup('json');
+$('bkCsv').onclick = ()=> doBackup('csv');
 
 // ───── 診察前の1枚まとめ（2026-12-05 v113）─────
 // 診察タブにすでに出ている内容(記録・薬・聞くこと・伝えること)を1つにまとめ、画面・画像・文章で出す。スプシは読み書きしない
