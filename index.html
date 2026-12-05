@@ -2622,7 +2622,27 @@ async function readShot(file){
       await fixTimes(w, file, canvas.width, recs);
       return showTable(recs);
     }
-    const one = (await parseHome(w, canvas, data)) || recs[0] || null;
+    let homeErr = '';
+    let one = null;
+    try { one = await parseHome(w, canvas, data); } catch(e){ homeErr = String(e.message||e); }
+    // ホームの読み直しが失敗したときの予備：最初に読んだ行から「129/77」と、あとの「57」を拾う（2026-12-05）
+    if (!one || !one.sys || !one.dia){
+      const ls = data.lines.slice().sort((a,b)=>a.bbox.y0-b.bbox.y0).map(l=>l.text.replace(/\s+/g,' ').trim());
+      const bi = ls.findIndex(t=>/^\D{0,2}\d{2,3}\s*\/\s*\d{2,3}\D{0,2}$/.test(t));
+      if (bi >= 0){
+        const m = ls[bi].match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
+        const pl = ls.slice(bi+1).find(t=>/^\d{2,3}$/.test(t));
+        const tl = ls.find(t=>/\d{1,2}:\d{2}/.test(t) && /[(（]/.test(t)) || ls.find(t=>/\d{1,2}:\d{2}/.test(t) && !/^\d{1,2}:\d{2}\s*\D{0,6}$/.test(t));
+        const o = { sys: fixNum(m[1],260), dia: fixNum(m[2],170), pulse: pl ? fixNum(pl,200) : null, hh:null, mm:null, mo:null, d:null, y:new Date().getFullYear() };
+        if (tl){
+          let k = tl.match(/(\d{1,2})\/(\d{1,2})/); if (k){ o.mo=+k[1]; o.d=+k[2]; }
+          k = tl.match(/(\d{1,2}):(\d{2})/); if (k && okTime(k[1],k[2])){ o.hh=+k[1]; o.mm=+k[2]; }
+        }
+        if (o.sys && o.dia) one = o;
+      }
+    }
+    ocrDbg += '\nホーム読み直し：' + (homeErr || (one ? '読めた' : '読めず'));
+    if (!one) one = recs[0] || null;
     if (!one || !one.sys || !one.dia){
       $('ocrMsg').className = 'ocrMsg bad';
       // 原因をあとで調べられるように、読み取れた文字をたたんで付ける（2026-12-04）
@@ -2633,6 +2653,7 @@ async function readShot(file){
       const pl = placeOf(one.y, one.mo, one.d, one.hh);
       $('oDate').value = pl.date.replace(/\//g,'-'); if (pl.slot) $('oSlot').value = pl.slot;
     }
+    else if (one.hh != null){ const pl = placeOf(new Date().getFullYear(), new Date().getMonth()+1, new Date().getDate(), one.hh); $('oSlot').value = pl.slot; }
     $('ocrMsg').className = 'ocrMsg';
     $('ocrMsg').textContent = '測った時刻：' + (one.hh!=null ? (one.mo? one.mo+'/'+one.d+' ' : '') + one.hh+':'+pad(one.mm) : '読めませんでした（日付と時間帯を確かめてください）');
   }catch(e){
