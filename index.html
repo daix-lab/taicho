@@ -257,6 +257,7 @@
   .medList .mn b{font-size:16px}
   .medList .mchip{font-size:12px;font-weight:700;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:1px 0;flex:0 0 76px;width:76px;box-sizing:border-box;text-align:center;white-space:nowrap}   /* 朝・昼・夜(時刻)の札は左端。幅をそろえて、✓ の位置を揃える */
   .medList .mchip.none{background:transparent}
+  .medList .mdose.miss{color:var(--warn);font-size:12px;font-weight:400}   /* 量の記録がないとき */
   .medList .mdose{font-size:14px;color:var(--sub)}
   .medList .mc{display:flex;align-items:flex-start;gap:4px;font-size:13px;line-height:1.6;color:var(--sub);margin:2px 0 0 calc(76px + 8px + 1.5em)}
   .medList .mc .mct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1452,6 +1453,15 @@ async function tonpuku(delta, name){
     return;
   }
   if (name === ''){ name = prompt('飲んだ薬の名前（例 プレガバリン、ロキソニン）', ''); if (!name) return; name = name.trim();
+    // 量を入れ忘れないように聞く（2026-12-05 v98）。空のときは、本当に量なしでよいか確かめる
+    let dose = '';
+    for (;;){
+      dose = prompt('「'+name+'」の量（例 75mg、1錠、5mg）', '');
+      if (dose === null) return;
+      dose = dose.trim().replace(/[０-９．]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0));
+      if (dose || confirm('量を入れずに記録しますか？\n（あとで記録の頓服の一覧の「直す」で足せます）')) break;
+    }
+    if (dose) name += dose.replace(/[\s　]/g, '');
     const why = prompt('理由（例 歯痛、下痢。なければ空のまま「OK」）', '');
     if (why && why.trim()) name += '（' + why.trim() + '）'; }
   const isNow = nowSlot().date===cur.date && nowSlot().slot===cur.slot;
@@ -1782,7 +1792,7 @@ function buildMedLines(rows){
     const slot = m ? m[1]+(m[2] ? ' '+m[2] : '') : '', rest = m ? m[3].trim() : String(x);
     const inl = rest && rest.length <= 8 && !/^[（(]/.test(rest);   // （理由）で始まる文は短くても説明の行へ（薬名と量の横には出さない）
     const dz = [nd, inl ? rest : ''].filter(Boolean).join(' ');   // 量は薬名のあとに空白をあけて、太字にしない
-    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose">'+esc(dz)+'</span>' : '')+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
+    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose">'+esc(dz)+'</span>' : '<span class="mdose miss">量なし</span>')+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
   };
   ['amlo','enala'].forEach(k=>{
     // 飲んだ時間帯ごとに1行。時刻は備考の「アムロジピン時刻7:30」から（なければ朝・昼・夜だけ）
