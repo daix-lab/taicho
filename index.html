@@ -1792,7 +1792,7 @@ function buildMedLines(rows){
     const slot = m ? m[1]+(m[2] ? ' '+m[2] : '') : '', rest = m ? m[3].trim() : String(x);
     const inl = rest && rest.length <= 8 && !/^[（(]/.test(rest);   // （理由）で始まる文は短くても説明の行へ（薬名と量の横には出さない）
     const dz = [nd, inl ? rest : ''].filter(Boolean).join(' ');   // 量は薬名のあとに空白をあけて、太字にしない
-    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose">'+esc(dz)+'</span>' : '<span class="mdose miss">量なし</span>')+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
+    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip">'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose">'+esc(dz)+'</span>' : (/湿布|軟膏|テープ|貼/.test(n) ? '' : '<span class="mdose miss">量なし</span>'))+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
   };
   ['amlo','enala'].forEach(k=>{
     // 飲んだ時間帯ごとに1行。時刻は備考の「アムロジピン時刻7:30」から（なければ朝・昼・夜だけ）
@@ -1824,6 +1824,7 @@ function buildMedLines(rows){
       if (/^【体調】|^起床/.test(tk)) return;
       // スプシに手で書いた備考：「オキノーム2.5mg+プレガバリン」のように、薬名を含む部分を拾う
       tk.split(/[+＋、,，・]/).forEach(pc=>{
+        if (/[。？！?!]/.test(pc)) return;   // 「…オキノームでは厳しい。」のような感想の文は、飲んだ記録ではない
         const pn = medNorm(pc);
         const k = known.find(n=>pn.indexOf(medNorm(n)) >= 0);
         if (!k || skip.test(pc) || seen.has(k)) return;
@@ -2088,7 +2089,7 @@ async function renderRestMeds(){
     const WDs = ['日','月','火','水','木','金','土'];
     let h = '<div class="note" style="margin-bottom:6px">'
       + (startTxt ? '最後の服用 '+esc(startTxt) : '休薬のはじめ '+shortDate(dates[s])) + ' 〜 ' + (endTxt ? '次の服用 '+esc(endTxt) : 'いまも休薬中')
-      + '<br>チラージン・ウロソ・デノタスは入っていません</div>';
+      + '<div style="font-size:12px;white-space:nowrap;margin-top:2px">チラージン・ウロソ・デノタスは入っていません</div></div>';
     if (!list.length) h += '<div class="note">この間に記録された薬はありません</div>';
     else {
       h += '<div class="medHd">合計：' + Object.keys(cnt).map(n=>n+' '+cnt[n]+'回').join('／') + '</div>';
