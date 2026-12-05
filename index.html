@@ -1903,7 +1903,7 @@ function bpLevel(sys, dia, L){
 const shortDate = s => { const m = String(s).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? Number(m[2])+'/'+Number(m[3]) : s; };
 // 服用履歴の並べ順（分）：時刻があればその時刻。なければ時間帯の始まり（朝5:00・昼11:00・夜17:00）。0〜4:59 は夜のあとへ
 function homeMedKey(h){
-  const m = String(h).match(/class="mchip">(朝|昼|夜)(?: (\d{1,2}):(\d{2}))?</); if (!m) return 0;
+  const m = String(h).match(/class="mchip(?: ted)?"[^>]*>(朝|昼|夜)(?: (\d{1,2}):(\d{2}))?</); if (!m) return 0;
   if (m[2] === undefined) return {朝:300, 昼:660, 夜:1020}[m[1]];
   const hh = Number(m[2]);
   return (hh < 5 ? hh + 24 : hh) * 60 + Number(m[3]);
