@@ -780,6 +780,11 @@
   </section>
 
   <section class="card">
+    <h2>レンビマの服用間隔（前回から）</h2>
+    <div class="medList" id="pkInterval"><div class="note">読み込み中…</div></div>
+  </section>
+
+  <section class="card">
     <h2>レンビマ休薬中に飲んだ薬</h2>
     <div class="medList" id="pkRest"><div class="note">読み込み中…</div></div>
   </section>
@@ -2199,12 +2204,23 @@ async function loadPocket(){
   catch(e){ showErr(e.message||String(e)); }
   busy(false);
   renderRestMeds();
+  renderIntervals();
   renderPkStock(await ensureStock());
   renderBrief();
   loadMemos();
 }
 // ───── レンビマ休薬中に飲んだ薬（診察タブ。2026-12-05 v97）─────
 // 最近の休薬の続き（最後の服用の時刻〜次の服用の時刻）に飲んだ薬を、日ごとに時刻つきで出す。チラージン・ウルソ・デノタスは記録していないので出ない
+// レンビマの服用間隔の履歴（スプシ R列=服用時刻・S列=前回から。直近28日・新しい順。2026-12-06 v116）
+function renderIntervals(){
+  const box = $('pkInterval'); if (!box || !pocket) return;
+  const rs = (pocket.records||[]).filter(r=>r.date && r.lenvima && !/^休薬/.test(String(r.lenvima)) && /^\d{1,2}:\d{2}/.test(String(r.time||'')));
+  if (!rs.length){ box.innerHTML = '<div class="note">'+((pocket.records||[]).some(r=>'time' in r) ? 'この4週間に、服用時刻の記録がありません' : '時刻の情報がまだ届いていません（スプシ側の gs を貼り直して新バージョンでデプロイすると出ます）')+'</div>'; return; }
+  box.innerHTML = '<div style="display:block">' + rs.slice().reverse().map(r=>{
+    const [y,m,d] = r.date.split('/').map(Number), wd = '日月火水木金土'[new Date(y,m-1,d).getDay()];
+    return '<div class="r" style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dotted var(--line,#ddd)"><span>'+m+'/'+d+'（'+wd+'）'+esc(r.slot)+' <b>'+esc(String(r.time).match(/^\d{1,2}:\d{2}/)[0])+'</b></span><span>前回から <b>'+esc(r.since||'—')+'</b></span></div>';
+  }).join('') + '</div>';
+}
 async function renderRestMeds(){
   const box = $('pkRest'); if (!box || !pocket) return;
   try{
