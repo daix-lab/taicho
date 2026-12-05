@@ -1829,7 +1829,7 @@ function buildMedLines(rows, date){
         const k = known.find(n=>pn.indexOf(medNorm(n)) >= 0);
         if (!k || skip.test(pc) || seen.has(k)) return;
         seen.add(k);
-        let rest = pc.indexOf(k) >= 0 ? pc.replace(k,'').trim() : '';   // 表記ゆれ（ウロソなど）のときは、量などは出さない
+        let rest = pc.indexOf(k) >= 0 ? pc.replace(k,'').trim() : '';   // 表記ゆれ（ウルソなど）のときは、量などは出さない
         // 「服用1:00：2.5mg」→「1:00 2.5mg」。時刻を先に取り出し、「服用」と「：」を取る
         const tmm = rest.match(/\d{1,2}[:：]\d{2}/);
         const tmTxt = tmm ? tmm[0].replace('：',':') : '';
@@ -2053,7 +2053,7 @@ async function loadPocket(){
   loadMemos();
 }
 // ───── レンビマ休薬中に飲んだ薬（診察タブ。2026-12-05 v97）─────
-// 最近の休薬の続き（最後の服用の時刻〜次の服用の時刻）に飲んだ薬を、日ごとに時刻つきで出す。チラージン・ウロソ・デノタスは記録していないので出ない
+// 最近の休薬の続き（最後の服用の時刻〜次の服用の時刻）に飲んだ薬を、日ごとに時刻つきで出す。チラージン・ウルソ・デノタスは記録していないので出ない
 async function renderRestMeds(){
   const box = $('pkRest'); if (!box || !pocket) return;
   try{
@@ -2087,10 +2087,11 @@ async function renderRestMeds(){
     const cnt = {};
     list.forEach(g=>g.ls.forEach(x=>{ const m = x.h.match(/<span class="mn">✓ <b>(.*?)<\/b>/); if (m) cnt[m[1]] = (cnt[m[1]]||0) + 1; }));
     const WDs = ['日','月','火','水','木','金','土'];
-    let h = '<div style="margin:2px 0 8px;font-size:15px;line-height:1.7">'
-      + '<div><span style="color:var(--sub);font-size:13px">はじめ　</span><b>' + (startTxt ? '最後の服用 '+esc(startTxt) : '休薬のはじめ '+shortDate(dates[s])) + '</b></div>'
-      + '<div><span style="color:var(--sub);font-size:13px">おわり　</span><b>' + (endTxt ? '次の服用 '+esc(endTxt) : 'いまも休薬中') + '</b></div>'
-      + '<div style="font-size:12px;color:var(--sub);margin-top:2px">※チラージン・ウロソ・デノタスは入っていません</div></div>';
+    // 「.medList div」が横並び（flex）になるので、ここは display:block にして、1行ずつ縦に出す
+    let h = '<div style="display:block;margin:2px 0 8px;font-size:15px;line-height:1.8">'
+      + '<div style="display:block">はじめ　<b>' + (startTxt ? '最後の服用 '+esc(startTxt) : '休薬のはじめ '+shortDate(dates[s])) + '</b></div>'
+      + '<div style="display:block">おわり　<b>' + (endTxt ? '次の服用　'+esc(endTxt) : 'いまも休薬中') + '</b></div>'
+      + '<div style="display:block;font-size:12px;color:var(--sub);margin-top:2px">※チラージン・ウルソ・デノタスは入っていません</div></div>';
     if (!list.length) h += '<div class="note">この間に記録された薬はありません</div>';
     else {
       h += '<div class="medHd">合計：' + Object.keys(cnt).map(n=>n+' '+cnt[n]+'回').join('／') + '</div>';
