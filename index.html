@@ -432,6 +432,8 @@
   .sheetBtns{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:14px;position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--bg);padding:10px 0 16px}
   .sheetBtns button{min-height:58px;border-radius:14px;font-size:18px;font-weight:700;background:#ebe7df}
   .sheetBtns .ok{background:var(--accent);color:#fff}
+  .sumBody h4{margin:14px 0 4px;font-size:17px;color:var(--accent);border-left:5px solid var(--accent);padding-left:8px}
+  .sumBody .r{font-size:16px;line-height:1.6;white-space:pre-wrap;padding:2px 0}
   .grp{background:#fff;border-radius:14px;padding:8px 12px;margin-top:8px}
   .gh{font-size:16px;font-weight:700;padding:4px 0}
   .gdone{display:block;font-size:13px;font-weight:400;color:var(--sub)}
@@ -713,6 +715,7 @@
 <!-- ===== 診察（案2 診察ポケット） ===== -->
 <div class="view" id="view-pocket">
   <div class="pageTitle">診察ポケット</div>
+  <button class="camBtn" id="sumBtn" style="display:block;margin:0 0 12px">📄 診察前の1枚まとめを作る</button>
 
   <section class="card brief" id="brief">
     <h2>ドクターに必ず伝えること</h2>
@@ -820,6 +823,19 @@
 </nav>
 
 <div class="saveBar"><button id="saveBtn" disabled>保存する</button></div>
+<!-- 診察前の1枚まとめ（2026-12-05 v113） -->
+<div class="sheet" id="sumSheet">
+  <div class="sheetBox">
+    <h3 id="sumTitle">診察前の1枚まとめ</h3>
+    <div class="sub">診察室で見せる・渡す用です。記録から自動で作ります。</div>
+    <div class="sumBody" id="sumBody"></div>
+    <div class="sheetBtns" style="grid-template-columns:1fr 1fr">
+      <button class="ok" id="sumImg" style="font-size:16px">🖼 画像で送る・保存</button>
+      <button class="ok" id="sumTxt" style="font-size:16px">💬 文章で送る</button>
+    </div>
+    <button class="linkBtn" id="sumClose" style="display:block;margin:0 auto">とじる</button>
+  </div>
+</div>
 <!-- 画面写真から読み取った結果の確認 -->
 <div class="sheet" id="ocrSheet">
   <div class="sheetBox">
@@ -2269,6 +2285,80 @@ function rich(s){
   // 短いかっこ(22字まで)はひとかたまりに。長いかっこは普通に流す
   return esc(s).replace(/\r?\n/g, '<br>').replace(/（[^（）]*）/g, m=> m.length <= 22 ? '<span class="ph">'+m+'</span>' : m).replace(/。(?=[^<\s])/g, '。<br>');
 }
+
+// ───── 診察前の1枚まとめ（2026-12-05 v113）─────
+// 診察タブにすでに出ている内容(記録・薬・聞くこと・伝えること)を1つにまとめ、画面・画像・文章で出す。スプシは読み書きしない
+function plain(s){ return String(s==null?'':s).replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/[ \t]*\n[ \t]*/g,'\n').trim(); }
+function buildSummary(){
+  const P = pocket; if (!P) return null;
+  const [y,m,d] = P.today.split('/').map(Number);
+  const from = fmtDate(new Date(y, m-1, d-13));
+  const recent = P.records.filter(r=>r.date>=from);
+  const S = [];
+  const mm = (memos && memos.ready) ? memos.memos : [];
+  if (mm.length) S.push({ h:'先生に必ず伝えること', rows: mm.map((x,i)=>(i+1)+'. '+(x.star?'★ ':'')+plain(x.text)+(x.who && !MM_SAME_HOSP.includes(x.who) ? '（'+x.who+'）' : '')) });
+  if ((P.asks||[]).length) S.push({ h:'先生に聞くこと', rows: P.asks.map((a,i)=>(i+1)+'. '+plain(a.q)+(a.who ? '（'+a.who+'）' : '')) });
+  const now = [...$('mmNow').querySelectorAll('tr')].map(tr=> plain(tr.querySelector('th').innerHTML)+'：'+plain(tr.querySelector('td').innerHTML).replace(/\n/g,'／'));
+  if (now.length) S.push({ h:'いまの体調（記録より）', rows: now });
+  // 血圧：日ごとに 朝・昼・夜
+  const WDs = ['日','月','火','水','木','金','土'];
+  const byD = {}; recent.forEach(r=>{ if (r.sys && r.dia) (byD[r.date] = byD[r.date] || {})[r.slot] = r.sys+'/'+r.dia; });
+  const bpRows = Object.keys(byD).sort().map(dk=>{ const [yy,mo,dd] = dk.split('/').map(Number);
+    return mo+'/'+dd+'（'+WDs[new Date(yy,mo-1,dd).getDay()]+'）　'+['朝','昼','夜'].filter(s=>byD[dk][s]).map(s=>s+' '+byD[dk][s]).join('　'); });
+  if (bpRows.length) S.push({ h:'血圧の記録（最近2週間・上/下）', rows: bpRows });
+  // お薬
+  const meds = [ plain($('pkLen').textContent) ].filter(Boolean).concat((P.meds||[]).map(r=>plain(r[0])+'：'+plain(r[1]).replace(/\n/g,' ')+(r[2] ? '（'+plain(r[2]).replace(/\n/g,' ')+'）' : '')));
+  if (meds.length) S.push({ h:'お薬', rows: meds });
+  const rx = [...$('mmRx').querySelectorAll('li')].filter(li=>!li.classList.contains('note')).map(li=>plain(li.textContent));
+  if (rx.length) S.push({ h:'処方をお願いしたい薬（残りが少ない）', rows: rx });
+  const rest = String($('pkRest').innerText||'').split('\n').map(s=>s.trim()).filter(s=>/^(はじめ|おわり|合計)/.test(s));
+  if (rest.length) S.push({ h:'レンビマ休薬中に飲んだ薬', rows: rest.concat(['（日ごとの時刻は診察タブ）']) });
+  const memoTxt = r=> String(r.memo||'').replace(/【体調】[^　]*/,'').replace(/^　+|　+$/g,'').trim();
+  const ms = recent.filter(r=>memoTxt(r)).reverse().slice(0,8);
+  if (ms.length) S.push({ h:'気になったこと（最近2週間の備考）', rows: ms.map(r=>{ const [yy,mo,dd] = r.date.split('/').map(Number); return mo+'/'+dd+' '+r.slot+(r.pain!=null?'（痛み'+r.pain+'）':'')+'　'+memoTxt(r); }) });
+  return { title:'診察前まとめ', date:(m+'/'+d+'（'+WDs[new Date(y,m-1,d).getDay()]+'）作成'), sections:S };
+}
+function summaryText(M){ return M.title+'　'+M.date+'\n\n'+M.sections.map(s=>'■'+s.h+'\n'+s.rows.join('\n')).join('\n\n'); }
+function summaryCanvas(M){
+  const W = 1080, pad = 48, FONT = '"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif';
+  const f = (px,b)=> (b?'bold ':'')+px+'px '+FONT;
+  const mg = document.createElement('canvas').getContext('2d');
+  const wrap = (t,px,b,maxW)=>{ mg.font = f(px,b); const out=[]; String(t).split('\n').forEach(p=>{ let cur=''; for (const ch of p){ if (mg.measureText(cur+ch).width > maxW){ out.push(cur); cur = ch; } else cur += ch; } out.push(cur); }); return out; };
+  const items = []; let y = pad;
+  const add = (t,px,b,col,gap,x,bar)=>{ wrap(t,px,b,W-pad*2-(x||0)).forEach((ln,i)=>{ y += (i===0?gap:0) + Math.round(px*1.5); items.push({t:ln,px,b,col,x:x||0,y,bar:i===0&&bar}); }); };
+  add(M.title,52,true,'#222',0); add(M.date,28,false,'#777',4);
+  M.sections.forEach(s=>{ add(s.h,36,true,'#2f6f5e',30,0,true); s.rows.forEach(r=> add(r,32,false,'#222',8)); });
+  const H = y + pad;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,W,H);
+  g.textBaseline = 'alphabetic';
+  items.forEach(it=>{ if (it.bar){ g.fillStyle = '#2f6f5e'; g.fillRect(pad-4, it.y-it.px, 8, it.px+8); } g.font = f(it.px,it.b); g.fillStyle = it.col; g.fillText(it.t, pad+it.x+(it.bar?14:0), it.y); });
+  return c;
+}
+let sumModel = null;
+$('sumBtn').onclick = ()=>{
+  const M = buildSummary();
+  if (!M){ toast('まだ読み込み中です。少し待ってください'); return; }
+  sumModel = M;
+  $('sumBody').innerHTML = '<div style="font-size:13px;color:var(--sub)">'+esc(M.date)+'</div>' + M.sections.map(s=>'<h4>'+esc(s.h)+'</h4>'+s.rows.map(r=>'<div class="r">'+esc(r)+'</div>').join('')).join('');
+  $('sumSheet').classList.add('show');
+};
+$('sumClose').onclick = ()=> $('sumSheet').classList.remove('show');
+$('sumTxt').onclick = async ()=>{
+  if (!sumModel) return; const t = summaryText(sumModel);
+  try{ if (navigator.share){ await navigator.share({ title:'診察前まとめ', text:t }); return; } }catch(e){ if (e && e.name === 'AbortError') return; }
+  try{ await navigator.clipboard.writeText(t); toast('文章をコピーしました。LINE などに貼れます'); }catch(e){ showErr('送れませんでした'); }
+};
+$('sumImg').onclick = async ()=>{
+  if (!sumModel) return;
+  try{
+    const blob = await new Promise(res=> summaryCanvas(sumModel).toBlob(res, 'image/png'));
+    const file = new File([blob], '診察前まとめ.png', { type:'image/png' });
+    if (navigator.canShare && navigator.canShare({ files:[file] })){ try{ await navigator.share({ files:[file], title:'診察前まとめ' }); return; }catch(e){ if (e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '診察前まとめ.png'; document.body.appendChild(a); a.click(); a.remove();
+    toast('画像を保存しました');
+  }catch(e){ showErr('画像にできませんでした：'+(e.message||e)); }
+};
 
 // ───── 先生に必ず伝えること ─────
 const MM_SAME_HOSP = ['主治医','CTを撮った病院','11/30 の総合検査の先生'];   // 上の「かかりつけ病院」の行にまとめた宛先
