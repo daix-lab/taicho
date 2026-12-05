@@ -652,6 +652,7 @@
     <div class="chips" id="chips"></div>
     <textarea id="memo" placeholder="気になったこと&#10;（先生に伝えたいこと など）"></textarea>
     <div class="already" id="already"></div>
+    <div class="tonList" id="hitoList"></div>
   </section>
 
   <!-- その日の記録 -->
@@ -1155,6 +1156,7 @@ function renderForm(){
   const r = rowNow();
   const a = $('already');
   if (r.memo){ a.style.display='block'; a.textContent = 'すでに入っている備考：\n' + r.memo; } else a.style.display='none';
+  renderHitoList();
   renderSave();
 }
 
@@ -1272,7 +1274,7 @@ async function save(){
     }
   }
   // ひとことメモは、保存した時刻を頭に付けて備考に残す（2026-12-05）。「7:30 」の形にすると頓服の記録と見分けがつかないので「のひとこと：」を付ける
-  if (f.memo) f.memo = '（' + nowHHMM() + '）' + f.memo;   // 2026-12-05 v95：「9:31のひとこと：」を短い「（9:31）」に
+  if (f.memo) f.memo = '（' + nowHHMM() + '）' + f.memo.replace(/　/g, ' ');   // 全角の空白は備考の区切りなので半角にする   // 2026-12-05 v95：「9:31のひとこと：」を短い「（9:31）」に
   if (addTok.length) f.memo = [f.memo].concat(addTok).filter(Boolean).join('　');
   busy(true);
   try{
@@ -1353,6 +1355,47 @@ function renderTonList(){
     d.append(x, e, r); box.appendChild(d);
   });
 }
+// ───── ひとことメモを後から直す・消す（2026-12-05 v96）─────
+// 備考のうち、頓服・飲んだ時刻・【体調】以外の文を「ひとことメモ」として一覧にする
+const hitoPre = s => (String(s).match(/^(（\d{1,2}:\d{2}）|\d{1,2}:\d{2}のひとこと：)/) || [''])[0];
+function hitoEntries(){
+  return String(rowNow().memo||'').split('　').filter(s=> s.trim() && !/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(s) && !/(アムロジピン|エナラプリル)時刻\d/.test(s) && !/^【体調】/.test(s));
+}
+function renderHitoList(){
+  const box = $('hitoList'); if (!box) return;
+  box.innerHTML = '';
+  hitoEntries().forEach(s=>{
+    const d = document.createElement('div'); d.className = 'it';
+    const x = document.createElement('span'); x.className = 'tx'; x.textContent = s;
+    const e = document.createElement('button'); e.textContent = '直す'; e.onclick = ()=>hitoEdit(s);
+    const r = document.createElement('button'); r.className = 'del'; r.textContent = '消す'; r.onclick = ()=>hitoDelete(s);
+    d.append(x, e, r); box.appendChild(d);
+  });
+}
+async function hitoDelete(s){
+  if (!confirm('「'+s+'」を消しますか？')) return;
+  busy(true);
+  try{
+    data = await call('tbTonpuku', cur.date, cur.slot, 0, '', s);
+    home = null; pocket = null; renderAll(); toast('消しました');
+  }catch(e){ showErr('消せませんでした：' + (e.message||e)); }
+  busy(false);
+}
+async function hitoEdit(s){
+  const pre = hitoPre(s), body = s.slice(pre.length);
+  const nw = prompt('メモを書きなおす（時刻の「'+(pre||'なし')+'」はそのまま残ります）', body);
+  if (nw === null) return;
+  const v = nw.trim().replace(/　/g, ' ');
+  if (!v){ if (confirm('空になります。このメモを消しますか？')) return hitoDelete(s); return; }
+  if (v === body) return;
+  busy(true);
+  try{
+    data = await call('tbTonpuku', cur.date, cur.slot, 0, pre + v, s);
+    home = null; pocket = null; renderAll(); toast('直しました');
+  }catch(e){ showErr('直せませんでした：' + (e.message||e)); }
+  busy(false);
+}
+
 function tonLogReplace(key, a, b){
   const l = tonLog[key]; if (!l) return;
   const i = l.lastIndexOf(a); if (i < 0) return;
