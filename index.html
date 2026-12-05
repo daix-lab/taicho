@@ -1271,6 +1271,8 @@ async function save(){
       const mt = medTimeOf(k, rowNow().memo); if (mt) rmTok.push(medTok(k, mt));
     }
   }
+  // ひとことメモは、保存した時刻を頭に付けて備考に残す（2026-12-05）。「7:30 」の形にすると頓服の記録と見分けがつかないので「のひとこと：」を付ける
+  if (f.memo) f.memo = nowHHMM() + 'のひとこと：' + f.memo;
   if (addTok.length) f.memo = [f.memo].concat(addTok).filter(Boolean).join('　');
   busy(true);
   try{
