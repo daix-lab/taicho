@@ -536,6 +536,7 @@
   <div class="pageTitle" id="homeDate">きょう</div>
   <div class="sign none" id="homeSign"><div class="big">読み込み中…</div></div>
   <button class="goBtn" id="homeGo">きょうの記録をつける</button>
+  <button class="goBtn light" id="homeShare" style="margin-top:8px">💌 家族に今日のようすを送る</button>
   <details class="todayPlan" id="homeToday">
     <summary id="homeTodaySum">きょうの予定</summary>
     <ul class="list" id="homeTodayList"></ul>
@@ -2335,27 +2336,69 @@ function summaryCanvas(M){
   items.forEach(it=>{ if (it.bar){ g.fillStyle = '#2f6f5e'; g.fillRect(pad-4, it.y-it.px, 8, it.px+8); } g.font = f(it.px,it.b); g.fillStyle = it.col; g.fillText(it.t, pad+it.x+(it.bar?14:0), it.y); });
   return c;
 }
+// ───── 家族に今日のようすを送る（2026-12-05 v114）─────
+// ホームに出ている今日の内容(血圧・レンビマ・体調・頓服・薬の残り・予定・連絡先)を、送れる形にまとめる。スプシは読み書きしない
+function buildFamily(){
+  const h = home; if (!h) return null;
+  const [y,m,d] = h.today.split('/').map(Number);
+  const WDs = ['日','月','火','水','木','金','土'];
+  const dd = data || (bootCache && bootCache.day);
+  const rows = (dd && dd.date === h.today) ? SLOTS.map(s=>({ s, r:(dd.rows||{})[s]||{} })) : [];
+  const S = [];
+  const bp = rows.filter(x=>x.r.sys && x.r.dia).map(x=>x.s+' '+x.r.sys+'/'+x.r.dia+(x.r.pulse?'（脈拍'+x.r.pulse+'）':''));
+  const bigEl = document.querySelector('#homeSign .big');
+  const lv = bigEl ? plain(bigEl.innerHTML) : '';
+  S.push({ h:'血圧', rows: bp.length ? bp.concat(lv && /判定/.test(lv) ? [lv] : []) : ['きょうはまだ測っていません'] });
+  S.push({ h:'レンビマ', rows: [ plain($('homeMed').innerHTML).replace(/\n/g,'　') ] });
+  const feel = [];
+  const pains = rows.filter(x=>x.r.pain!=null && x.r.pain!=='').map(x=>x.s+' '+x.r.pain);
+  if (pains.length) feel.push('痛み（0〜10）：'+pains.join('、'));
+  const toks = []; rows.forEach(x=> String(x.r.memo||'').split('　').forEach(t=>{ if (t) toks.push({ s:x.s, t }); }));
+  toks.filter(o=>/^【体調】/.test(o.t)).forEach(o=> feel.push(o.t.replace(/^【体調】/,'').replace(/:/g,' ').replace(/・/g,'、')+'（'+o.s+'）'));
+  const wt = rows.map(x=>x.r.weight).filter(Boolean).pop(); if (wt) feel.push('体重：'+String(wt).replace(/kg$/,'')+'kg');
+  if (feel.length) S.push({ h:'体調', rows: feel });
+  const ton = toks.filter(o=>/^\d{1,2}:\d{2} オキノーム/.test(o.t)).map(o=>o.t.replace(/（.*$/,''));
+  if (ton.length) S.push({ h:'頓服', rows: ton });
+  const memo = toks.filter(o=>!/^【体調】/.test(o.t) && !/^\d{1,2}:\d{2} /.test(o.t) && !/^(朝|昼|夜) /.test(o.t) && !/時刻\d/.test(o.t)).map(o=>o.t);
+  if (memo.length) S.push({ h:'メモ', rows: memo });
+  const low = [...$('homeStock').querySelectorAll('li')].map(li=> li.children.length ? [...li.children].map(c=>plain(c.textContent)).join('　') : plain(li.textContent));
+  if (low.length) S.push({ h:'お薬の残りが少ない', rows: low });
+  const plan = [...$('homePlan').querySelectorAll('li')].filter(li=>!/近い予定はありません/.test(li.textContent)).slice(0,3).map(li=>plain(li.innerText).replace(/\n/g,' '));
+  if (plan.length) S.push({ h:'これからの予定', rows: plan });
+  const tel = (h.tels||[]).filter(t=>!/7119|救急電話相談|救急車を呼ぶか/.test(t.name+t.sub)).map(t=>plain(t.name.replace(/^埼玉医科大学(?=国際)/,''))+'：'+t.tel);
+  const ft = (h.firstTell||[])[0];
+  S.push({ h:'困ったとき', rows: tel.concat(['救急電話相談：#7119 または 048-824-4199','救急車：119'], ft ? ['救急では最初に：'+plain(ft[0])] : []) });
+  return { title:'体調ボタン帳　きょうのようす', date:(m+'/'+d+'（'+WDs[new Date(y,m-1,d).getDay()]+'）'), sections:S };
+}
 let sumModel = null;
+function openSummary(M, title){
+  sumModel = M; $('sumTitle').textContent = title;
+  $('sumBody').innerHTML = '<div style="font-size:13px;color:var(--sub)">'+esc(M.date)+'</div>' + M.sections.map(s=>'<h4>'+esc(s.h)+'</h4>'+s.rows.map(r=>'<div class="r">'+esc(r)+'</div>').join('')).join('');
+  $('sumSheet').classList.add('show');
+}
+$('homeShare').onclick = ()=>{
+  const M = buildFamily();
+  if (!M){ toast('まだ読み込み中です。少し待ってください'); return; }
+  openSummary(M, '家族に送る');
+};
 $('sumBtn').onclick = ()=>{
   const M = buildSummary();
   if (!M){ toast('まだ読み込み中です。少し待ってください'); return; }
-  sumModel = M;
-  $('sumBody').innerHTML = '<div style="font-size:13px;color:var(--sub)">'+esc(M.date)+'</div>' + M.sections.map(s=>'<h4>'+esc(s.h)+'</h4>'+s.rows.map(r=>'<div class="r">'+esc(r)+'</div>').join('')).join('');
-  $('sumSheet').classList.add('show');
+  openSummary(M, '診察前の1枚まとめ');
 };
 $('sumClose').onclick = ()=> $('sumSheet').classList.remove('show');
 $('sumTxt').onclick = async ()=>{
   if (!sumModel) return; const t = summaryText(sumModel);
-  try{ if (navigator.share){ await navigator.share({ title:'診察前まとめ', text:t }); return; } }catch(e){ if (e && e.name === 'AbortError') return; }
+  try{ if (navigator.share){ await navigator.share({ title:sumModel.title, text:t }); return; } }catch(e){ if (e && e.name === 'AbortError') return; }
   try{ await navigator.clipboard.writeText(t); toast('文章をコピーしました。LINE などに貼れます'); }catch(e){ showErr('送れませんでした'); }
 };
 $('sumImg').onclick = async ()=>{
   if (!sumModel) return;
   try{
     const blob = await new Promise(res=> summaryCanvas(sumModel).toBlob(res, 'image/png'));
-    const file = new File([blob], '診察前まとめ.png', { type:'image/png' });
-    if (navigator.canShare && navigator.canShare({ files:[file] })){ try{ await navigator.share({ files:[file], title:'診察前まとめ' }); return; }catch(e){ if (e && e.name === 'AbortError') return; } }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '診察前まとめ.png'; document.body.appendChild(a); a.click(); a.remove();
+    const file = new File([blob], sumModel.title.replace(/[　 ]/g,'_')+'.png', { type:'image/png' });
+    if (navigator.canShare && navigator.canShare({ files:[file] })){ try{ await navigator.share({ files:[file], title:sumModel.title }); return; }catch(e){ if (e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
     toast('画像を保存しました');
   }catch(e){ showErr('画像にできませんでした：'+(e.message||e)); }
 };
