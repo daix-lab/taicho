@@ -551,8 +551,11 @@
   .tellRow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.5}
   .tellRow button{min-height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700;padding:4px 10px}
   .tellRow button:disabled{background:#eee;color:var(--sub)}
-  .schSet{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
-  .schSet summary{font-size:15px;color:var(--blue);cursor:pointer;padding:6px 0}
+  #view-home{position:relative}
+  .gearBtn{position:absolute;right:0;top:10px;width:46px;height:46px;border-radius:50%;background:#fff;border:2px solid var(--line);font-size:24px;line-height:1;color:var(--sub);z-index:2}
+  .setNums{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .setNums label{font-size:14px;color:var(--sub);display:block}
+  .setNums input{width:100%;height:50px;font-size:20px;text-align:center;border:2px solid var(--line);border-radius:10px;margin-top:4px;background:#fff}
   .setDose{border:2px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
   .setDose .tm{display:flex;gap:8px;align-items:center;font-size:16px;font-weight:700}
   .setDose input[type=time]{height:46px;font-size:18px;border:2px solid var(--line);border-radius:10px;padding:0 8px;background:#fff}
@@ -580,6 +583,7 @@
 
 <!-- ===== ホーム（案3 ほっとホーム） ===== -->
 <div class="view" id="view-home">
+  <button class="gearBtn" id="gearBtn" aria-label="設定">⚙</button>
   <div class="pageTitle" id="homeDate">きょう</div>
   <div class="homeAlert" id="homeAlert" style="display:none"></div>
   <div class="sign none" id="homeSign"><div class="big">読み込み中…</div></div>
@@ -596,7 +600,6 @@
     <div class="schTitle">きょうのオキノーム</div>
     <div id="schOki"></div>
     <div id="schRest"></div>
-    <details class="schSet" id="schSet"><summary>⚙ 定時の薬の設定（薬・量・時刻）</summary><div id="schSetBody"></div></details>
   </section>
 
   <section class="card">
@@ -741,6 +744,37 @@
   </section>
 </div>
 
+<!-- ===== 設定（ホームの ⚙ から開く） ===== -->
+<div class="view" id="view-settings">
+  <button class="linkBtn" id="setBack" style="margin-top:14px">← ホームにもどる</button>
+  <div class="pageTitle" style="margin-top:6px">設定</div>
+
+  <section class="card">
+    <h2>定時の薬（薬・量・時刻）</h2>
+    <div id="schSetBody"></div>
+  </section>
+
+  <section class="card">
+    <h2>オキノームの目安・休薬日の声かけ</h2>
+    <div class="setNums">
+      <div><label>オキノームの1日の目安（包）</label><input id="numOki" inputmode="numeric" maxlength="2"></div>
+      <div><label>休薬日の声かけ（前回のレンビマから何時間）</label><input id="numRest" inputmode="numeric" maxlength="2"></div>
+    </div>
+    <button class="goBtn" id="numSave">この内容で保存する</button>
+    <div class="note">スプレッドシートの「まとめとアラート」タブに書きます。家族のスマホにも同じ内容が出ます。</div>
+  </section>
+
+  <section class="card">
+    <details id="homeBackup">
+      <summary>データのバックアップ（保存）</summary>
+      <div class="note" style="margin-top:8px">スプレッドシートの中身を、このスマホにファイルで保存します。機種変更・もしもの備えです。個人の健康の情報が入っているので、保存したファイルは人に渡さないでください。</div>
+      <button class="goBtn light" id="bkJson" style="margin-top:8px">💾 全部のバックアップを保存する</button>
+      <button class="goBtn light" id="bkCsv" style="margin-top:8px">📊 毎日の記録を表（CSV）で保存する</button>
+      <div class="note" id="bkMsg"></div>
+    </details>
+  </section>
+</div>
+
 <!-- ===== お薬の残り ===== -->
 <div class="view" id="view-stock">
   <div class="pageTitle">お薬の残り</div>
@@ -851,16 +885,6 @@
     <h2>気になったこと（最近2週間の備考）</h2>
     <ul class="list memoList" id="pkMemos"></ul>
     <button class="linkBtn" id="pkMore" style="display:none">もっと見る</button>
-  </section>
-
-  <section class="card">
-    <details id="homeBackup">
-      <summary>データのバックアップ（保存）</summary>
-      <div class="note" style="margin-top:8px">スプレッドシートの中身を、このスマホにファイルで保存します。機種変更・もしもの備えです。個人の健康の情報が入っているので、保存したファイルは人に渡さないでください。</div>
-      <button class="goBtn light" id="bkJson" style="margin-top:8px">💾 全部のバックアップを保存する</button>
-      <button class="goBtn light" id="bkCsv" style="margin-top:8px">📊 毎日の記録を表（CSV）で保存する</button>
-      <div class="note" id="bkMsg"></div>
-    </details>
   </section>
 
 </div>
@@ -2075,10 +2099,13 @@ function renderHomeSched(){
       }
     }
   }
-  if (!$('schSet').open) renderSchSet();
+  if (view !== 'settings') renderSchSet();
 }
 // ── 設定（薬・量・時刻。スプシ「まとめとアラート」に保存。表示のオン・オフはこのスマホだけ）──
 let schDraft = null;
+$('gearBtn').onclick = async ()=>{ showView('settings', true); if (!home) await loadHome(); renderSchSet(); };
+$('setBack').onclick = ()=> showView('home');
+$('numSave').onclick = schNumsSave;
 function renderSchSet(reset){
   if (reset !== false || !schDraft){
     schDraft = { doses: schDoses().map(d=>({ time: String(d.time).replace(/^(\d):/,'0$1:'), items: schParse(d.items).map(i=>({ name:i.name, dose:i.dose })) })) };
@@ -2092,6 +2119,7 @@ function renderSchSet(reset){
   h += '<label style="display:block;margin-top:12px;font-size:15px"><input type="checkbox" id="schShowChk"'+(schHidden()?'':' checked')+'> ホームに定時の薬を出す（このスマホだけ）</label>';
   h += '<button class="goBtn" id="schSaveBtn">この内容で保存する</button><div class="note">保存すると、スプシの「まとめとアラート」タブ（A列「定時の薬」）に書きます。家族のスマホにも同じ内容が出ます。</div>';
   box.innerHTML = h;
+  renderSchNums();
   box.querySelectorAll('[data-act]').forEach(b=> b.onclick = ()=>{
     schReadDraft();
     const dEl = b.closest('.setDose'), i = dEl ? Number(dEl.dataset.i) : -1, a = b.dataset.act;
@@ -2103,6 +2131,23 @@ function renderSchSet(reset){
   });
   $('schSaveBtn').onclick = schSave;
 }
+function renderSchNums(){
+  const S = (home && home.sched) || {}; if (S.err) return;
+  if (document.activeElement !== $('numOki')) $('numOki').value = S.okiMax || '';
+  if (document.activeElement !== $('numRest')) $('numRest').value = S.restHours || '';
+}
+async function schNumsSave(){
+  if (!home || !home.sched || home.sched.err){ alert('読み込み中です。少し待ってからもう一度押してください'); return; }
+  const a = Number($('numOki').value.replace(/[０-９]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0))), b = Number($('numRest').value.replace(/[０-９]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0)));
+  if (!(a >= 1 && a <= 20) || !(b >= 1 && b <= 72) || a !== Math.floor(a) || b !== Math.floor(b)){ alert('目安は 1〜20 の整数、時間は 1〜72 の整数で入れてください'); return; }
+  busy(true, '保存しています…');
+  try{
+    const r = await call('tbSchedNums', a, b);
+    home.sched = Object.assign({}, home.sched, r); renderHomeSched(); renderSchNums();
+    toast('目安と声かけの時間を保存しました');
+  }catch(e){ showErr('保存できませんでした：' + (e.message||e)); }
+  busy(false);
+}
 function schReadDraft(){
   const box = $('schSetBody');
   schDraft.doses = Array.from(box.querySelectorAll('.setDose')).map(el=>({
@@ -2111,6 +2156,7 @@ function schReadDraft(){
   }));
 }
 async function schSave(){
+  if (!home || !home.sched || home.sched.err){ alert('読み込み中です。少し待ってからもう一度押してください'); return; }
   schReadDraft();
   try { localStorage.setItem('tbSchHide', $('schShowChk').checked ? '0' : '1'); } catch(e){}
   const doses = [];
@@ -2126,7 +2172,7 @@ async function schSave(){
   try{
     const r = await call('tbSchedSave', doses);
     if (home){ home.sched = Object.assign({}, home.sched, r); }
-    $('schSet').open = false; renderHomeSched();
+    renderHomeSched(); renderSchSet(); renderSchNums();
     toast('定時の薬の設定を保存しました');
   }catch(e){ showErr('保存できませんでした：' + (e.message||e)); }
   busy(false);
