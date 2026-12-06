@@ -1726,7 +1726,7 @@ function specChips(it){
   return '<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="ph" style="font-size:13px;color:var(--sub)">規格：</span>'
     + it.choices.map(c=>{
       const on = c.toLowerCase() === cur;
-      return '<button type="button" data-stspec="' + esc(c) + '" data-n="' + esc(it.name) + '" style="font-size:14px;padding:5px 12px;border-radius:999px;border:1px solid ' + (on ? 'var(--accent)' : 'var(--line)') + ';background:' + (on ? 'var(--accent)' : '#fff') + ';color:' + (on ? '#fff' : 'var(--text,#222)') + ';font-weight:700">' + esc(c) + '</button>';
+      return '<button type="button" data-stspec="' + esc(c) + '" data-n="' + esc(it.name) + '" style="font-size:14px;padding:5px 12px;border-radius:999px;border:1px solid ' + (on ? 'var(--accent)' : 'var(--line)') + ';background:' + (on ? 'var(--accent)' : '#fff') + ';color:' + (on ? '#fff' : 'var(--ink)') + ';font-weight:700">' + esc(c) + '</button>';
     }).join('') + '</div>';
 }
 async function setSpec(name, spec){
@@ -1934,6 +1934,8 @@ function foldMedComments(el){
 const MEDNAMES_KEY = 'taichoMedNames';
 function userMedNames(){ try{ const a = JSON.parse(localStorage.getItem(MEDNAMES_KEY)||'[]'); return Array.isArray(a) ? a.filter(x=>typeof x==='string') : []; }catch(e){ return []; } }
 function rememberMedName(n){ try{ n = String(n||'').trim(); if (!n) return; const a = userMedNames(); if (!a.includes(n)){ a.push(n); localStorage.setItem(MEDNAMES_KEY, JSON.stringify(a.slice(-50))); } }catch(e){} }
+// 「+ ＋ 、 , ， ・」で分けるが、（ ）の中は分けない（理由の文「（首の後ろ、肩の痛み）」が切れないように。2026-12-06 v120）
+function splitOutsideParen(s){ const out = []; let d = 0, cur = ''; for (const ch of String(s)){ if (ch==='（'||ch==='(') d++; else if ((ch==='）'||ch===')') && d>0) d--; if (d===0 && /[+＋、,，・]/.test(ch)){ out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; }
 function buildMedLines(rows, date){
   const lines = [];   // { h:表示, k:朝昼夜の順番 }。呼ぶ側で並べる
   const row = (n, x, fixed, kind)=>{   // fixed：記録タブの欄から来た行（アムロジピンなど）は、ここでは量を直せない
@@ -1970,7 +1972,7 @@ function buildMedLines(rows, date){
         const q = m[2].match(/^([^（(]+)(.*)$/);
         const nm = (q?q[1]:m[2]).trim();
         // 「プレガバリン+ロキソニン湿布」のように1回に複数の薬名があれば、薬ごとに1行にする
-        nm.split(/[+＋、,，・]/).map(x=>x.trim()).filter(Boolean).filter(isKnownMed).forEach(one=>{
+        splitOutsideParen(nm).map(x=>x.trim()).filter(Boolean).filter(isKnownMed).forEach(one=>{
           lines.push({ k:SLOTS.indexOf(s), h:row(one, s+(/:/.test(m[1])?' '+m[1]:'')+(q&&q[2]?' '+q[2]:'')) });
           seen.add(one);
         });
@@ -1978,20 +1980,22 @@ function buildMedLines(rows, date){
       }
       if (/^【体調】|^起床/.test(tk)) return;
       // スプシに手で書いた備考：「オキノーム2.5mg+プレガバリン」のように、薬名を含む部分を拾う
-      tk.split(/[+＋、,，・]/).forEach(pc=>{
+      splitOutsideParen(tk).forEach(pc=>{
         if (/[。？！?!]/.test(pc)) return;   // 「…オキノームでは厳しい。」のような感想の文は、飲んだ記録ではない
         const pn = medNorm(pc);
         const k = known.find(n=>pn.indexOf(medNorm(n)) >= 0);
         if (!k || skip.test(pc) || seen.has(k)) return;
         seen.add(k);
         let rest = pc.indexOf(k) >= 0 ? pc.replace(k,'').trim() : '';   // 表記ゆれ（ウルソなど）のときは、量などは出さない
+        let kName = k;
+        { const sf = rest.match(/^(湿布|テープ|パップ|軟膏|ゲル|クリーム)/); if (sf){ kName = k + sf[1]; rest = rest.slice(sf[1].length).trim(); } }   // 「ロキソニン湿布」は錠剤と間違えないよう、名前に湿布まで入れる
         // 「服用1:00：2.5mg」→「1:00 2.5mg」。時刻を先に取り出し、「服用」と「：」を取る
         const tmm = rest.match(/\d{1,2}[:：]\d{2}/);
         const tmTxt = tmm ? tmm[0].replace('：',':') : '';
         if (tmm) rest = rest.replace(tmm[0], '');
         rest = rest.replace(/服用/g,'').replace(/[：:]/g,' ').replace(/\s+/g,' ').trim();
         const extra = [tmTxt, rest].filter(Boolean).join(' ');
-        lines.push({ k:SLOTS.indexOf(s), h:row(k, s+(extra && extra.length <= 14 ? ' '+extra : '')) });
+        lines.push({ k:SLOTS.indexOf(s), h:row(kName, s+(extra && (extra.length <= 14 || /^[（(]/.test(extra) || /[（(]/.test(extra)) ? ' '+extra : '')) });
         if (k === 'オキノーム') oki++;
       });
     });
@@ -2016,7 +2020,7 @@ function renderLenvimaInfo(){
     (days ? '<div class="r">服用日数<span><b>'+esc(String(days).replace('服用','服用 '))+'</b>'+(tr.days ? '' : '（'+shortDate(l.date)+'）')+'</span></div>' : '')
     + '<div class="r">前回の服用<span><b>'+shortDate(l.date)+' '+esc(l.time)+'</b></span></div>'
     + '<div class="r">最後に飲んでから<span><b id="lenElapsed">'+lenElapsedTxt(l)+'</b></span></div>'
-    + '<button class="linkBtn" id="lenToInterval" style="margin-top:6px">服用間隔の履歴を見る ›</button>';
+    + '<div style="display:block;text-align:right"><button class="linkBtn" id="lenToInterval" style="margin-top:4px;font-size:16px">服用間隔の履歴を見る ›</button></div>';
 }
 document.addEventListener('click', ev=>{   // ホームのお薬カード → 診察タブの「服用間隔」を開いて、そこまで動く（2026-12-06 v118）
   if (!(ev.target.closest && ev.target.closest('#lenToInterval'))) return;
@@ -2231,11 +2235,13 @@ function renderIntervals(){
     const prev = i > 0 ? ivDoses[i-1] : null;
     const rest = prev && restDates.some(d=>d > prev.date && d < r.date);
     const [y,m,d] = r.date.split('/').map(Number), wd = '日月火水木金土'[new Date(y,m-1,d).getDay()];
-    return '<div class="ivItem" data-i="'+i+'" style="border-bottom:1px dotted var(--line,#ddd)">'
-      + '<div class="ivHead" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;cursor:'+(prev?'pointer':'default')+'">'
-      + '<span>'+(prev?'<span class="ivArw" style="color:var(--sub)">▸ </span>':'')+m+'/'+d+'（'+wd+'）'+esc(r.slot)+' <b>'+esc(r.time)+'</b>'+(rest?' <span style="font-size:12px;font-weight:700;color:#fff;background:var(--accent,#2f7d6b);border-radius:8px;padding:1px 7px">休薬</span>':'')+'</span>'
-      + '<span>前回から <b>'+esc(r.since||'—')+'</b></span></div>'
-      + '<div class="ivBody" style="display:none;padding:2px 0 8px"></div></div>';
+    return '<div class="ivItem" data-i="'+i+'" style="display:block;border-bottom:1px solid var(--line,#e3e3e3)">'
+      + '<div class="ivHead" style="display:block;padding:12px 2px;cursor:'+(prev?'pointer':'default')+'">'
+      + '<span style="display:inline-block;width:1.5em;font-size:18px;color:var(--accent,#2f7d6b)" class="ivArw">'+(prev?'▶':'')+'</span>'
+      + '<b style="font-size:18px">'+m+'/'+d+'（'+wd+'）'+esc(r.slot)+' '+esc(r.time)+'</b>'
+      + (rest?' <span style="font-size:13px;font-weight:700;color:#fff;background:var(--accent,#2f7d6b);border-radius:9px;padding:2px 9px;margin-left:6px">休薬</span>':'')
+      + '<div style="display:block;margin:2px 0 0 1.5em;font-size:15px;color:var(--sub,#666)">前回から <b style="color:var(--ink)">'+esc(r.since||'—')+'</b>'+(prev?'':'')+'</div></div>'
+      + '<div class="ivBody" style="display:none;margin:0 0 10px;padding:8px 10px;background:var(--bg);border-radius:10px"></div></div>';
   }).reverse().join('') + '</div>';
   ivOpen.forEach(k=>{ const el = box.querySelector('.ivItem[data-i="'+k+'"]'); if (el) openIvItem(el); });
 }
@@ -2265,7 +2271,7 @@ async function medsBetweenHtml(prev, cur){
 async function openIvItem(el){
   const i = Number(el.dataset.i), prev = i > 0 ? ivDoses[i-1] : null; if (!prev) return;
   const body = el.querySelector('.ivBody'), arw = el.querySelector('.ivArw');
-  ivOpen.add(i); body.style.display = 'block'; if (arw) arw.textContent = '▾ ';
+  ivOpen.add(i); body.style.display = 'block'; if (arw) arw.textContent = '▼';
   body.innerHTML = '<div class="note">読み込み中…</div>';
   try{ body.innerHTML = await medsBetweenHtml(prev, ivDoses[i]); foldMedComments(body); }
   catch(err){ body.innerHTML = '<div class="note" style="color:var(--warn)">読み込めませんでした：'+esc(err.message||String(err))+'</div>'; }
@@ -2274,7 +2280,7 @@ function refreshIntervalsOpen(){ document.querySelectorAll('#pkInterval .ivItem'
 document.addEventListener('click', ev=>{
   const h = ev.target.closest && ev.target.closest('#pkInterval .ivHead'); if (!h) return;
   const el = h.parentNode, i = Number(el.dataset.i); if (!(i > 0)) return;
-  if (ivOpen.has(i)){ ivOpen.delete(i); el.querySelector('.ivBody').style.display = 'none'; el.querySelector('.ivArw').textContent = '▸ '; }
+  if (ivOpen.has(i)){ ivOpen.delete(i); el.querySelector('.ivBody').style.display = 'none'; el.querySelector('.ivArw').textContent = '▶'; }
   else openIvItem(el);
 });
 async function renderRestMeds(){
