@@ -607,9 +607,13 @@
   <section class="card" id="homeSched" style="display:none">
     <h2>きょうの定時の薬</h2>
     <div id="schNext"></div>
-    <div class="schTitle">きょうのオキノーム</div>
-    <div id="schOki"></div>
     <div id="schRest"></div>
+  </section>
+
+  <section class="card" id="homeOki" style="display:none">
+    <h2>きょうのオキノーム</h2>
+    <div class="setHelp">頓服です。痛いときだけ飲みます。</div>
+    <div id="schOki"></div>
   </section>
 
   <section class="card">
@@ -2063,7 +2067,7 @@ const schHidden = () => { try { return localStorage.getItem('tbSchHide') === '1'
 function renderHomeSched(){
   const card = $('homeSched'); if (!card) return;
   const S = home && home.sched;
-  if (!S || S.err){ card.style.display = 'none'; return; }
+  if (!S || S.err){ card.style.display = 'none'; $('homeOki').style.display = 'none'; return; }
   card.style.display = '';
   const now = schNowMin(), D = nowSlot().date;
   // ① 定時の薬
@@ -2093,6 +2097,7 @@ function renderHomeSched(){
   $('schNext').querySelectorAll('[data-sch]').forEach(b=> b.onclick = ()=>schTake(b.dataset.sch));
   // ② 今日のオキノーム
   const okiEl = $('schOki');
+  $('homeOki').style.display = S.okiMax > 0 ? '' : 'none';
   if (S.okiMax > 0){
     let n = 0; ['朝','昼','夜'].forEach(sl=> schToks(schRow(D, sl).memo).forEach(x=>{ if (/オキノーム/.test(x) && !/[。？！?!]/.test(x)) n++; }));
     const over = n > S.okiMax;
