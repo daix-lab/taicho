@@ -552,12 +552,22 @@
   .tellRow button{min-height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700;padding:4px 10px}
   .tellRow button:disabled{background:#eee;color:var(--sub)}
   #view-home{position:relative}
-  .gearBtn{position:absolute;right:0;top:10px;width:46px;height:46px;border-radius:50%;background:#fff;border:2px solid var(--line);font-size:24px;line-height:1;color:var(--sub);z-index:2}
-  .setNums{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .setNums label{font-size:14px;color:var(--sub);display:block}
-  .setNums input{width:100%;height:50px;font-size:20px;text-align:center;border:2px solid var(--line);border-radius:10px;margin-top:4px;background:#fff}
-  .setDose{border:2px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
-  .setDose .tm{display:flex;gap:8px;align-items:center;font-size:16px;font-weight:700}
+  .gearBtn{position:absolute;right:0;top:-6px;width:46px;height:46px;border-radius:50%;background:#fff;border:2px solid var(--line);font-size:24px;line-height:1;color:var(--sub);z-index:2}
+  .setGrp{font-size:13px;font-weight:700;color:var(--sub);margin:20px 4px 0;letter-spacing:.04em}
+  #view-settings .card{margin-top:8px}
+  .setHelp{font-size:14px;color:var(--sub);line-height:1.5;margin:-4px 0 8px}
+  .setLine{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .setLine .lb{font-size:17px;font-weight:700;line-height:1.35}
+  .setLine .lb small{display:block;font-size:13px;font-weight:400;color:var(--sub);margin-top:2px}
+  .setLine .ip{display:flex;align-items:center;gap:6px;font-size:16px;color:var(--sub)}
+  .setLine input{width:72px;height:50px;font-size:22px;font-weight:700;text-align:center;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  .setHd{display:grid;grid-template-columns:1.6fr 1fr 40px;gap:6px;font-size:12px;color:var(--sub);margin-top:8px}
+  .setSwitch{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px;border-radius:12px;background:#f6f4ef;font-size:15px;font-weight:700}
+  .setSwitch input{width:22px;height:22px;accent-color:var(--accent)}
+  .setSwitch small{display:block;font-size:12px;font-weight:400;color:var(--sub)}
+  #view-settings details summary{font-size:15px;color:var(--blue);padding:6px 0;cursor:pointer}
+  .setDose{border:2px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;background:#fbfaf7}
+  .setDose .tm{display:flex;gap:8px;align-items:center;font-size:17px;font-weight:700}
   .setDose input[type=time]{height:46px;font-size:18px;border:2px solid var(--line);border-radius:10px;padding:0 8px;background:#fff}
   .setItem{display:grid;grid-template-columns:1.6fr 1fr 40px;gap:6px;margin-top:8px}
   .setItem input{height:46px;font-size:16px;border:2px solid var(--line);border-radius:10px;padding:0 8px;background:#fff;min-width:0}
@@ -588,7 +598,6 @@
   <div class="homeAlert" id="homeAlert" style="display:none"></div>
   <div class="sign none" id="homeSign"><div class="big">読み込み中…</div></div>
   <button class="goBtn" id="homeGo">きょうの記録をつける</button>
-  <button class="goBtn light" id="homeShare" style="margin-top:8px">💌 家族に今日のようすを送る</button>
   <details class="todayPlan" id="homeToday">
     <summary id="homeTodaySum">きょうの予定</summary>
     <ul class="list" id="homeTodayList"></ul>
@@ -749,24 +758,31 @@
   <button class="linkBtn" id="setBack" style="margin-top:14px">← ホームにもどる</button>
   <div class="pageTitle" style="margin-top:6px">設定</div>
 
+  <div class="setGrp">家族と同じ内容（スプレッドシートに保存）</div>
   <section class="card">
-    <h2>定時の薬（薬・量・時刻）</h2>
+    <h2>💊 定時の薬</h2>
+    <div class="setHelp">決まった時刻に飲む薬です。ホームの「きょうの定時の薬」に出ます。</div>
     <div id="schSetBody"></div>
   </section>
 
   <section class="card">
-    <h2>オキノームの目安・休薬日の声かけ</h2>
-    <div class="setNums">
-      <div><label>オキノームの1日の目安（包）</label><input id="numOki" inputmode="numeric" maxlength="2"></div>
-      <div><label>休薬日の声かけ（前回のレンビマから何時間）</label><input id="numRest" inputmode="numeric" maxlength="2"></div>
-    </div>
-    <button class="goBtn" id="numSave">この内容で保存する</button>
-    <div class="note">スプレッドシートの「まとめとアラート」タブに書きます。家族のスマホにも同じ内容が出ます。</div>
+    <h2>📏 目安と声かけ</h2>
+    <div class="setLine"><div class="lb">オキノームの1日の目安<small>これを超えると相談の文が出ます</small></div><div class="ip"><input id="numOki" inputmode="numeric" maxlength="2"><span>包</span></div></div>
+    <div class="setLine"><div class="lb">休薬日の声かけ<small>前回のレンビマから何時間たったら出すか</small></div><div class="ip"><input id="numRest" inputmode="numeric" maxlength="2"><span>時間</span></div></div>
+    <button class="goBtn" id="numSave">保存する</button>
+  </section>
+
+  <div class="setGrp">このスマホで使う</div>
+  <section class="card">
+    <h2>💌 家族に送る</h2>
+    <div class="setHelp">きょうのようすを、メッセージで家族に送ります。</div>
+    <button class="goBtn light" id="homeShare">家族に今日のようすを送る</button>
   </section>
 
   <section class="card">
+    <h2>💾 データのバックアップ</h2>
     <details id="homeBackup">
-      <summary>データのバックアップ（保存）</summary>
+      <summary>ひらく（機種変更・もしもの備え）</summary>
       <div class="note" style="margin-top:8px">スプレッドシートの中身を、このスマホにファイルで保存します。機種変更・もしもの備えです。個人の健康の情報が入っているので、保存したファイルは人に渡さないでください。</div>
       <button class="goBtn light" id="bkJson" style="margin-top:8px">💾 全部のバックアップを保存する</button>
       <button class="goBtn light" id="bkCsv" style="margin-top:8px">📊 毎日の記録を表（CSV）で保存する</button>
@@ -2112,12 +2128,12 @@ function renderSchSet(reset){
   }
   const box = $('schSetBody');
   let h = '<datalist id="schNames">'+SCH_NAMES.map(n=>'<option value="'+n+'">').join('')+'</datalist>';
-  h += schDraft.doses.map((d,i)=>'<div class="setDose" data-i="'+i+'"><div class="tm"><span>時刻</span><input type="time" class="tmIn" value="'+esc(d.time)+'"><button class="setSmall" data-act="delDose" style="margin:0 0 0 auto">この回を消す</button></div>'
-    + d.items.map((it,j)=>'<div class="setItem" data-j="'+j+'"><input class="nmIn" list="schNames" placeholder="薬の名前" value="'+esc(it.name)+'"><input class="dsIn" placeholder="量 例 5mg" value="'+esc(it.dose)+'"><button data-act="delItem">✕</button></div>').join('')
+  h += schDraft.doses.map((d,i)=>'<div class="setDose" data-i="'+i+'"><div class="tm"><span style="white-space:nowrap">'+(i+1)+'回目</span><input type="time" class="tmIn" value="'+esc(d.time)+'"><button class="setSmall" data-act="delDose" style="margin:0 0 0 auto">この回を消す</button></div>'
+    + '<div class="setHd"><span>薬の名前</span><span>量</span><span></span></div>' + d.items.map((it,j)=>'<div class="setItem" data-j="'+j+'"><input class="nmIn" list="schNames" placeholder="薬の名前" value="'+esc(it.name)+'"><input class="dsIn" placeholder="量 例 5mg" value="'+esc(it.dose)+'"><button data-act="delItem">✕</button></div>').join('')
     + '<button class="setSmall" data-act="addItem">＋ 薬を足す</button></div>').join('');
   if (schDraft.doses.length < 3) h += '<button class="setSmall" data-act="addDose">＋ 時刻を足す（最大3回）</button>';
-  h += '<label style="display:block;margin-top:12px;font-size:15px"><input type="checkbox" id="schShowChk"'+(schHidden()?'':' checked')+'> ホームに定時の薬を出す（このスマホだけ）</label>';
-  h += '<button class="goBtn" id="schSaveBtn">この内容で保存する</button><div class="note">保存すると、スプシの「まとめとアラート」タブ（A列「定時の薬」）に書きます。家族のスマホにも同じ内容が出ます。</div>';
+  h += '<label class="setSwitch"><input type="checkbox" id="schShowChk"'+(schHidden()?'':' checked')+'><span>ホームに定時の薬を出す<small>このスマホだけの設定です</small></span></label>';
+  h += '<button class="goBtn" id="schSaveBtn">保存する</button>';
   box.innerHTML = h;
   renderSchNums();
   box.querySelectorAll('[data-act]').forEach(b=> b.onclick = ()=>{
