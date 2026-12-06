@@ -548,14 +548,18 @@
   .okiTx small{font-size:13px;font-weight:400;color:var(--sub)}
   .schNote{font-size:15px;line-height:1.55;margin-top:6px}
   .schNote.warn{color:var(--warn);font-weight:700}
-  .emgSigns{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
-  .emgSigns .et{font-size:16px;font-weight:700;color:var(--warn)}
-  .emgSigns ol{margin:6px 0 0;padding-left:1.5em;font-size:15px;line-height:1.55}
-  .emgSigns li{margin-bottom:4px}
-  .emgSigns .tag{font-size:12px;font-weight:400;color:var(--sub)}
   .tellRow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.5}
   .tellRow button{min-height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700;padding:4px 10px}
   .tellRow button:disabled{background:#eee;color:var(--sub)}
+  .schSet{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+  .schSet summary{font-size:15px;color:var(--blue);cursor:pointer;padding:6px 0}
+  .setDose{border:2px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
+  .setDose .tm{display:flex;gap:8px;align-items:center;font-size:16px;font-weight:700}
+  .setDose input[type=time]{height:46px;font-size:18px;border:2px solid var(--line);border-radius:10px;padding:0 8px;background:#fff}
+  .setItem{display:grid;grid-template-columns:1.6fr 1fr 40px;gap:6px;margin-top:8px}
+  .setItem input{height:46px;font-size:16px;border:2px solid var(--line);border-radius:10px;padding:0 8px;background:#fff;min-width:0}
+  .setItem button,.setSmall{min-height:40px;border-radius:10px;background:#f1eee8;font-size:14px;color:var(--sub);padding:4px 10px}
+  .setSmall{margin-top:8px}
   .edemaWeek{font-size:14px;color:var(--sub);margin-top:6px}
 </style>
 </head>
@@ -592,6 +596,7 @@
     <div class="schTitle">きょうのオキノーム</div>
     <div id="schOki"></div>
     <div id="schRest"></div>
+    <details class="schSet" id="schSet"><summary>⚙ 定時の薬の設定（薬・量・時刻）</summary><div id="schSetBody"></div></details>
   </section>
 
   <section class="card">
@@ -622,22 +627,6 @@
   <section class="card">
     <h2>困ったとき</h2>
     <ul class="list" id="homeSos"></ul>
-    <div class="emgSigns">
-      <div class="et">🚑 こんなサインは、すぐ救急（119）</div>
-      <div class="tag">見るだけ（記録はしません）。内容は仮です。主治医に確認する前の目安</div>
-      <ol>
-        <li>息が苦しい。横になると苦しく、座らないと眠れない</li>
-        <li>体重が2〜3日で1kg以上、または1週間で2kg以上増えた（基準 42.5kg）</li>
-        <li>尿がほとんど出ない</li>
-        <li>血圧 180/110 以上が続き、頭痛・吐き気・見えにくさがある</li>
-        <li>手足に力が入らない、歩けない、尿や便が出せない</li>
-        <li>首が急に腫れる、のどが詰まる感じ</li>
-        <li>片足だけ急に太い・痛い・赤い・熱い</li>
-        <li>呼んでも起きにくい。呼吸が1分に10回より少ない</li>
-      </ol>
-      <a class="telBtn red" href="tel:119" style="margin-top:10px"><span class="ic">🚑</span><span class="nm">119に電話する</span></a>
-      <div class="note" style="margin-top:8px">救急隊には<b>「全身麻酔・挿管が難しい体質」</b>と伝える</div>
-    </div>
     <div id="homeTels"></div>
     <div class="note" id="homeFirst"></div>
   </section>
@@ -1994,7 +1983,7 @@ function renderEdemaWeek(){
 
 // ───── 定時の薬・今日のオキノーム・休薬日の声かけ（2026-12-06 v124）─────
 // 時間割や目安はスプシ「まとめとアラート」から読む（home.sched）。直近3日の記録は home.rec3。
-const SCH_AT = { 朝: 540, 夜: 1260 };   // 9:00 と 21:00（分）
+const SCH_NAMES = ['アムロジピン','エナラプリル','オキシコドン','プレガバリン','ロキソニン'];
 function schParse(str){
   return String(str||'').split('・').map(s=>s.trim()).filter(Boolean).map(s=>{
     const m = s.match(/^([^0-9０-９]+)(.*)$/); const name = (m ? m[1] : s).trim(), dose = (m ? m[2] : '').replace(/[\s　]/g,'');
@@ -2013,28 +2002,41 @@ function schDone(it, row){
 }
 const schNowMin = ()=>{ const n = new Date(); return n.getHours()*60 + n.getMinutes() + (n.getHours() < 5 ? 1440 : 0); };   // 0〜4:59 は前の日の続き
 function schRow(D, slot){ return ((home&&home.rec3)||[]).find(r=>r.date===D && r.slot===slot) || {}; }
-const schHm = min => { const h = Math.floor(min/60)%24, m = min%60; return h+':'+pad(m); };
+const schMinOf = s => { const m = String(s).match(/^(\d{1,2}):(\d{2})$/); return m ? (Number(m[1])<5 ? Number(m[1])+24 : Number(m[1]))*60+Number(m[2]) : 0; };
+// 時間割（スプシから）。古い gs（am/pm の形）でも読めるようにしておく
+function schDoses(){
+  const S = home && home.sched; if (!S || S.err) return [];
+  return S.doses || [S.am && { time:'9:00', items:S.am }, S.pm && { time:'21:00', items:S.pm }].filter(Boolean);
+}
+function schSlotList(){
+  const D = nowSlot().date;
+  return schDoses().map(d=>{
+    const m = String(d.time).match(/^(\d{1,2}):(\d{2})$/); if (!m) return null;
+    const at = Number(m[1])*60 + Number(m[2]), slot = at < 660 ? '朝' : (at < 1020 ? '昼' : '夜');
+    const items = schParse(d.items), row = schRow(D, slot);
+    items.forEach(it=>{ it.done = schDone(it, row); it.time = schTime(it, row); });
+    return { slot, time: Number(m[1])+':'+m[2], at, items, row, all: items.length > 0 && items.every(i=>i.done) };
+  }).filter(Boolean).filter(s=>s.items.length).sort((a,b)=>a.at-b.at);
+}
+const schHidden = () => { try { return localStorage.getItem('tbSchHide') === '1'; } catch(e){ return false; } };
 function renderHomeSched(){
   const card = $('homeSched'); if (!card) return;
   const S = home && home.sched;
-  if (!S || S.err || (!S.am && !S.pm && !S.okiMax)){ card.style.display = 'none'; return; }
+  if (!S || S.err){ card.style.display = 'none'; return; }
   card.style.display = '';
-  const D = nowSlot().date, now = schNowMin();
+  const now = schNowMin(), D = nowSlot().date;
   // ① 定時の薬
-  const slots = [['朝', S.am], ['夜', S.pm]].map(([slot, str])=>{
-    const items = schParse(str); const row = schRow(D, slot);
-    items.forEach(it=>{ it.done = schDone(it, row); it.time = schTime(it, row); });
-    const all = items.length > 0 && items.every(i=>i.done);
-    return { slot, items, row, all, at: SCH_AT[slot], over: !all && now >= SCH_AT[slot] + 120 };
-  }).filter(s=>s.items.length);
+  const slots = schSlotList();
+  slots.forEach(s=>{ s.over = !s.all && now >= s.at + 120; });
   const nextS = slots.find(s=>!s.all && !s.over);
   const show = slots.filter(s=>s.over || s === nextS || s.all);
   let h = '';
-  if (!slots.length) h = '<div class="schNote">時間割がスプシに入っていません</div>';
+  if (schHidden()) h = '';
+  else if (!slots.length) h = '<div class="schNote">時間割が入っていません。下の「設定」で入れてください</div>';
   else {
-    if (slots.every(s=>s.all)) h += '<div class="schNote" style="font-weight:700">✓ きょうの定時の薬は、ぜんぶ飲みました。次は あした 9:00</div>';
+    if (slots.every(s=>s.all)) h += '<div class="schNote" style="font-weight:700">✓ きょうの定時の薬は、ぜんぶ飲みました。次は あした '+slots[0].time+'</div>';
     h += show.map(s=>{
-      const lbl = schHm(s.at)+'の分';
+      const lbl = s.time+'の分';
       if (s.all){
         const tm = s.items.map(i=>i.time).filter(Boolean).sort((a,b)=>schMinOf(a)-schMinOf(b))[0];
         return '<div class="schBlk done"><div class="schHd"><span>'+lbl+'</span><small>✓ '+(tm ? esc(tm)+'に飲みました' : '飲みました')+'</small></div></div>';
@@ -2043,7 +2045,7 @@ function renderHomeSched(){
       const late = s.over ? Math.floor((now - s.at)/60)+'時間すぎています' : (now >= s.at ? 'いまの時間です' : (s.at - now <= 60 ? 'もうすぐ' : 'つぎ'));
       return '<div class="schBlk '+cls+'"><div class="schHd"><span>'+lbl+'</span><small>'+late+'</small></div><ul>'
         + s.items.map(i=>'<li class="'+(i.done?'ok':'no')+'">'+esc(i.name)+esc(i.dose)+(i.done && i.time ? '　<small style="color:var(--sub)">'+esc(i.time)+'</small>' : '')+'</li>').join('')
-        + '</ul><button class="goBtn" data-sch="'+s.slot+'">'+(s.items.some(i=>i.done) ? '残りを飲んだ' : '飲んだ')+'</button></div>';
+        + '</ul><button class="goBtn" data-sch="'+s.time+'">'+(s.items.some(i=>i.done) ? '残りを飲んだ' : '飲んだ')+'</button></div>';
     }).join('');
   }
   $('schNext').innerHTML = h;
@@ -2073,13 +2075,67 @@ function renderHomeSched(){
       }
     }
   }
+  if (!$('schSet').open) renderSchSet();
 }
-const schMinOf = s => { const m = String(s).match(/^(\d{1,2}):(\d{2})$/); return m ? (Number(m[1])<5 ? Number(m[1])+24 : Number(m[1]))*60+Number(m[2]) : 0; };
+// ── 設定（薬・量・時刻。スプシ「まとめとアラート」に保存。表示のオン・オフはこのスマホだけ）──
+let schDraft = null;
+function renderSchSet(reset){
+  if (reset !== false || !schDraft){
+    schDraft = { doses: schDoses().map(d=>({ time: String(d.time).replace(/^(\d):/,'0$1:'), items: schParse(d.items).map(i=>({ name:i.name, dose:i.dose })) })) };
+  }
+  const box = $('schSetBody');
+  let h = '<datalist id="schNames">'+SCH_NAMES.map(n=>'<option value="'+n+'">').join('')+'</datalist>';
+  h += schDraft.doses.map((d,i)=>'<div class="setDose" data-i="'+i+'"><div class="tm"><span>時刻</span><input type="time" class="tmIn" value="'+esc(d.time)+'"><button class="setSmall" data-act="delDose" style="margin:0 0 0 auto">この回を消す</button></div>'
+    + d.items.map((it,j)=>'<div class="setItem" data-j="'+j+'"><input class="nmIn" list="schNames" placeholder="薬の名前" value="'+esc(it.name)+'"><input class="dsIn" placeholder="量 例 5mg" value="'+esc(it.dose)+'"><button data-act="delItem">✕</button></div>').join('')
+    + '<button class="setSmall" data-act="addItem">＋ 薬を足す</button></div>').join('');
+  if (schDraft.doses.length < 3) h += '<button class="setSmall" data-act="addDose">＋ 時刻を足す（最大3回）</button>';
+  h += '<label style="display:block;margin-top:12px;font-size:15px"><input type="checkbox" id="schShowChk"'+(schHidden()?'':' checked')+'> ホームに定時の薬を出す（このスマホだけ）</label>';
+  h += '<button class="goBtn" id="schSaveBtn">この内容で保存する</button><div class="note">保存すると、スプシの「まとめとアラート」タブ（A列「定時の薬」）に書きます。家族のスマホにも同じ内容が出ます。</div>';
+  box.innerHTML = h;
+  box.querySelectorAll('[data-act]').forEach(b=> b.onclick = ()=>{
+    schReadDraft();
+    const dEl = b.closest('.setDose'), i = dEl ? Number(dEl.dataset.i) : -1, a = b.dataset.act;
+    if (a === 'addDose') schDraft.doses.push({ time:'12:00', items:[{ name:'', dose:'' }] });
+    else if (a === 'delDose') schDraft.doses.splice(i,1);
+    else if (a === 'addItem') schDraft.doses[i].items.push({ name:'', dose:'' });
+    else if (a === 'delItem') schDraft.doses[i].items.splice(Number(b.closest('.setItem').dataset.j),1);
+    renderSchSet(false);
+  });
+  $('schSaveBtn').onclick = schSave;
+}
+function schReadDraft(){
+  const box = $('schSetBody');
+  schDraft.doses = Array.from(box.querySelectorAll('.setDose')).map(el=>({
+    time: el.querySelector('.tmIn').value,
+    items: Array.from(el.querySelectorAll('.setItem')).map(r=>({ name: r.querySelector('.nmIn').value, dose: r.querySelector('.dsIn').value }))
+  }));
+}
+async function schSave(){
+  schReadDraft();
+  try { localStorage.setItem('tbSchHide', $('schShowChk').checked ? '0' : '1'); } catch(e){}
+  const doses = [];
+  for (const d of schDraft.doses){
+    const items = d.items.map(i=>({ name:String(i.name).replace(/[・|\s　]/g,''), dose:String(i.dose).replace(/[・|\s　]/g,'') })).filter(i=>i.name);
+    if (!items.length) continue;
+    const m = String(d.time).match(/^(\d{1,2}):(\d{2})$/);
+    if (!m || Number(m[1]) < 5){ alert('時刻は 5:00 〜 23:59 の間で入れてください（薬: '+items[0].name+'）'); return; }
+    doses.push({ time: Number(m[1])+':'+m[2], items: items.map(i=>i.name+i.dose).join('・') });
+  }
+  if (!doses.length && !confirm('薬が1つも入っていません。定時の薬をなくしますか？')) return;
+  busy(true, '保存しています…');
+  try{
+    const r = await call('tbSchedSave', doses);
+    if (home){ home.sched = Object.assign({}, home.sched, r); }
+    $('schSet').open = false; renderHomeSched();
+    toast('定時の薬の設定を保存しました');
+  }catch(e){ showErr('保存できませんでした：' + (e.message||e)); }
+  busy(false);
+}
 async function schAfter(){ home = null; pocket = null; await loadHome(); }
-async function schTake(slot){
+async function schTake(time){
   const S = home.sched, D = nowSlot().date, t = nowHHMM();
-  const items = schParse(slot === '朝' ? S.am : S.pm), row = schRow(D, slot);
-  const todo = items.filter(i=>!schDone(i, row)); if (!todo.length) return;
+  const sl = schSlotList().find(x=>x.time === time); if (!sl) return;
+  const slot = sl.slot, todo = sl.items.filter(i=>!i.done); if (!todo.length) return;
   const f = {}, toks = [];
   todo.forEach(i=>{
     if (i.kind === 'amlo'){ f.amlo = '服用（'+(i.dose || '2.5mg')+'）'; toks.push(medTok('amlo', t)); }
@@ -2092,7 +2148,7 @@ async function schTake(slot){
     const r = await call('tbSave', D, slot, f);
     if (cur.date === D){ const had = dirty(); data = r; if (!had) loadForm(); renderAll(); }
     await schAfter();
-    toast(schHm(SCH_AT[slot])+'の分を '+t+' に記録しました', async ()=>{ busy(true);
+    toast(time+'の分を '+t+' に記録しました', async ()=>{ busy(true);
       try{
         const u = {}; if (f.amlo) u.amlo = ''; if (f.enala) u.enala = '';
         if (Object.keys(u).length) await call('tbSave', D, slot, u);
@@ -2416,21 +2472,33 @@ function renderHome(){
   // 困ったとき（目安は仮。主治医に確認して直す）
   const ph = s => '<span class="ph">'+s+'</span>';
   const sos = [
-    { t: ph('血圧が <b>180 / 110 以上</b>') + ' ' + ph('（休んでも下がらない）'),
+    { t: ph('血圧が <b>180 / 110 以上</b>が続く') + ' ' + ph('（休んでも下がらない）') + '<br>' + ph('頭痛・吐き気・見えにくさがあるときは特に'),
       do: '休んで30分後に測り直す。下がらなければ病院へ電話。',
       why: '高い血圧が続くと、頭の血管や心臓に負担がかかります。レンビマは血圧を上げることがある薬です。<br>測り直すのは、動いた直後・緊張・寒さで一時的に高く出ることがあるためです。<br>30分休んでも下がらない、または頭痛・吐き気・目のかすみ・胸の痛みがあるときは、早めに病院へ。' },
-    { t: ph('<b>ひどい頭痛</b>・<b>胸の痛み</b>・<b>息苦しさ</b>') + ' ' + ph('など、これまでにない症状'),
+    { t: ph('<b>ひどい頭痛</b>・<b>胸の痛み</b>・<b>息苦しさ</b>') + ' ' + ph('（横になると苦しく、座らないと眠れない）など、これまでにない症状'),
       do: 'すぐ119（救急車）。ひとりで様子を見ない。',
       why: '突然の強い頭痛やろれつの乱れは脳の出血や血管のつまり、胸の痛みや息苦しさは心臓や肺の問題のことがあります。<br>レンビマは出血や血のかたまりのリスクが上がることがあるため、様子を見て時間を使わず、救急車を呼びます。<br>「これまでにない症状」ほど急いでください。' },
     { t: ph('<b>片方の足だけ急に</b>') + ' ' + ph('腫れる・痛む・赤い・熱い'),
       do: '歩かず休み、すぐ病院に電話。',
       why: '片方の足だけが急に腫れて、痛い・赤い・熱いのは、足の深い血管に血のかたまりができたときの形に似ています。<br>かたまりが肺に飛ぶと命にかかわるため、もんだり歩きまわったりせず、安静にして早く診てもらいます。' },
+    { t: ph('<b>首が急に腫れる</b>・<b>のどが詰まる感じ</b>'),
+      do: 'すぐ119（救急車）。',
+      why: '首やのどが急に腫れると、息の通り道がせまくなることがあります。<br>全身麻酔・挿管が難しい体質のため、早く動くことが大切です。（仮）' },
     { t: ph('飲み込みにくい・むせる'),
       do: '飲み食いをやめて、病院に電話。',
       why: '飲み込む力が落ちると、食べ物や飲み物が気管に入り（誤嚥）、肺炎につながることがあります。<br>首の腫れ・口内炎・のどの痛みで起きることもあります。<br>むせが続く、飲み込むと痛い、熱が出たときは早めに相談します。' },
-    { t: ph('体重が 2〜3日で <b>1kg 以上</b> 増えた') + ph('（むくみ）'),
+    { t: ph('体重が 2〜3日で <b>1kg 以上</b>、または1週間で <b>2kg 以上</b> 増えた') + ph('（むくみ・基準 42.5kg）'),
       do: '塩分を控え、続くなら病院に電話。',
-      why: '数日で体重が急に増えるのは、脂肪ではなく水分がたまっている（むくみ）サインのことがあります。<br>腎臓や心臓の働き、薬の影響が関係することがあります。<br>塩分を控え、足や顔のむくみ・息苦しさ・おしっこの量を見て、続くときや息苦しいときは病院へ。' }
+      why: '数日で体重が急に増えるのは、脂肪ではなく水分がたまっている（むくみ）サインのことがあります。<br>腎臓や心臓の働き、薬の影響が関係することがあります。<br>塩分を控え、足や顔のむくみ・息苦しさ・おしっこの量を見て、続くときや息苦しいときは病院へ。' },
+    { t: ph('<b>尿がほとんど出ない</b>'),
+      do: 'すぐ病院に電話。つながらないときは救急電話相談へ。',
+      why: '尿が出ないのは、腎臓の働きや水分のバランスに問題があるサインのことがあります。<br>むくみ・体重の増え・息苦しさをともなうときは特に急ぎます。（仮）' },
+    { t: ph('<b>手足に力が入らない</b>・歩けない・尿や便が出せない'),
+      do: 'すぐ119（救急車）。',
+      why: '急に力が入らない、歩けない、尿や便が出せないのは、脳や背骨の神経の問題のことがあります。<br>様子を見ず、すぐに救急車を呼びます。（仮）' },
+    { t: ph('<b>呼んでも起きにくい</b>') + ' ' + ph('・呼吸が1分に10回より少ない'),
+      do: 'まわりの人がすぐ119（救急車）。',
+      why: '意識がぼんやりする、息がとてもゆっくりなのは、危険な状態のことがあります。<br>痛み止め（オキシコドンなど）が効きすぎたときにも起こることがあります。呼吸が1分に10回より少ないときは、すぐ119。（仮）' }
   ];
   $('homeSos').innerHTML = sos.map(s=>'<li class="sosItem">'+s.t+'<span class="sosDo">👉 '+s.do+'</span><details><summary>理由を見る</summary>'+s.why+'</details></li>').join('') + '<li style="font-size:13px;color:var(--sub)">対処と理由は仮です（主治医に確認して直す）。こんなときは病院に電話で相談。</li>';
   fitNote1();
