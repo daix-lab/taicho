@@ -2063,7 +2063,12 @@ function schSlotList(){
     return { slot, time: Number(m[1])+':'+m[2], at, items, row, all: items.length > 0 && items.every(i=>i.done) };
   }).filter(Boolean).filter(s=>s.items.length).sort((a,b)=>a.at-b.at);
 }
-const schHidden = () => { try { return localStorage.getItem('tbSchHide') === '1'; } catch(e){ return false; } };
+// 表示のオン・オフは家族で共有（スプシに保存）。新しい gs でないと値が来ないので、そのときだけ このスマホの記憶を使う
+const schHidden = () => {
+  const S = home && home.sched;
+  if (S && typeof S.showHome === 'boolean') return !S.showHome;
+  try { return localStorage.getItem('tbSchHide') === '1'; } catch(e){ return false; }
+};
 function renderHomeSched(){
   const card = $('homeSched'); if (!card) return;
   const S = home && home.sched;
@@ -2076,7 +2081,7 @@ function renderHomeSched(){
   const nextS = slots.find(s=>!s.all && !s.over);
   const show = slots.filter(s=>s.over || s === nextS || s.all);
   let h = '';
-  if (schHidden()) h = '';
+  if (schHidden()) h = '<div class="schNote">表示をオフにしています。右上の歯車(設定)でオンにできます</div>';
   else if (!slots.length) h = '<div class="schNote">定時の薬が未設定です。右上の歯車(設定)から入れられます</div>';
   else {
     if (slots.every(s=>s.all)) h += '<div class="schNote" style="font-weight:700">✓ きょうの定時の薬は、ぜんぶ飲みました。次は あした '+slots[0].time+'</div>';
@@ -2123,7 +2128,7 @@ function renderHomeSched(){
   }
   if (view !== 'settings') renderSchSet();
 }
-// ── 設定（薬・量・時刻。スプシ「まとめとアラート」に保存。表示のオン・オフはこのスマホだけ）──
+// ── 設定（薬・量・時刻。スプシ「まとめとアラート」に保存。表示のオン・オフも同じスプシに保存・家族で共有）──
 let schDraft = null;
 $('gearBtn').onclick = async ()=>{ showView('settings', true); if (!home) await loadHome(); renderSchSet(); };
 $('setBack').onclick = ()=> showView('home');
@@ -2138,7 +2143,7 @@ function renderSchSet(reset){
     + '<div class="setHd"><span>薬の名前</span><span>量</span><span></span></div>' + d.items.map((it,j)=>'<div class="setItem" data-j="'+j+'"><input class="nmIn" list="schNames" placeholder="薬の名前" value="'+esc(it.name)+'"><input class="dsIn" placeholder="量 例 5mg" value="'+esc(it.dose)+'"><button data-act="delItem">✕</button></div>').join('')
     + '<button class="setSmall" data-act="addItem">＋ 薬を足す</button></div>').join('');
   if (schDraft.doses.length < 3) h += '<button class="setSmall" data-act="addDose">＋ 時刻を足す（最大3回）</button>';
-  h += '<label class="setSwitch"><input type="checkbox" id="schShowChk"'+(schHidden()?'':' checked')+'><span>ホームに定時の薬を出す<small>このスマホだけの設定です</small></span></label>';
+  h += '<label class="setSwitch"><input type="checkbox" id="schShowChk"'+(schHidden()?'':' checked')+'><span>ホームに定時の薬を出す<small>家族のスマホも同じになります</small></span></label>';
   h += '<button class="goBtn" id="schSaveBtn">保存する</button>';
   box.innerHTML = h;
   renderSchNums();
@@ -2192,7 +2197,7 @@ async function schSave(){
   if (!doses.length && !confirm('薬が1つも入っていません。定時の薬をなくしますか？')) return;
   busy(true, '保存しています…');
   try{
-    const r = await call('tbSchedSave', doses);
+    const r = await call('tbSchedSave', doses, $('schShowChk').checked);
     if (home){ home.sched = Object.assign({}, home.sched, r); }
     renderHomeSched(); renderSchSet(); renderSchNums();
     toast('定時の薬の設定を保存しました');
