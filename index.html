@@ -1418,15 +1418,42 @@ function medTimeOf(k, memo){
   return m ? m[1] : '';
 }
 // 時刻を尋ねる。空のまま OK／キャンセルは ''、形が違うときは入れ直してもらう（null＝やめる）
-function promptTime(msg, def){
-  let t = prompt(msg, def||''); if (t === null) return '';
-  t = t.trim().replace(/[０-９：]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0));
-  if (t && !/^\d{1,2}:\d{2}$/.test(t)){ alert('「7:30」の形で入れてください'); return promptTime(msg, def); }
-  return t;
+// 2026-12-06 v136：標準の入力欄をやめ、時計で選べる専用の画面にした（Promise を返す。呼ぶ側は await）
+function promptTime(msg, def, opt){
+  opt = opt || {};
+  return new Promise(res=>{
+    const pd = n=>String(n).padStart(2,'0');
+    const toVal = s=>{ const m=String(s||'').match(/^(\d{1,2}):(\d{2})$/); return m ? pd(m[1])+':'+m[2] : ''; };
+    const d = new Date();
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML =
+      '<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:20px;width:100%;max-width:340px;box-shadow:0 8px 30px rgba(0,0,0,.3)">'
+      + '<div id="ptMsg" style="font-weight:700;font-size:17px;line-height:1.5"></div>'
+      + '<div id="ptSub" style="color:var(--sub);font-size:13px;line-height:1.5;margin-top:4px"></div>'
+      + '<input id="ptIn" type="time" style="width:100%;box-sizing:border-box;margin-top:14px;font-size:34px;text-align:center;padding:10px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)">'
+      + '<button id="ptNow" type="button" style="width:100%;margin-top:10px;padding:12px;font-size:16px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:12px">いまの時刻にする</button>'
+      + '<div style="display:flex;gap:8px;margin-top:10px">'
+      + '<button id="ptNo" type="button" style="flex:1;padding:14px 4px;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px">キャンセル</button>'
+      + '<button id="ptOk" type="button" style="flex:1;padding:14px 4px;font-size:16px;font-weight:700;border:0;background:var(--accent);color:#fff;border-radius:12px">決定</button></div>'
+      + '<button id="ptNone" type="button" style="width:100%;margin-top:8px;padding:12px;font-size:14px;border:0;background:none;color:var(--sub);text-decoration:underline"></button>'
+      + '</div>';
+    document.body.appendChild(ov);
+    const $i = ov.querySelector('#ptIn');
+    ov.querySelector('#ptMsg').textContent = msg;
+    ov.querySelector('#ptSub').textContent = opt.sub || '';
+    ov.querySelector('#ptNone').textContent = opt.noneLabel || '時刻はわからない（記録しない）';
+    $i.value = toVal(def) || (pd(d.getHours())+':'+pd(d.getMinutes()));
+    const done = v=>{ ov.remove(); res(v); };
+    ov.querySelector('#ptNow').onclick = ()=>{ const n=new Date(); $i.value = pd(n.getHours())+':'+pd(n.getMinutes()); };
+    ov.querySelector('#ptOk').onclick = ()=>{ const v=toVal($i.value); if (!v){ $i.focus(); return; } done(v.replace(/^0/,'')); };
+    ov.querySelector('#ptNo').onclick = ()=>done(opt.cancelVal===undefined ? '' : opt.cancelVal);
+    ov.querySelector('#ptNone').onclick = ()=>done('');
+  });
 }
 async function editMedTime(k){
   const old = medTimeOf(k, rowNow().memo);
-  const t = promptTime(MEDNAME[k]+'の服用時刻を入れてください（例 7:30）。空にすると時刻を消します', old);
+  const t = await promptTime(MEDNAME[k]+'の服用時刻', old, {sub:'時計を回して選べます', noneLabel:'時刻を消す', cancelVal:old});
   if (t === old) return;
   busy(true);
   try{
@@ -1452,7 +1479,7 @@ async function save(){
   const isNowSlot = nowSlot().date===cur.date && nowSlot().slot===cur.slot;
   for (const k of ['amlo','enala']){
     if (form[k] && !orig[k]){
-      let t = isNowSlot ? nowHHMM() : promptTime('飲んだ時刻を入れてください（例 7:30）。わからなければ空のまま「OK」', '');
+      let t = isNowSlot ? nowHHMM() : await promptTime(MEDNAME[k]+'を飲んだ時刻', '', {sub:'時計を回して選べます'});
       if (t) addTok.push(medTok(k, t));
     } else if (!form[k] && orig[k]){
       const mt = medTimeOf(k, rowNow().memo); if (mt) rmTok.push(medTok(k, mt));
@@ -1480,9 +1507,7 @@ async function takeLenvima(){
   let t = nowHHMM();
   const ns = nowSlot();
   if (!(ns.date===cur.date && ns.slot===cur.slot)){
-    t = prompt('飲んだ時刻を入れてください（例 11:30）', ''); if (!t) return;
-    t = t.replace(/[０-９：]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0));
-    if (!/^\d{1,2}:\d{2}$/.test(t)){ alert('「11:30」の形で入れてください'); return; }
+    t = await promptTime('レンビマを飲んだ時刻', '', {sub:'時計を回して選べます', noneLabel:'やめる'}); if (!t) return;
   }
   busy(true);
   try{
