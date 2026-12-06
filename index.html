@@ -2081,8 +2081,8 @@ function renderHomeSched(){
   const nextS = slots.find(s=>!s.all && !s.over);
   const show = slots.filter(s=>s.over || s === nextS || s.all);
   let h = '';
-  if (schHidden()) h = '<div class="schNote">表示をオフにしています。右上の歯車(設定)でオンにできます</div>';
-  else if (!slots.length) h = '<div class="schNote">定時の薬が未設定です。右上の歯車(設定)から入れられます</div>';
+  if (schHidden()) h = '<div class="schNote"><b>表示をオフにしています</b><br><span style="color:var(--sub)">右上の歯車(設定)でオンにできます</span></div>';
+  else if (!slots.length) h = '<div class="schNote"><b>定時の薬が未設定です</b><br><span style="color:var(--sub)">右上の歯車(設定)から入れられます</span></div>';
   else {
     if (slots.every(s=>s.all)) h += '<div class="schNote" style="font-weight:700">✓ きょうの定時の薬は、ぜんぶ飲みました。次は あした '+slots[0].time+'</div>';
     h += show.map(s=>{
