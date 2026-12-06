@@ -524,6 +524,39 @@
   .lsHead{font-size:13px;font-weight:700;color:var(--accent);padding:10px 0 2px}
   .lsAdd input{width:100%;height:44px;border-radius:10px;border:2px solid var(--line);background:#fff;font-size:16px;padding:0 8px;margin-top:6px}
   .lsAddRow{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:6px}
+  /* 定時の薬・オキノーム・休薬日の声かけ（2026-12-06 v124） */
+  .scale.s3{grid-template-columns:repeat(3,1fr)}
+  .scale.s2{grid-template-columns:repeat(2,1fr)}
+  .schBlk{border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:8px;background:#fff}
+  .schBlk.next{border-color:var(--accent);background:var(--accent-soft)}
+  .schBlk.over{border-color:var(--warn);background:var(--warn-soft)}
+  .schBlk.done{background:#f4f2ec;border-color:var(--line)}
+  .schHd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:18px;font-weight:700}
+  .schHd small{font-size:13px;font-weight:700;color:var(--sub)}
+  .schBlk.over .schHd small{color:var(--warn)}
+  .schBlk ul{list-style:none;margin:6px 0 0;padding:0}
+  .schBlk li{font-size:16px;padding:2px 0}
+  .schBlk li.ok{color:var(--sub)}
+  .schBlk li.ok::before{content:'✓ ';color:var(--accent);font-weight:700}
+  .schBlk li.no::before{content:'○ ';color:var(--sub)}
+  .schBlk .goBtn{margin-top:8px;min-height:48px;font-size:17px}
+  .schTitle{font-size:14px;font-weight:700;color:var(--sub);margin:12px 0 0}
+  .okiBar{height:14px;border-radius:7px;background:#eceae3;overflow:hidden;margin-top:6px}
+  .okiBar b{display:block;height:100%;background:var(--accent);border-radius:7px}
+  .okiBar.over b{background:var(--warn)}
+  .okiTx{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;font-weight:700}
+  .okiTx small{font-size:13px;font-weight:400;color:var(--sub)}
+  .schNote{font-size:15px;line-height:1.55;margin-top:6px}
+  .schNote.warn{color:var(--warn);font-weight:700}
+  .emgSigns{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .emgSigns .et{font-size:16px;font-weight:700;color:var(--warn)}
+  .emgSigns ol{margin:6px 0 0;padding-left:1.5em;font-size:15px;line-height:1.55}
+  .emgSigns li{margin-bottom:4px}
+  .emgSigns .tag{font-size:12px;font-weight:400;color:var(--sub)}
+  .tellRow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.5}
+  .tellRow button{min-height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700;padding:4px 10px}
+  .tellRow button:disabled{background:#eee;color:var(--sub)}
+  .edemaWeek{font-size:14px;color:var(--sub);margin-top:6px}
 </style>
 </head>
 <body>
@@ -553,6 +586,14 @@
     <ul class="list" id="homeTodayList"></ul>
   </details>
 
+  <section class="card" id="homeSched" style="display:none">
+    <h2>きょうの定時の薬</h2>
+    <div id="schNext"></div>
+    <div class="schTitle">きょうのオキノーム</div>
+    <div id="schOki"></div>
+    <div id="schRest"></div>
+  </section>
+
   <section class="card">
     <h2>お薬</h2>
     <div class="bigText" id="homeMed">—</div>
@@ -581,6 +622,22 @@
   <section class="card">
     <h2>困ったとき</h2>
     <ul class="list" id="homeSos"></ul>
+    <div class="emgSigns">
+      <div class="et">🚑 こんなサインは、すぐ救急（119）</div>
+      <div class="tag">見るだけ（記録はしません）。内容は仮です。主治医に確認する前の目安</div>
+      <ol>
+        <li>息が苦しい。横になると苦しく、座らないと眠れない</li>
+        <li>体重が2〜3日で1kg以上、または1週間で2kg以上増えた（基準 42.5kg）</li>
+        <li>尿がほとんど出ない</li>
+        <li>血圧 180/110 以上が続き、頭痛・吐き気・見えにくさがある</li>
+        <li>手足に力が入らない、歩けない、尿や便が出せない</li>
+        <li>首が急に腫れる、のどが詰まる感じ</li>
+        <li>片足だけ急に太い・痛い・赤い・熱い</li>
+        <li>呼んでも起きにくい。呼吸が1分に10回より少ない</li>
+      </ol>
+      <a class="telBtn red" href="tel:119" style="margin-top:10px"><span class="ic">🚑</span><span class="nm">119に電話する</span></a>
+      <div class="note" style="margin-top:8px">救急隊には<b>「全身麻酔・挿管が難しい体質」</b>と伝える</div>
+    </div>
     <div id="homeTels"></div>
     <div class="note" id="homeFirst"></div>
   </section>
@@ -666,6 +723,12 @@
     <div class="q">
       <div class="qt">食欲</div>
       <div class="scale s5" data-sym="食欲"></div>
+    </div>
+    <div class="q" id="qEdema" style="display:none">
+      <div class="qt">足のむくみ <small>起きてすぐ・朝だけ</small></div>
+      <div class="scale s3" data-sym="足むくみ"></div>
+      <div class="scale s2" id="edemaSide" style="margin-top:6px"></div>
+      <div class="edemaWeek" id="edemaWeek"></div>
     </div>
     <div class="q">
       <div class="qt">よく眠れた？</div>
@@ -778,6 +841,12 @@
   </section>
 
   <div class="medList" id="pkRest" aria-hidden="true" style="position:absolute;left:-9999px;top:0;width:320px;height:0;overflow:hidden"></div>
+
+  <section class="card" id="pkTellCard" style="display:none">
+    <h2>薬局・病院に伝えること</h2>
+    <div id="pkTell"></div>
+    <div class="note"><span class="ph">文はスプシの「まとめとアラート」タブ(A列「薬局・病院に伝えること」)から読みます。</span></div>
+  </section>
 
   <section class="card">
     <h2>先生に聞くこと</h2>
@@ -939,7 +1008,8 @@ const SLOTS = ['朝','昼','夜'];
 const SYM = {
   'しびれ': [['😊','なし'],['🙂','少し'],['😐','ある'],['😣','強い'],['😫','とても 強い']],
   '口内炎': [['😊','なし'],['🙂','少し'],['😐','ある'],['😣','痛い'],['😫','とても 痛い']],
-  '食欲':   [['😋','よく 食べた'],['🙂','ふつう'],['😐','少なめ'],['😣','少し だけ'],['😫','ほぼ 食べない']]
+  '食欲':   [['😋','よく 食べた'],['🙂','ふつう'],['😐','少なめ'],['😣','少し だけ'],['😫','ほぼ 食べない']],
+  '足むくみ': [['😊','なし'],['🙂','少し'],['😣','跡が 残る']]
 };
 const CHIPS = ['顔のむくみ','足のむくみ','頭痛','吐き気','下痢','声がかすれる','首の腫れ','歯の痛み','だるい'];
 
@@ -1009,6 +1079,16 @@ function buildStatic(){
         form.sym[name] = (form.sym[name] === b.dataset.v ? '' : b.dataset.v); renderForm(); };
       box.appendChild(b);
     });
+  });
+  // 足のむくみ：右・左（両方選べる。2026-12-06）
+  ['右','左'].forEach(sd=>{
+    const b = document.createElement('button'); b.textContent = sd; b.dataset.v = sd; b.style.minHeight = '48px'; b.style.fontSize = '17px';
+    b.onclick = ()=>{ form.sym = Object.assign({}, form.sym);
+      const cur = String(form.sym['足むくみ側']||'');
+      const next = cur.indexOf(sd) >= 0 ? cur.replace(sd,'') : cur+sd;
+      form.sym['足むくみ側'] = ['右','左'].filter(x=>next.indexOf(x)>=0).join('');
+      renderForm(); };
+    $('edemaSide').appendChild(b);
   });
   // メモのボタン
   CHIPS.forEach(c=>{
@@ -1098,6 +1178,8 @@ function loadForm(){
   const m = String(r.memo||'').match(/【体調】([^　]*)/);
   const sym = {};
   if (m) m[1].split('・').forEach(p=>{ const [k,v] = p.split(':'); if (k) sym[k]=v||''; });
+  { const em = String(sym['足むくみ']||'').match(/^(.*?)\((.*)\)$/);   // 「跡が残る(右左)」→ 本体と右左に分ける（2026-12-06）
+    if (em){ sym['足むくみ'] = em[1]; sym['足むくみ側'] = em[2]; } }
   orig = {
     sys: str(r.sys), dia: str(r.dia), pulse: str(r.pulse), weight: str(r.weight), temp: str(r.temp),
     amlo: r.amlo||'', enala: r.enala||'', pain: r.pain===''||r.pain==null ? '' : Number(r.pain),
@@ -1209,6 +1291,10 @@ function renderForm(){
     const v = (form.sym||{})[box.dataset.sym];
     box.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.v===v));
   });
+  { const q = $('qEdema'); const show = cur.slot === '朝'; q.style.display = show ? '' : 'none';
+    const sd = String((form.sym||{})['足むくみ側']||'');
+    $('edemaSide').querySelectorAll('button').forEach(b=> b.classList.toggle('on', sd.indexOf(b.dataset.v) >= 0));
+    if (show) renderEdemaWeek(); }
   const sl = $('sleep');
   if (!sl.childElementCount){
     const opts = (data.choices && data.choices.sleep && data.choices.sleep.length) ? data.choices.sleep : ['◎','○','△','×'];
@@ -1275,7 +1361,7 @@ function diff(){
   ['sys','dia','pulse','weight','temp'].forEach(k=>{ if (form[k]!==orig[k]) f[k] = form[k]==='' ? '' : Number(form[k]); });
   ['amlo','enala','sleep'].forEach(k=>{ if (form[k]!==orig[k]) f[k] = form[k]; });
   if (form.pain!==orig.pain) f.pain = form.pain;
-  const symTxt = o => Object.keys(SYM).filter(k=>o&&o[k]).map(k=>k+':'+o[k]).join('・');
+  const symTxt = o => Object.keys(SYM).filter(k=>o&&o[k]).map(k=>k+':'+o[k]+((k==='足むくみ' && o['足むくみ側'] && o[k]!=='なし') ? '('+o['足むくみ側']+')' : '')).join('・');
   if (symTxt(form.sym)!==symTxt(orig.sym)) f.symptoms = symTxt(form.sym);
   if (form.memo && form.memo.trim()) f.memo = form.memo.trim();
   return f;
@@ -1887,6 +1973,152 @@ function renderHomeAlert(s){
   box.innerHTML = h; box.style.display = 'block';
 }
 
+// ───── 足のむくみ：ここ7日の数（2026-12-06）─────
+let edemaAsked = false;
+function renderEdemaWeek(){
+  const el = $('edemaWeek'); if (!el) return;
+  if (!pocket){
+    el.textContent = '';
+    if (!edemaAsked){ edemaAsked = true; call('tbGetPocket').then(p=>{ pocket = p; renderEdemaWeek(); }).catch(()=>{ edemaAsked = false; }); }
+    return;
+  }
+  const [y,m,d] = String(cur.date).split('/').map(Number);
+  const from = fmtDate(new Date(y,m-1,d-6));
+  const cnt = {};
+  (pocket.records||[]).filter(r=>r.slot==='朝' && r.date>=from && r.date<=cur.date).forEach(r=>{
+    const mm = String(r.memo||'').match(/足むくみ:(なし|少し|跡が残る)/); if (mm) cnt[mm[1]] = (cnt[mm[1]]||0)+1;
+  });
+  const parts = ['跡が残る','少し','なし'].filter(k=>cnt[k]).map(k=>k+' '+cnt[k]+'日');
+  el.textContent = 'ここ7日：' + (parts.length ? parts.join(' → ') : '記録なし');
+}
+
+// ───── 定時の薬・今日のオキノーム・休薬日の声かけ（2026-12-06 v124）─────
+// 時間割や目安はスプシ「まとめとアラート」から読む（home.sched）。直近3日の記録は home.rec3。
+const SCH_AT = { 朝: 540, 夜: 1260 };   // 9:00 と 21:00（分）
+function schParse(str){
+  return String(str||'').split('・').map(s=>s.trim()).filter(Boolean).map(s=>{
+    const m = s.match(/^([^0-9０-９]+)(.*)$/); const name = (m ? m[1] : s).trim(), dose = (m ? m[2] : '').replace(/[\s　]/g,'');
+    return { name, dose, kind: /アムロジピン/.test(name) ? 'amlo' : (/エナラプリル/.test(name) ? 'enala' : 'tok') };
+  });
+}
+const schToks = memo => String(memo||'').split('　').map(s=>s.trim()).filter(Boolean);
+function schTime(it, row){
+  if (it.kind === 'amlo' || it.kind === 'enala') return medTimeOf(it.kind, row.memo);
+  const t = schToks(row.memo).find(x=>x.indexOf(it.name) >= 0 && /^\d{1,2}:\d{2} /.test(x)); return t ? t.split(' ')[0] : '';
+}
+function schDone(it, row){
+  if (it.kind === 'amlo') return !!row.amlo;
+  if (it.kind === 'enala') return !!row.enala;
+  return schToks(row.memo).some(x=>x.indexOf(it.name) >= 0);
+}
+const schNowMin = ()=>{ const n = new Date(); return n.getHours()*60 + n.getMinutes() + (n.getHours() < 5 ? 1440 : 0); };   // 0〜4:59 は前の日の続き
+function schRow(D, slot){ return ((home&&home.rec3)||[]).find(r=>r.date===D && r.slot===slot) || {}; }
+const schHm = min => { const h = Math.floor(min/60)%24, m = min%60; return h+':'+pad(m); };
+function renderHomeSched(){
+  const card = $('homeSched'); if (!card) return;
+  const S = home && home.sched;
+  if (!S || S.err || (!S.am && !S.pm && !S.okiMax)){ card.style.display = 'none'; return; }
+  card.style.display = '';
+  const D = nowSlot().date, now = schNowMin();
+  // ① 定時の薬
+  const slots = [['朝', S.am], ['夜', S.pm]].map(([slot, str])=>{
+    const items = schParse(str); const row = schRow(D, slot);
+    items.forEach(it=>{ it.done = schDone(it, row); it.time = schTime(it, row); });
+    const all = items.length > 0 && items.every(i=>i.done);
+    return { slot, items, row, all, at: SCH_AT[slot], over: !all && now >= SCH_AT[slot] + 120 };
+  }).filter(s=>s.items.length);
+  const nextS = slots.find(s=>!s.all && !s.over);
+  const show = slots.filter(s=>s.over || s === nextS || s.all);
+  let h = '';
+  if (!slots.length) h = '<div class="schNote">時間割がスプシに入っていません</div>';
+  else {
+    if (slots.every(s=>s.all)) h += '<div class="schNote" style="font-weight:700">✓ きょうの定時の薬は、ぜんぶ飲みました。次は あした 9:00</div>';
+    h += show.map(s=>{
+      const lbl = schHm(s.at)+'の分';
+      if (s.all){
+        const tm = s.items.map(i=>i.time).filter(Boolean).sort((a,b)=>schMinOf(a)-schMinOf(b))[0];
+        return '<div class="schBlk done"><div class="schHd"><span>'+lbl+'</span><small>✓ '+(tm ? esc(tm)+'に飲みました' : '飲みました')+'</small></div></div>';
+      }
+      const cls = s.over ? 'over' : 'next';
+      const late = s.over ? Math.floor((now - s.at)/60)+'時間すぎています' : (now >= s.at ? 'いまの時間です' : (s.at - now <= 60 ? 'もうすぐ' : 'つぎ'));
+      return '<div class="schBlk '+cls+'"><div class="schHd"><span>'+lbl+'</span><small>'+late+'</small></div><ul>'
+        + s.items.map(i=>'<li class="'+(i.done?'ok':'no')+'">'+esc(i.name)+esc(i.dose)+(i.done && i.time ? '　<small style="color:var(--sub)">'+esc(i.time)+'</small>' : '')+'</li>').join('')
+        + '</ul><button class="goBtn" data-sch="'+s.slot+'">'+(s.items.some(i=>i.done) ? '残りを飲んだ' : '飲んだ')+'</button></div>';
+    }).join('');
+  }
+  $('schNext').innerHTML = h;
+  $('schNext').querySelectorAll('[data-sch]').forEach(b=> b.onclick = ()=>schTake(b.dataset.sch));
+  // ② 今日のオキノーム
+  const okiEl = $('schOki');
+  if (S.okiMax > 0){
+    let n = 0; ['朝','昼','夜'].forEach(sl=> schToks(schRow(D, sl).memo).forEach(x=>{ if (/オキノーム/.test(x) && !/[。？！?!]/.test(x)) n++; }));
+    const over = n > S.okiMax;
+    okiEl.innerHTML = '<div class="okiTx"><span>今日 '+n+'包</span><small>目安 '+S.okiMax+'包</small></div>'
+      + '<div class="okiBar'+(over?' over':'')+'"><b style="width:'+Math.min(100, Math.round(n/S.okiMax*100))+'%"></b></div>'
+      + (over ? '<div class="schNote warn">朝晩の痛み止めが足りていない合図です。薬局か病院に相談を</div>' : '');
+  } else okiEl.innerHTML = '';
+  // ③ 休薬日の声かけ
+  const rest = $('schRest'); rest.innerHTML = '';
+  const LL = home.lastLenvima;
+  const restDay = ['朝','昼','夜'].some(sl=> String(schRow(D, sl).lenvima||'').indexOf('休薬') === 0);
+  if (restDay && S.restHours > 0 && LL && LL.time){
+    const [ly,lm,ld] = LL.date.split('/').map(Number), [lh,lmin] = LL.time.split(':').map(Number);
+    const thr = new Date(ly, lm-1, ld, lh, lmin).getTime() + S.restHours*3600000;
+    if (Date.now() >= thr){
+      const thrD = new Date(thr), thrMin = fmtDate(thrD) === D ? thrD.getHours()*60 + thrD.getMinutes() : 0;
+      const took = ['朝','昼','夜'].some(sl=> schToks(schRow(D, sl).memo).some(x=>{ const m = x.match(/^(\d{1,2}):(\d{2}) オキノーム/); if (!m) return false; let mm = Number(m[1])*60+Number(m[2]); if (Number(m[1]) < 5) mm += 1440; return mm >= thrMin; }));
+      if (!took){
+        rest.innerHTML = '<div class="schBlk over"><div class="schNote" style="margin-top:0"><b>前回のレンビマから'+S.restHours+'時間たちました。</b><br>痛くなる前に、オキノームを1包どうぞ。</div><button class="goBtn" id="schRestBtn">オキノームを飲んだ</button></div>';
+        $('schRestBtn').onclick = schRestTake;
+      }
+    }
+  }
+}
+const schMinOf = s => { const m = String(s).match(/^(\d{1,2}):(\d{2})$/); return m ? (Number(m[1])<5 ? Number(m[1])+24 : Number(m[1]))*60+Number(m[2]) : 0; };
+async function schAfter(){ home = null; pocket = null; await loadHome(); }
+async function schTake(slot){
+  const S = home.sched, D = nowSlot().date, t = nowHHMM();
+  const items = schParse(slot === '朝' ? S.am : S.pm), row = schRow(D, slot);
+  const todo = items.filter(i=>!schDone(i, row)); if (!todo.length) return;
+  const f = {}, toks = [];
+  todo.forEach(i=>{
+    if (i.kind === 'amlo'){ f.amlo = '服用（'+(i.dose || '2.5mg')+'）'; toks.push(medTok('amlo', t)); }
+    else if (i.kind === 'enala'){ f.enala = '服用（'+(i.dose || '2.5mg')+'）'; toks.push(medTok('enala', t)); }
+    else toks.push(t+' '+i.name+i.dose);
+  });
+  if (toks.length) f.memo = toks.join('　');
+  busy(true);
+  try{
+    const r = await call('tbSave', D, slot, f);
+    if (cur.date === D){ const had = dirty(); data = r; if (!had) loadForm(); renderAll(); }
+    await schAfter();
+    toast(schHm(SCH_AT[slot])+'の分を '+t+' に記録しました', async ()=>{ busy(true);
+      try{
+        const u = {}; if (f.amlo) u.amlo = ''; if (f.enala) u.enala = '';
+        if (Object.keys(u).length) await call('tbSave', D, slot, u);
+        for (const tok of toks) await call('tbTonpuku', D, slot, 0, '', tok);
+        if (cur.date === D){ const had = dirty(); data = await call('tbGetDay', D); if (!had) loadForm(); renderAll(); }
+        await schAfter();
+      }catch(e){ showErr(e.message||e); } busy(false); });
+  }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
+  busy(false);
+}
+async function schRestTake(){
+  const n = nowSlot(), memo = nowHHMM()+' オキノーム2.5mg';
+  busy(true);
+  try{
+    const r = await call('tbTonpuku', n.date, n.slot, 1, memo, '');
+    if (cur.date === n.date){ const had = dirty(); data = r; if (!had) loadForm(); renderAll(); }
+    await schAfter();
+    toast(memo+' を記録しました', async ()=>{ busy(true);
+      try{ const r2 = await call('tbTonpuku', n.date, n.slot, -1, '', memo);
+        if (cur.date === n.date){ const had = dirty(); data = r2; if (!had) loadForm(); renderAll(); }
+        await schAfter(); }
+      catch(e){ showErr(e.message||e); } busy(false); });
+  }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
+  busy(false);
+}
+
 // ───── 案3 ほっとホーム ─────
 async function loadHome(){
   if (!home) busy(true, '読み込み中…');
@@ -2129,6 +2361,7 @@ function renderEmg(rows){
 function renderHome(){
   const h = home, L = h.limits;
   renderHomeMedList();
+  try { renderHomeSched(); } catch(e){ console.error(e); }
   renderLenvimaInfo();
   renderTodayPlan();
   try { renderHomeAlert(stock); } catch(e){}
@@ -2464,6 +2697,14 @@ function renderPocket(){
   $('pkLen').innerHTML = 'レンビマ <b>'+esc(doseTxt(lastLen)||'—')+'</b>　'+esc(lastDays);
   $('pkMeds').innerHTML = (P.meds||[]).map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+rich(r[1])+(r[2]?'<br><span style="color:var(--sub);font-size:13px">'+rich(r[2])+'</span>':'')+'</td></tr>').join('');
   // 聞くこと
+  { const T = P.tell || [], box = $('pkTell'); $('pkTellCard').style.display = T.length ? '' : 'none';
+    const asked = (P.asks||[]).map(a=>String(a.q||''));
+    box.innerHTML = T.map((s,i)=>'<div class="tellRow"><div>'+esc(s)+'</div><button data-tell="'+i+'"'+(asked.indexOf(s) >= 0 ? ' disabled>入れ済み' : '>聞くことリストに<br>入れる')+'</button></div>').join('');
+    box.querySelectorAll('[data-tell]').forEach(b=> b.onclick = async ()=>{
+      const s = T[Number(b.dataset.tell)]; busy(true);
+      try{ const r = await call('tbAddAsk', s, ''); pocket.asks = r.asks; renderPocket(); toast('聞くことリスト '+r.row+'行目に足しました'); }
+      catch(e){ showErr(e.message||e); }
+      busy(false); }); }
   $('pkAsks').innerHTML = (P.asks||[]).map(a=>'<li><span class="when">'+esc(a.who||'')+(a.next?'　'+esc(shortDate(a.next))+'に聞く':'')+'</span>'+esc(a.q).replace(/\n/g,'<br>')+'</li>').join('') || '<li>いまはありません</li>';
   const who = $('askWho');
   if (!who.childElementCount) who.innerHTML = (P.askWho||[]).map(w=>'<option>'+esc(w)+'</option>').join('');
