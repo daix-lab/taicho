@@ -2530,7 +2530,17 @@ function renderHome(){
       (lt ? '<div class="detail">前回 '+shortDate(lt.date)+' '+lt.slot+'　'+lt.sys+' / '+lt.dia+'</div>' : '');
     $('homeGo').textContent = '血圧を記録する';
   } else {
-    const lv = bpLevel(lt.sys, lt.dia, L) || 'none';
+    // 2026-12-06 v137：最後の1回だけでなく、きょうの全部の測定のうち一番高いもので判定する（昼が高く夜が普通でも「いつも通り」にならないように）
+    let lv = bpLevel(lt.sys, lt.dia, L) || 'none', worstNote = '';
+    try {
+      const dd = data || (bootCache && bootCache.day);
+      if (dd && dd.date === h.today){
+        const rk = {ok:0, high:1, warn:2};
+        SLOTS.forEach(s=>{ const r=(dd.rows||{})[s]||{}; if (!r.sys || !r.dia) return;
+          const v = bpLevel(Number(r.sys), Number(r.dia), L);
+          if (v && (lv==='none' || rk[v] > rk[lv])){ lv = v; worstNote = s+' '+r.sys+' / '+r.dia; } });
+      }
+    } catch(e){}
     const word = { ok:'いつも通り', high:'少し高め', warn:'高め', none:'基準が読めません' }[lv];
     const ph = s => '<span class="ph">'+s+'</span>';
     const more = { ok:'このまま記録を続けましょう',
@@ -2539,7 +2549,7 @@ function renderHome(){
       none:ph('色分けをやめています。')+ph('数字は下の記録を見てください') }[lv];
     sg.className = 'sign ' + lv;
     const face = ({ ok:'ok', high:'high', warn:'warn' }[lv]) ? '<img src="cat/'+lv+'.png" alt="">' : '';
-    sg.innerHTML = '<div class="signTop"><div class="big">'+(lv==='none' ? word : '判定：'+word)+'</div>'+(face ? '<div class="face">'+face+'</div>' : '')+'</div>'+(todayBpHtml() || '<div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div>')+'<div class="detail">'+more+'</div>';
+    sg.innerHTML = '<div class="signTop"><div class="big">'+(lv==='none' ? word : '判定：'+word)+'</div>'+(face ? '<div class="face">'+face+'</div>' : '')+'</div>'+(todayBpHtml() || '<div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div>')+(worstNote && lv!=='ok' && lv!=='none' ? '<div class="detail">きょうの一番高い測定（'+esc(worstNote)+'）で判定しています</div>' : '')+'<div class="detail">'+more+'</div>';
     $('homeGo').textContent = 'きょうの記録をつける';
   }
   const tr = h.todayRec;
