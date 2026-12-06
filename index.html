@@ -2224,6 +2224,8 @@ async function loadPocket(){
 // レンビマの服用間隔の履歴（スプシ R列=服用時刻・S列=前回から。直近28日・新しい順）。
 // 行をタップすると、前回の服用〜その服用の間に飲んだ薬を開く。休薬をはさんだ行には「休薬」の印（2026-12-06 v119）
 let ivDoses = [], ivOpen = new Set();
+// 「2日0時間」→「48時間00分」（「21時間10分」の形にそろえる）
+function sinceTxt(s){ s = String(s||'').trim(); if (!s) return '—'; const m = s.match(/^(\d+)日\s*(\d+)時間\s*(?:(\d+)分)?$/); if (!m) return s; return (Number(m[1])*24 + Number(m[2])) + '時間' + String(m[3]||0).padStart(2,'0') + '分'; }
 function renderIntervals(){
   const box = $('pkInterval'); if (!box || !pocket) return;
   const recs = pocket.records||[];
@@ -2240,7 +2242,7 @@ function renderIntervals(){
       + '<span style="display:inline-block;width:1.5em;font-size:18px;color:var(--accent,#2f7d6b)" class="ivArw">'+(prev?'▶':'')+'</span>'
       + '<b style="font-size:18px">'+m+'/'+d+'（'+wd+'）'+esc(r.slot)+' '+esc(r.time)+'</b>'
       + (rest?' <span style="font-size:13px;font-weight:700;color:#fff;background:var(--accent,#2f7d6b);border-radius:9px;padding:2px 9px;margin-left:6px">休薬</span>':'')
-      + '<div style="display:block;margin:2px 0 0 1.5em;font-size:15px;color:var(--sub,#666)">前回から <b style="color:var(--ink)">'+esc(r.since||'—')+'</b>'+(prev?'':'')+'</div></div>'
+      + '<div style="display:block;margin:2px 0 0;font-size:16px;color:var(--sub,#666);text-align:right">前回から <b style="color:var(--ink)">'+esc(sinceTxt(r.since))+'</b></div></div>'
       + '<div class="ivBody" style="display:none;margin:0 0 10px;padding:8px 10px;background:var(--bg);border-radius:10px"></div></div>';
   }).reverse().join('') + '</div>';
   ivOpen.forEach(k=>{ const el = box.querySelector('.ivItem[data-i="'+k+'"]'); if (el) openIvItem(el); });
