@@ -2530,15 +2530,16 @@ function renderHome(){
       (lt ? '<div class="detail">前回 '+shortDate(lt.date)+' '+lt.slot+'　'+lt.sys+' / '+lt.dia+'</div>' : '');
     $('homeGo').textContent = '血圧を記録する';
   } else {
-    // 2026-12-06 v137：最後の1回だけでなく、きょうの全部の測定のうち一番高いもので判定する（昼が高く夜が普通でも「いつも通り」にならないように）
-    let lv = bpLevel(lt.sys, lt.dia, L) || 'none', worstNote = '';
+    // 2026-12-06 v138（ユーザー決定「C」）：判定は直近の1回。きょうの測定にもっと高い回があれば、その回を一行添える
+    const lv = bpLevel(lt.sys, lt.dia, L) || 'none'; let worstNote = '', worstLv = '';
     try {
       const dd = data || (bootCache && bootCache.day);
-      if (dd && dd.date === h.today){
+      if (dd && dd.date === h.today && lv !== 'none'){
         const rk = {ok:0, high:1, warn:2};
+        let top = rk[lv];
         SLOTS.forEach(s=>{ const r=(dd.rows||{})[s]||{}; if (!r.sys || !r.dia) return;
           const v = bpLevel(Number(r.sys), Number(r.dia), L);
-          if (v && (lv==='none' || rk[v] > rk[lv])){ lv = v; worstNote = s+' '+r.sys+' / '+r.dia; } });
+          if (v && rk[v] > top){ top = rk[v]; worstLv = v; worstNote = s+' '+r.sys+' / '+r.dia; } });
       }
     } catch(e){}
     const word = { ok:'いつも通り', high:'少し高め', warn:'高め', none:'基準が読めません' }[lv];
@@ -2549,7 +2550,7 @@ function renderHome(){
       none:ph('色分けをやめています。')+ph('数字は下の記録を見てください') }[lv];
     sg.className = 'sign ' + lv;
     const face = ({ ok:'ok', high:'high', warn:'warn' }[lv]) ? '<img src="cat/'+lv+'.png" alt="">' : '';
-    sg.innerHTML = '<div class="signTop"><div class="big">'+(lv==='none' ? word : '判定：'+word)+'</div>'+(face ? '<div class="face">'+face+'</div>' : '')+'</div>'+(todayBpHtml() || '<div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div>')+(worstNote && lv!=='ok' && lv!=='none' ? '<div class="detail">きょうの一番高い測定（'+esc(worstNote)+'）で判定しています</div>' : '')+'<div class="detail">'+more+'</div>';
+    sg.innerHTML = '<div class="signTop"><div class="big">'+(lv==='none' ? word : '判定：'+word)+'</div>'+(face ? '<div class="face">'+face+'</div>' : '')+'</div>'+(todayBpHtml() || '<div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div>')+(worstNote ? '<div class="detail" style="color:var(--warn);font-weight:700">きょうは '+esc(worstNote)+' が'+(worstLv==='warn'?'高め（受診を考える目安以上）':'少し高め')+'でした</div>' : '')+'<div class="detail">'+more+'</div>';
     $('homeGo').textContent = 'きょうの記録をつける';
   }
   const tr = h.todayRec;
