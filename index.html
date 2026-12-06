@@ -2263,7 +2263,7 @@ async function medsBetweenHtml(prev, cur){
   const cnt = {};
   list.forEach(g=>g.ls.forEach(x=>{ const m = x.h.match(/<span class="mn">✓ <b>(.*?)<\/b>/); if (m) cnt[m[1]] = (cnt[m[1]]||0) + 1; }));
   const WDs = ['日','月','火','水','木','金','土'];
-  let h = '<div class="medHd">合計：' + Object.keys(cnt).map(n=>n+' '+cnt[n]+'回').join('／') + '</div>';
+  let h = '<div class="medHd" style="display:block">合計</div>' + Object.keys(cnt).map(n=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:2px 0;font-size:15px;font-weight:700"><span>'+esc(n)+'</span><span>'+cnt[n]+'回</span></div>').join('');
   list.forEach(g=>{
     const [yy,mm,dd2] = g.d.split('/').map(Number);
     h += '<div class="medHd" style="margin-top:8px">'+mm+'/'+dd2+'（'+WDs[new Date(yy,mm-1,dd2).getDay()]+'）</div>' + g.ls.map(x=>x.h).join('');
