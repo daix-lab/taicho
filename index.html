@@ -2709,7 +2709,9 @@ function renderHome(){
     try{
       const dd = data || (bootCache && bootCache.day);
       if (dd && dd.date === h.today){
-        SLOTS.forEach(s=>{ const r=(dd.rows||{})[s]||{}; ['amlo','enala'].forEach(k=>{ if (r[k] && !tkn){ const t = medTimeOf(k, r.memo); tkn = s + (t ? ' '+t : ''); } }); });
+        const tl = [];   // 朝・昼・夜の全部を出す（v170。今までは最初の1回だけだった）
+        SLOTS.forEach(s=>{ const r=(dd.rows||{})[s]||{}; ['amlo','enala'].forEach(k=>{ if (r[k]){ const t = medTimeOf(k, r.memo); const x = s + (t ? ' '+t : ''); if (!tl.includes(x)) tl.push(x); } }); });
+        tkn = tl.join('、');
       }
     }catch(e){}
     // 降圧剤の目安（色とは別の1行。上の血圧で見る）
