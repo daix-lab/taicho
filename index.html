@@ -2591,11 +2591,54 @@ function renderEmg(rows){
   const lines = [];
   if (l) lines.push('レンビマ：'+shortDate(l.date)+' '+l.time);
   lines.push('オキノーム：'+(oki || 'きょうの記録なし（時刻を記録した分だけ出ます）'));
+  // オキシコドン・ロキソニン（錠）：直近3日の記録（home.rec3）ときょうの記録から、いちばん新しい時刻（2026-12-07 v159）
+  const lastOf = (test)=>{
+    let best = null;
+    const scan = (date, memo)=>{ String(memo||'').split('　').forEach(tk=>{
+      const m = tk.trim().match(/^(\d{1,2}:\d{2}) (.*)$/); if (!m || !test(m[2])) return;
+      const key = date + ' ' + String(schMinOf(m[1])).padStart(5,'0');
+      if (!best || key > best.key) best = { key, date, time: m[1] };
+    }); };
+    ((home&&home.rec3)||[]).forEach(r=>scan(r.date, r.memo));
+    if (dd && home && dd.date === home.today) SLOTS.forEach(s=>scan(dd.date, (dd.rows[s]||{}).memo));
+    return best;
+  };
+  const lastTxt = (b)=> b ? (home && b.date === home.today ? '本日 ' : shortDate(b.date)+' ')+b.time : '直近3日の記録なし';
+  lines.push('オキシコドン：'+lastTxt(lastOf(t=>t.indexOf('オキシコドン')===0)));
+  lines.push('ロキソニン（錠）：'+lastTxt(lastOf(t=>t.indexOf('ロキソニン')===0 && !/湿布|テープ|パップ/.test(t))));
   auto.push(['最後に飲んだ薬', lines.join('\n')]);
   const w = dd && dd.date === (home&&home.today) ? SLOTS.map(s=>(dd.rows[s]||{}).weight).filter(Boolean).pop() : null;
   const w2 = w || (dd && dd.last && dd.last.weight);
   auto.push(['最新の体重（記録より）', w2 ? String(w2).replace(/kg$/,'')+' kg' : '記録なし']);
-  el.innerHTML = emgRows.concat(auto).map(r=>'<tr'+(/⚠/.test(r[0])?' class="alertRow"':'')+'><th>'+esc(r[0])+'</th><td>'+String(r[1]).split(/\r?\n/).map(x=>'<div class="emgLn">'+rich(x)+'</div>').join('')+'</td></tr>').join('');
+  const rowHtml = (th, divs, cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><th>'+esc(th)+'</th><td>'+divs.map(x=>'<div class="emgLn">'+x+'</div>').join('')+'</td></tr>';
+  const rowTxt = r=>rowHtml(r[0], String(r[1]).split(/\r?\n/).map(rich), /⚠/.test(r[0])?'alertRow':'');
+  // 本人の行（スプシ「救急・連絡先」の「■ 本人」）。住所・目印は台本に、アレルギー・手帳などは一覧に出す
+  const hn = (home && home.honnin) || [];
+  const hv = k => { const r = hn.find(x=>String(x[0]).indexOf(k) === 0); return r ? String(r[1]||'').trim() : ''; };
+  const blank = '<b style="color:var(--warn)">（未記入）</b>';
+  let age = '';
+  { const bm = hv('生年月日').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/), tm = home && home.today && home.today.split('/').map(Number);
+    if (bm && tm){ let a = tm[0] - Number(bm[1]); if (tm[1] < Number(bm[2]) || (tm[1] === Number(bm[2]) && tm[2] < Number(bm[3]))) a--; age = a + '歳'; } }
+  const nm = hv('氏名'), fam = hv('家族').replace(/[\s　]+/g, ' ');
+  const lt = home && home.latest;
+  const bpTxt = lt && lt.sys ? '（最新の記録 '+esc(shortDate(lt.date))+' '+esc(lt.slot)+'　'+esc(lt.sys)+' / '+esc(lt.dia)+(lt.pulse ? '　脈拍 '+esc(lt.pulse) : '')+'）' : '（血圧の記録なし）';
+  const script = rowHtml('119番で話すこと', [
+    '① <b>「救急です。救急車をお願いします」</b>',
+    '② <b>住所</b>：'+(hv('住所') ? esc(hv('住所')) : blank)+'<br><b>目印</b>：'+(hv('目印') ? esc(hv('目印')) : blank),
+    '③ <b>誰が・いつから・どうなった</b>：'+(nm ? esc(nm)+'さん' : '本人')+'（'+(age ? age+'・' : '')+'女性）が、いつから、どうなったか',
+    '④ <b>意識・呼吸・血圧・脈</b>：呼びかけに答えるか／息は普通か<br>'+bpTxt,
+    '⑤ <b>通報者の名前と電話</b>：'+(fam ? esc(fam) : blank)
+  ], 'alertRow');
+  const bring = rowHtml('持ち物', ['□ 保険証','□ お薬手帳','□ 診察券','□ 薬そのもの（飲んでいる薬・オキノーム）']);
+  const pick = [];
+  [['アレルギー','アレルギー（薬・食べ物）'], ['身体障害者手帳','身体障害者手帳'], ['健康保険','健康保険'], ['血液型','血液型'], ['生年月日','生年月日']].forEach(p=>{
+    let v = hv(p[0]); if (!v) return;
+    if (p[0] === '身体障害者手帳') v = v.replace(/\s*番号.*$/, '').replace(/\s*次の再認定.*$/, '');   // 番号は画面に出さない（ユーザー決定）
+    pick.push([p[1], v]);
+  });
+  const medRows = ((home && home.emgMeds) || []).filter(r=>r && r[0]);
+  const medRow = medRows.length ? rowHtml('飲んでいる薬（スプシの表）', medRows.map(r=>'<b>'+esc(r[0])+'</b>：'+String(r[1]||'').split(/\r?\n/).map(esc).join('／')+(r[2] ? '（'+esc(r[2])+'）' : ''))) : '';
+  el.innerHTML = script + bring + emgRows.concat(auto, pick).map(rowTxt).join('') + medRow;
 }
 function renderHome(){
   const h = home, L = h.limits;
@@ -4437,7 +4480,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNote1);
 let booting = true, bootCache = null, bootWrote = false;
 const BOOT_READS = ['tbStart','tbGetDay','tbGetHome','tbGetStock','tbGetPocket','tbGetMemos','tbGetLabs'];
 // ホームのうち「あとでよいもの」（カレンダー・電話・食べもの・救急）。起動のときは本体のあとに別に読む（2026-12-02 高速化）
-const EXTRA_KEYS = ['cal','tels','foods','drinks','firstTell'];
+const EXTRA_KEYS = ['cal','tels','foods','drinks','firstTell','honnin','emgMeds'];
 function mergeExtra(h, prev){
   if (!h || !prev || h.cal !== undefined) return;
   EXTRA_KEYS.forEach(k=>{ if (prev[k] !== undefined) h[k] = prev[k]; });
