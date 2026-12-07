@@ -2146,7 +2146,8 @@ function renderHomeSched(){
   const okiEl = $('schOki');
   $('homeOki').style.display = S.okiMax > 0 ? '' : 'none';
   if (S.okiMax > 0){
-    let n = 0; ['朝','昼','夜'].forEach(sl=> schToks(schRow(D, sl).memo).forEach(x=>{ if (/オキノーム/.test(x) && !/[。？！?!]/.test(x)) n++; }));
+    // 朝昼夜ごとに、備考の「オキノーム」の数と、頓服の回数（Q列）の大きいほうを数える（時刻なしの記録は備考に出ないため。2026-12-07 v145）
+    let n = 0; ['朝','昼','夜'].forEach(sl=>{ const rr = schRow(D, sl); let c = 0; schToks(rr.memo).forEach(x=>{ if (/オキノーム/.test(x) && !/[。？！?!]/.test(x)) c++; }); n += Math.max(c, Number(rr.tonpuku)||0); });
     const over = n > S.okiMax;
     okiEl.innerHTML = '<div class="okiTx"><span>今日 '+n+'包</span><small>目安 '+S.okiMax+'包</small></div>'
       + '<div class="okiBar'+(over?' over':'')+'"><b style="width:'+Math.min(100, Math.round(n/S.okiMax*100))+'%"></b></div>'
