@@ -259,6 +259,7 @@
   #view-home .sosItem summary{font-size:13px;font-weight:400;letter-spacing:0;background:#fdf1e3;border-radius:8px;padding:3px 10px;display:inline-block;float:right}
   .sosItem details{overflow:hidden}
   .emgLn+.emgLn{margin-top:8px}
+  .emgLn{text-wrap:balance}
   .kv.stack tr.emgHd{background:var(--accent-soft);border-radius:10px;padding:7px 12px;margin:18px 0 4px;border-bottom:none}
   .kv.stack tr.emgHd th{font-size:15px;font-weight:700;color:var(--accent);padding:0}
   .emgSub{display:block;font-size:15px;color:var(--sub);line-height:1.6}
@@ -357,6 +358,7 @@
   /* ===== 文の折り返し(変なところで切らない) ===== */
   .tip,.note,.list li,.status,.already,.legend,.sign .detail,.memoList li{text-wrap:pretty}
   .ph{display:inline-block}
+  .kp{word-break:keep-all;overflow-wrap:anywhere}
   .telBtn .nm{overflow-wrap:break-word;word-break:keep-all}
   .telBtn .no{display:block;white-space:nowrap;margin-top:2px;font-size:16px;font-weight:700}
   .stat3 div{font-size:12px;white-space:nowrap;padding:8px 2px}
@@ -2628,12 +2630,12 @@ function renderEmg(rows){
   const age = (home && home.honninAge) || '';   // 年齢は gs が生年月日から計算して送る
   const telM = hv('家族').match(/0\d{1,4}-\d{1,4}-\d{3,4}/), famTel = telM ? telM[0] : '';   // 電話番号だけ使う（名前は出さない）
   const lt = home && home.latest;
-  const bpTxt = lt && lt.sys ? '（最新の記録 '+esc(shortDate(lt.date))+' '+esc(lt.slot)+'　'+esc(lt.sys)+' / '+esc(lt.dia)+(lt.pulse ? '　脈拍 '+esc(lt.pulse) : '')+'）' : '（血圧の記録なし）';
+  const bpTxt = lt && lt.sys ? '<span class="emgIn emgSub">最新の記録　'+esc(shortDate(lt.date))+' '+esc(lt.slot)+'</span><span class="emgIn"><b>'+esc(lt.sys)+' / '+esc(lt.dia)+'</b>'+(lt.pulse ? '　脈拍 '+esc(lt.pulse) : '')+'</span>' : '<span class="emgIn emgSub">血圧の記録なし</span>';
   const script = rowHtml('119番で話すこと', [
     '<b>① 最初の一言</b><span class="emgIn emgOne">「救急です。救急車をお願いします」</span>',
     '<b>② 住所</b><span class="emgIn">自宅の住所と目印を伝える</span>',
     '<b>③ 誰が・いつから・どうなった</b><span class="emgIn">本人（女性）が、いつから、どうなったか</span>',
-    '<b>④ 意識・呼吸・血圧・脈</b><span class="emgIn">呼びかけに答えるか／息は普通か</span><span class="emgIn emgSub">'+bpTxt+'</span>',
+    '<b>④ 意識・呼吸・血圧・脈</b><span class="emgIn">呼びかけに答えるか／息は普通か</span>'+bpTxt,
     '<b>⑤ 通報者の名前と電話</b><span class="emgIn">電話をかけている人の名前と電話番号を伝える</span>'+(famTel ? '<span class="emgIn">夫の電話：<b>'+esc(famTel)+'</b></span>' : '')
   ], 'alertRow');
   const hd = t=>'<tr class="emgHd"><th>'+esc(t)+'</th></tr>';
@@ -2646,6 +2648,7 @@ function renderEmg(rows){
   [['アレルギー','アレルギー（薬・食べ物）'], ['身体障害者手帳','身体障害者手帳'], ['健康保険','健康保険'], ['血液型','血液型']].forEach(p=>{
     let v = hv(p[0]); if (!v) return;
     if (p[0] === '身体障害者手帳') v = v.replace(/\s*番号.*$/, '').replace(/\s*次の再認定.*$/, '');   // 番号は画面に出さない（ユーザー決定）
+    v = v.replace(/　+/g, '\n');   // 全角スペースの区切りは行を分ける（折り返しで途中が切れないように。v165）
     pick.push([p[1], v]);
   });
   const medRows = ((home && home.emgMeds) || []).filter(r=>r && r[0]);
@@ -3105,8 +3108,8 @@ function renderPocket(){
 }
 // 長い文を見やすく：「。」で改行し、（　）は途中で切らない
 function rich(s){
-  // 短いかっこ(22字まで)はひとかたまりに。長いかっこは普通に流す
-  return esc(s).replace(/\r?\n/g, '<br>').replace(/（[^（）]*）/g, m=> m.length <= 22 ? '<span class="ph">'+m+'</span>' : m).replace(/。(?=[^<\s])/g, '。<br>');
+  // 短いかっこ(22字まで)はひとかたまりに。長いかっこは、半角スペースの所だけで折り返す（。だけが次の行に落ちない。v165）。かっこの直後の「。」はかっこに含める
+  return esc(s).replace(/\r?\n/g, '<br>').replace(/（[^（）]*）。?/g, (m, off, str)=>{ const core = m.replace(/。$/, ''); const nx = str.charAt(off + m.length); const br = (m.slice(-1) === '。' && nx && !/[\s<]/.test(nx)) ? '<br>' : ''; return '<span class="'+(core.length <= 22 ? 'ph' : 'kp')+'">'+m+'</span>'+br; }).replace(/。(?=[^<\s])/g, '。<br>');
 }
 
 // ───── データのバックアップ（ホーム下。2026-12-06 v115）─────
