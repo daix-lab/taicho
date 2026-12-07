@@ -2724,8 +2724,7 @@ function renderHome(){
     sg.className = 'sign ' + lv;
     const face = lvl ? '<img src="cat/'+({1:'l1',2:'l2',3:'l3',4:'l4',5:'l5'}[lvl])+'.png" alt="">' : '';
     // v167：判定の下の1行は「きょうの最高 朝 161/103」だけ（「今は〇〇です」はやめた。ユーザー指示）
-    const sameMax = !!topRow && topRow.s === lt.slot && Number(topRow.r.sys) === sysN && Number(topRow.r.dia) === diaN;   // 直近の1回がきょうの最高と同じ回なら出さない
-    const maxTx = (topRow && !sameMax) ? '<div class="detail" style="font-size:15px">きょうの最高 '+esc(topRow.s)+' '+esc(topRow.r.sys)+'/'+esc(topRow.r.dia)+'</div>' : '';
+    const maxTx = topRow ? '<div class="detail" style="font-size:15px">きょうの最高 '+esc(topRow.s)+' '+esc(topRow.r.sys)+'/'+esc(topRow.r.dia)+'</div>' : '';
     sg.innerHTML = '<div class="signTop"><div class="big">'+(lvl ? '判定：'+word : word)+'</div>'+(face ? '<div class="face">'+face+'</div>' : '')+'</div>'
       + maxTx
       + ((lvl && (!limGaps(L).vh || !limGaps(L).vl)) ? '<div class="detail" style="font-size:13px">「すぐ相談」の基準が読めていません（高めまでの判定です）</div>' : '')
