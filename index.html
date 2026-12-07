@@ -153,6 +153,14 @@
   .tonList .it button:nth-of-type(1){margin-left:auto}
   .tonList .it button{padding:8px 12px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:14px;font-weight:400;color:var(--blue)}
   .tonList .it button.del{color:var(--warn)}
+  .mf{display:block}
+  .mf .l1{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+  .mf .tm{font-size:13px;font-weight:700;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:1px 10px;white-space:nowrap}
+  .mf .nm{font-size:17px;font-weight:700;color:var(--ink)}
+  .mf .ds{font-size:15px;font-weight:400;color:var(--ink)}
+  .mf .rs{display:block;font-size:14px;font-weight:400;color:var(--sub);line-height:1.6;margin-top:3px}
+  .log .logMemo{display:block;margin-top:4px}
+  .log .logMemo.plain{font-size:14px;line-height:1.6}
   .tonUndo{display:block;margin:6px 0 0 auto;padding:6px 4px;font-size:14px;color:var(--blue)}
 
   /* 下のタブ */
@@ -1380,7 +1388,7 @@ function renderLog(){
     if (r.pain!=='' && r.pain!=null) cells.push('痛み'+r.pain);
     if (r.tonpuku) cells.push('頓服'+r.tonpuku+'回');
     if (r.sleep) cells.push('睡眠'+r.sleep);
-    if (r.memo) cells.push('<br><span style="color:var(--sub)">'+esc(r.memo)+'</span>');
+    if (r.memo) cells.push('<br><span style="color:var(--sub)">'+String(r.memo).split('　').filter(Boolean).map(tk=>{ const f = memoFmt(tk); return f ? '<span class="logMemo">'+f+'</span>' : '<span class="logMemo plain">'+esc(tk)+'</span>'; }).join('')+'</span>');
     const memoCell = cells.length && cells[cells.length-1].indexOf('<br>')===0 ? cells.pop() : '';
     h += '<tr><th>'+s+'</th><td>'+(cells.map(c=>'<span style="white-space:nowrap">'+c+'</span>').join('　')+memoCell||'<span style="color:#bbb">まだなし</span>')+'</td></tr>';
   });
@@ -1551,13 +1559,22 @@ async function restLenvima(){
 // この時間帯の頓服の記録（備考の「15:30 名前」）を一覧にして、直す・消すボタンを付ける
 // 頓服の回数（Q列）に数えるのはオキノームだけ。ほかの薬は備考にだけ残す（2026-11-30 ユーザー指示）
 const tonCnt = s => /オキノーム/.test(String(s)) ? 1 : 0;
+// 備考の1件「5:57 ロキソニン1錠（試し：肩の痛みに）」を、時刻の札・薬名（太字）・量・理由（小さく別の行）に分けて見やすくする（2026-12-07 v142）
+function memoFmt(s){
+  const m = String(s).match(/^(\d{1,2}:\d{2}|朝|昼|夜) (.*)$/);
+  if (!m) return null;
+  const q = m[2].match(/^([^\d（(]+?)\s*(\d+(?:\.\d+)?\s*(?:mg|μg|µg|ｍｇ|g|ml|mL|錠|個|包|回|滴|粒|カプセル)?)?\s*((?:[（(].*[）)])?)\s*$/);
+  if (!q || !q[1].trim()) return '<span class="mf"><span class="l1"><span class="tm">'+esc(m[1])+'</span><span class="nm">'+esc(m[2])+'</span></span></span>';
+  const rs = q[3] ? q[3].replace(/^[（(]/,'').replace(/[）)]$/,'') : '';
+  return '<span class="mf"><span class="l1"><span class="tm">'+esc(m[1])+'</span><span class="nm">'+esc(q[1].trim())+'</span>'+(q[2] ? '<span class="ds">'+esc(q[2].replace(/\s+/g,''))+'</span>' : '')+'</span>'+(rs ? '<span class="rs">'+esc(rs)+'</span>' : '')+'</span>';
+}
 function tonEntries(){ return String(rowNow().memo||'').split('　').filter(s=>/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(s)); }
 function renderTonList(){
   const box = $('tonList'); if (!box) return;
   box.innerHTML = '';
   tonEntries().forEach(s=>{
     const d = document.createElement('div'); d.className = 'it';
-    const x = document.createElement('span'); x.className = 'tx'; x.textContent = s;
+    const x = document.createElement('span'); x.className = 'tx'; const mf = memoFmt(s); if (mf) x.innerHTML = mf; else x.textContent = s;
     const e = document.createElement('button'); e.textContent = '直す'; e.onclick = ()=>tonEdit(s);
     const r = document.createElement('button'); r.className = 'del'; r.textContent = '消す'; r.onclick = ()=>tonDelete(s);
     if (/^(朝|昼|夜) /.test(s)){ const t = document.createElement('button'); t.textContent = '時刻を入れる'; t.onclick = ()=>tonSetTime(s); d.append(x, t, e, r); }
