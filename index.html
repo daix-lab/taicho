@@ -612,7 +612,7 @@
 
   <section class="card" id="homeOki" style="display:none">
     <h2>きょうのオキノーム</h2>
-    <div class="setHelp">頓服です。痛いときだけ飲みます。</div>
+    <div class="setHelp">頓服です。痛いときだけ飲みます。<br>夜中の0時から次の0時までの分を数えます。</div>
     <div id="schOki"></div>
   </section>
 
@@ -2305,7 +2305,7 @@ function renderHomeMedList(){
   const dd = data || (bootCache && bootCache.day);   // 立ち上げ直後は前回の内容
   if (!dd || dd.date !== home.today){ el.innerHTML = ''; return; }
   const lines = buildMedLines(dd.rows || {}, dd.date);
-  el.innerHTML = lines.length ? '<div class="medHd">きょうのその他の服用履歴</div>' + lines.map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('') : '';
+  el.innerHTML = lines.length ? '<div class="medHd">きょう飲んだ薬</div>' + lines.map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('') : '';
   foldMedComments(el);
 }
 // 長いコメントは1行で「…」にして、押すと全文が開く（もう一度押すと畳む）
