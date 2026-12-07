@@ -2613,7 +2613,7 @@ function renderHome(){
     const av = h.avg28;
     const cmpAvg = (lvl && av) ? '（直近4週 '+av.sys+'/'+av.dia+' より '+sgn(sysN-av.sys)+' / '+sgn(diaN-av.dia)+'）' : '';
     sg.className = 'sign ' + lv;
-    const face = lvl ? '<img src="cat/'+({1:'ok',2:'ok',3:'high',4:'warn',5:'warn'}[lvl])+'.png" alt="">' : '';
+    const face = lvl ? '<img src="cat/'+({1:'l1',2:'l2',3:'l3',4:'l4',5:'l5'}[lvl])+'.png" alt="">' : '';
     const maxTx = (lvl && topRow) ? '<div class="detail" style="font-size:15px">'+'きょうの最高：'+esc(topRow.s)+' '+esc(topRow.r.sys)+' / '+esc(topRow.r.dia)+'</div>' : '';
     sg.innerHTML = '<div class="signTop"><div class="big">'+(lvl ? '判定：'+word : word)+'</div>'+(face ? '<div class="face">'+face+'</div>' : '')+'</div>'
       + maxTx
