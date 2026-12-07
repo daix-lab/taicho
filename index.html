@@ -2410,7 +2410,12 @@ function buildMedLines(rows, date){
       });
     });
     const left = (Number(r.tonpuku)||0) - oki;
-    if (left > 0) lines.push({ k:SLOTS.indexOf(s), h:row('オキノーム', s+' '+left+'回', true) });
+    // 回数だけで時刻の文字がない分：札を押すと時刻を入れられる（備考に「13:14 オキノーム」を足す。v149）
+    if (left > 0){
+      let hh = row('オキノーム', s+' '+left+'回', true);
+      if (date) hh = hh.replace('class="mchip"', 'class="mchip ted" data-td="'+esc(date)+'" data-ts="'+esc(s)+'" data-tn="オキノーム" data-tk="" data-tc="" data-tl="1"');
+      lines.push({ k:SLOTS.indexOf(s), h:hh });
+    }
   });
   return lines;
 }
@@ -2811,6 +2816,20 @@ async function renderRestMeds(){
 document.addEventListener('click', async ev=>{
   const el = ev.target.closest && ev.target.closest('.mchip.ted'); if (!el) return;
   const { td:d, ts:s, tn:n, tk:k, tc:oldT } = el.dataset;
+  if (el.dataset.tl){   // 時刻の文字がない頓服（回数だけ）に、飲んだ時刻を入れる
+    const t0 = await askTime(n+'を飲んだ時刻を選んでください', '', false); if (!t0) return;
+    busy(true);
+    try{
+      const r0 = await call('tbTonpuku', d, s, 0, t0+' '+n, '');
+      if (data && data.date === d) data = r0;
+      toast(n+' の時刻を '+t0+' にしました');
+      if (typeof renderRestMeds === 'function') renderRestMeds();
+      if (typeof refreshIntervalsOpen === 'function') refreshIntervalsOpen();
+      if (typeof renderHomeMedList === 'function') renderHomeMedList();
+      if (typeof renderHomeSched === 'function') renderHomeSched();
+    }catch(e){ showErr('入れられませんでした：' + (e.message||e)); }
+    busy(false); return;
+  }
   const t = await askTime(n+'の服用・使用時刻を選んでください', oldT, true); if (t === null) return;
   if (t === oldT) return;
   busy(true);
