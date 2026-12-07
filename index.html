@@ -2635,7 +2635,7 @@ function renderHome(){
       + (pill ? '<div class="detail" style="font-weight:700">'+esc(pill)+'</div>' : '')
       + '<div class="detail">'+more+'</div>'
       + (cmpBase ? '<div class="detail" style="font-size:13px;opacity:.85;margin-top:8px;line-height:1.6">'+esc(cmpBase)+'</div>' : '')
-      + '<div style="display:block;text-align:right"><button class="linkBtn" id="bpToChart" style="margin-top:4px;font-size:16px;color:inherit;text-decoration:underline">最近2週間の血圧を見る ›</button></div>';
+      + '<div style="display:block;text-align:right"><button class="linkBtn" id="bpToChart" style="margin-top:4px;font-size:13px;color:inherit;text-decoration:underline">最近2週間の血圧を見る ›</button></div>';
     const sb = $('signSos'); if (sb) sb.onclick = ()=>{ const t = $('homeSos'); if (t) t.scrollIntoView({behavior:'smooth', block:'center'}); };
     $('homeGo').textContent = 'きょうの記録をつける';
   }
