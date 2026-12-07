@@ -1373,6 +1373,7 @@ function changedBP(){ return ['sys','dia','pulse'].some(k=>form[k]!==orig[k]); }
 
 function renderLog(){
   renderHomeMedList();
+  if (typeof renderHomeSched === 'function') renderHomeSched();   // 今日のオキノームの数も、記録が変わったら数え直す
   const t = $('log'); let h = '';
   SLOTS.forEach(s=>{
     const r = data.rows[s]; if (!r) return;
@@ -2147,7 +2148,9 @@ function renderHomeSched(){
   $('homeOki').style.display = S.okiMax > 0 ? '' : 'none';
   if (S.okiMax > 0){
     // 朝昼夜ごとに、備考の「オキノーム」の数と、頓服の回数（Q列）の大きいほうを数える（時刻なしの記録は備考に出ないため。2026-12-07 v145）
-    let n = 0; ['朝','昼','夜'].forEach(sl=>{ const rr = schRow(D, sl); let c = 0; schToks(rr.memo).forEach(x=>{ if (/オキノーム/.test(x) && !/[。？！?!]/.test(x)) c++; }); n += Math.max(c, Number(rr.tonpuku)||0); });
+    // 頓服の回数は、きょうの記録（data）から取る（直近3日の記録 rec3 には回数が入っていないため。v146）
+    const dd = data || (bootCache && bootCache.day), dRows = (dd && dd.date === home.today) ? (dd.rows || {}) : {};
+    let n = 0; ['朝','昼','夜'].forEach(sl=>{ const rr = schRow(D, sl); let c = 0; schToks(rr.memo).forEach(x=>{ if (/オキノーム/.test(x) && !/[。？！?!]/.test(x)) c++; }); n += Math.max(c, Number(rr.tonpuku)||0, Number((dRows[sl]||{}).tonpuku)||0); });
     const over = n > S.okiMax;
     okiEl.innerHTML = '<div class="okiTx"><span>今日 '+n+'包</span><small>目安 '+S.okiMax+'包</small></div>'
       + '<div class="okiBar'+(over?' over':'')+'"><b style="width:'+Math.min(100, Math.round(n/S.okiMax*100))+'%"></b></div>'
