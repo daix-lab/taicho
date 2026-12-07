@@ -2612,26 +2612,23 @@ function renderEmg(rows){
   auto.push(['最新の体重（記録より）', w2 ? String(w2).replace(/kg$/,'')+' kg' : '記録なし']);
   const rowHtml = (th, divs, cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><th>'+esc(th)+'</th><td>'+divs.map(x=>'<div class="emgLn">'+x+'</div>').join('')+'</td></tr>';
   const rowTxt = r=>rowHtml(r[0], String(r[1]).split(/\r?\n/).map(rich), /⚠/.test(r[0])?'alertRow':'');
-  // 本人の行（スプシ「救急・連絡先」の「■ 本人」）。住所・目印は台本に、アレルギー・手帳などは一覧に出す
+  // 本人の行（スプシ「救急・連絡先」の「■ 本人」）。氏名・生年月日・住所は画面に出さない（2026-12-07 v160）。古い gs から氏名などが届いても使わない
   const hn = (home && home.honnin) || [];
   const hv = k => { const r = hn.find(x=>String(x[0]).indexOf(k) === 0); return r ? String(r[1]||'').trim() : ''; };
-  const blank = '<b style="color:var(--warn)">（未記入）</b>';
-  let age = '';
-  { const bm = hv('生年月日').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/), tm = home && home.today && home.today.split('/').map(Number);
-    if (bm && tm){ let a = tm[0] - Number(bm[1]); if (tm[1] < Number(bm[2]) || (tm[1] === Number(bm[2]) && tm[2] < Number(bm[3]))) a--; age = a + '歳'; } }
-  const nm = hv('氏名'), fam = hv('家族').replace(/[\s　]+/g, ' ');
+  const age = (home && home.honninAge) || '';   // 年齢は gs が生年月日から計算して送る
+  const telM = hv('家族').match(/0\d{1,4}-\d{1,4}-\d{3,4}/), famTel = telM ? telM[0] : '';   // 電話番号だけ使う（名前は出さない）
   const lt = home && home.latest;
   const bpTxt = lt && lt.sys ? '（最新の記録 '+esc(shortDate(lt.date))+' '+esc(lt.slot)+'　'+esc(lt.sys)+' / '+esc(lt.dia)+(lt.pulse ? '　脈拍 '+esc(lt.pulse) : '')+'）' : '（血圧の記録なし）';
   const script = rowHtml('119番で話すこと', [
     '① <b>「救急です。救急車をお願いします」</b>',
-    '② <b>住所</b>：'+(hv('住所') ? esc(hv('住所')) : blank)+'<br><b>目印</b>：'+(hv('目印') ? esc(hv('目印')) : blank),
-    '③ <b>誰が・いつから・どうなった</b>：'+(nm ? esc(nm)+'さん' : '本人')+'（'+(age ? age+'・' : '')+'女性）が、いつから、どうなったか',
+    '② <b>住所</b>：自宅の住所と目印を伝える',
+    '③ <b>誰が・いつから・どうなった</b>：本人（'+(age ? esc(age)+'・' : '')+'女性）が、いつから、どうなったか',
     '④ <b>意識・呼吸・血圧・脈</b>：呼びかけに答えるか／息は普通か<br>'+bpTxt,
-    '⑤ <b>通報者の名前と電話</b>：'+(fam ? esc(fam) : blank)
+    '⑤ <b>通報者の名前と電話</b>：電話をかけている人の名前と電話番号を伝える'+(famTel ? '<br>夫の電話：'+esc(famTel) : '')
   ], 'alertRow');
   const bring = rowHtml('持ち物', ['□ 保険証','□ お薬手帳','□ 診察券','□ 薬そのもの（飲んでいる薬・オキノーム）']);
   const pick = [];
-  [['アレルギー','アレルギー（薬・食べ物）'], ['身体障害者手帳','身体障害者手帳'], ['健康保険','健康保険'], ['血液型','血液型'], ['生年月日','生年月日']].forEach(p=>{
+  [['アレルギー','アレルギー（薬・食べ物）'], ['身体障害者手帳','身体障害者手帳'], ['健康保険','健康保険'], ['血液型','血液型']].forEach(p=>{
     let v = hv(p[0]); if (!v) return;
     if (p[0] === '身体障害者手帳') v = v.replace(/\s*番号.*$/, '').replace(/\s*次の再認定.*$/, '');   // 番号は画面に出さない（ユーザー決定）
     pick.push([p[1], v]);
@@ -4480,7 +4477,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNote1);
 let booting = true, bootCache = null, bootWrote = false;
 const BOOT_READS = ['tbStart','tbGetDay','tbGetHome','tbGetStock','tbGetPocket','tbGetMemos','tbGetLabs'];
 // ホームのうち「あとでよいもの」（カレンダー・電話・食べもの・救急）。起動のときは本体のあとに別に読む（2026-12-02 高速化）
-const EXTRA_KEYS = ['cal','tels','foods','drinks','firstTell','honnin','emgMeds'];
+const EXTRA_KEYS = ['cal','tels','foods','drinks','firstTell','honnin','honninAge','emgMeds'];
 function mergeExtra(h, prev){
   if (!h || !prev || h.cal !== undefined) return;
   EXTRA_KEYS.forEach(k=>{ if (prev[k] !== undefined) h[k] = prev[k]; });
