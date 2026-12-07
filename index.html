@@ -2732,7 +2732,7 @@ function renderHome(){
       + ((lvl && (!limGaps(L).vh || !limGaps(L).vl)) ? '<div class="detail" style="font-size:13px">「すぐ相談」の基準が読めていません（高めまでの判定です）</div>' : '')
       + (todayBpHtml(DOT, lv5, cmpAvg) || '<div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div>'+(cmpAvg ? '<div style="text-align:right;font-size:13px;opacity:.85">'+esc(cmpAvg)+'</div>' : ''))
       + '<div class="advice">'+more+'</div>'
-      + (pill ? '<div class="pillBox"><span class="pillTag">降圧剤</span><span>'+esc(pill).replace(/（([^）]*)）/g,'<span class="ph">（$1）</span>')+'</span></div>' : '')
+      + (pill ? '<div class="pillBox"><span class="pillTag">降圧剤</span><span>'+esc(pill).replace(/（([^）]*)）/g,'<span class="ph">（$1）</span>').replace('きょうは飲んだ記録があります','<span style="white-space:nowrap">きょうは飲んだ記録があります</span>')+'</span></div>' : '')
       + ((lvl > 0 && lvl < 5 && topRow && topRow.v === 5) ? '<div class="detail" style="font-size:14px">きょう「すぐ相談」の回がありました。<br><button type="button" id="signSos" style="margin-top:6px;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid #8a1f0e;background:#fff;color:#8a1f0e;font-weight:700;font-size:16px">困ったとき（救急サイン）を見る</button></div>' : '')
       + '<div class="signFoot">'+(cmpBase ? '<div class="cmp">'+esc(cmpBase)+'</div>' : '')
       + '<div style="text-align:right"><button class="linkBtn" id="bpToChart" style="margin-top:6px;font-size:13px;color:inherit;text-decoration:underline">最近2週間の血圧を見る ›</button></div></div>';
