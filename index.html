@@ -2444,8 +2444,12 @@ function renderLenvimaInfo(){
 document.addEventListener('click', ev=>{   // ホームのお薬カード → 診察タブの「服用間隔」を開いて、そこまで動く（2026-12-06 v118）
   if (!(ev.target.closest && ev.target.closest('#lenToInterval'))) return;
   showView('pocket'); const b = $('pkIntervalBox'); if (b) b.open = true;
-  [60, 700, 1500].forEach(ms=>setTimeout(()=>{ if (view==='pocket' && b) b.scrollIntoView({block:'start'}); }, ms));
+  ivWant = Date.now();   // 診察タブの各欄が読み込まれて高さが変わるたびに、もう一度合わせる（v151。読み込みで上の欄が伸びて、ずれていた）
+  [60, 700, 1500, 3000, 5000].forEach(ms=>setTimeout(ivScroll, ms));
 });
+let ivWant = 0;
+function ivScroll(){ const b = $('pkIntervalBox'); if (ivWant && Date.now()-ivWant < 8000 && view==='pocket' && b) b.scrollIntoView({block:'start'}); }
+['touchstart','wheel','keydown'].forEach(t=>document.addEventListener(t, ()=>{ ivWant = 0; }, {passive:true}));
 setInterval(()=>{ const l = home && home.lastLenvima, e = $('lenElapsed'); if (l && e) e.textContent = lenElapsedTxt(l); }, 30000);
 document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible' && view==='home') renderLenvimaInfo(); });
 // 判定の下：きょう測った血圧（朝・昼・夜ごと）。記録タブの内容（data）から出す
@@ -2696,10 +2700,11 @@ async function loadPocket(){
   catch(e){ showErr(e.message||String(e)); }
   busy(false);
   renderRestMeds();
-  renderIntervals();
-  renderPkStock(await ensureStock());
-  renderBrief();
+  renderIntervals(); ivScroll();
+  renderPkStock(await ensureStock()); ivScroll();
+  renderBrief(); ivScroll();
   loadMemos();
+  setTimeout(ivScroll, 400);
 }
 // ───── レンビマ休薬中に飲んだ薬（診察タブ。2026-12-05 v97）─────
 // 最近の休薬の続き（最後の服用の時刻〜次の服用の時刻）に飲んだ薬を、日ごとに時刻つきで出す。チラージン・ウルソ・デノタスは記録していないので出ない
