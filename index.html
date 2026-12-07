@@ -87,6 +87,8 @@
   .judge.ok{display:block;background:var(--accent-soft);color:var(--accent)}
   .judge.high{display:block;background:var(--high-soft);color:var(--high)}
   .judge.warn{display:block;background:var(--warn-soft);color:var(--warn)}
+  .judge.low{display:block;background:#e3edf7;color:var(--blue)}
+  .judge.crit{display:block;background:#f6d6cf;color:#8a1f0e}
 
   /* 段階ボタン */
   .q{margin-bottom:16px}
@@ -1360,15 +1362,17 @@ function renderForm(){
 function renderJudge(){
   const j = $('judge'), s = Number(form.sys), d = Number(form.dia);
   const saved = rowNow().alert;
+  const L = data.limits;
+  if (!changedBP() && orig.sys && limOk(L)){   // 保存済み：ホームと同じ5段階の言葉で出す（v157）
+    const lv0 = judge5(Number(orig.sys), Number(orig.dia), L);
+    if (lv0){ j.className='judge '+JCLS[lv0]; j.textContent='判定：'+JSEG[lv0]; return; }
+  }
   if (!changedBP() && saved){ j.className='judge '+(saved.indexOf('重要')>=0?'warn':'high'); j.textContent = saved; return; }
   if (!changedBP() && orig.sys){ j.className='judge ok'; j.textContent='いつも通りの範囲'; return; }
-  const L = data.limits;
   if (s && d && s >= 60 && d >= 30 && !limOk(L)){ j.className='judge'; j.textContent='基準が読めません（色分けをやめています）'; return; }
   if (L && s && d && s >= 60 && d >= 30){
-    const side = (a,b)=> a&&b ? '(上下)' : (a ? '(上)' : '(下)');
-    if (s>=L.jh || d>=L.jl){ j.className='judge warn'; j.textContent='⚠️【重要】受診検討'+side(s>=L.jh, d>=L.jl)+'　保存前の目安'; return; }
-    if (s>=L.th || d>=L.tl){ j.className='judge high'; j.textContent='⚠️高め'+side(s>=L.th, d>=L.tl)+'　保存前の目安'; return; }
-    j.className='judge ok'; j.textContent='いつも通りの範囲'; return;
+    const lv = judge5(s, d, L);   // ホームと同じ5段階（v157）
+    j.className='judge '+JCLS[lv]; j.textContent='判定：'+JSEG[lv]+'　保存前の目安'; return;
   }
   j.className='judge'; j.textContent='';
 }
@@ -1382,7 +1386,8 @@ function renderLog(){
     const r = data.rows[s]; if (!r) return;
     const cells = [];
     if (r.sys) cells.push(r.sys+'/'+r.dia+(r.pulse?' 脈拍'+r.pulse:''));
-    if (r.alert) cells.push('<span class="'+(r.alert.indexOf('重要')>=0?'warnTxt':'highTxt')+'">'+esc(r.alert)+'</span>');
+    const aw = bpWord(r.sys, r.dia, r.alert);   // 5段階の言葉（v157）。基準が読めないときだけスプシの文
+    if (aw) cells.push('<span class="'+(/重要|高め$|すぐ相談/.test(aw) && !/少し高め/.test(aw)?'warnTxt':'highTxt')+'">'+esc(aw)+'</span>');
     if (r.weight!=='' && r.weight!=null) cells.push(r.weight+'kg');
     if (r.temp!=='' && r.temp!=null) cells.push(r.temp+'℃');
     if (r.time) cells.push('レンビマ '+r.time);
@@ -1505,7 +1510,7 @@ async function save(){
     data = await call('tbSave', cur.date, cur.slot, f);
     for (const tok of rmTok) data = await call('tbTonpuku', cur.date, cur.slot, 0, '', tok);
     loadForm(); renderAll(); showErr(''); home = null; pocket = null; refreshLatest();
-    const a = rowNow().alert;
+    const rn = rowNow(), a = bpWord(rn.sys, rn.dia, rn.alert);
     toast(a ? '保存しました　' + a : '保存しました');
   }catch(e){ showErr('保存できませんでした：' + (e.message||e)); }
   busy(false);
@@ -1523,10 +1528,11 @@ async function takeLenvima(){
   }
   busy(true);
   try{
+    const dK = cur.date;   // 取り消しは、記録したときの日に対して行う（v158）
     data = await call('tbTakeLenvima', cur.date, cur.slot, $('lenDose').value, t);
     renderAll();
     toast('レンビマ '+t+' で記録しました', async ()=>{ busy(true);
-      try{ data = await call('tbUndoLenvima', cur.date, before); renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
+      try{ const r = await call('tbUndoLenvima', dK, before); if (cur.date === dK) data = r; renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
   }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
   busy(false);
 }
@@ -1540,10 +1546,11 @@ async function editLenvimaTime(){
   const before = {}; SLOTS.forEach(s=>{ const r=data.rows[s]; if (r) before[s]={lenvima:r.lenvima, time:r.time}; });
   busy(true);
   try{
+    const dK = cur.date;
     data = await call('tbTakeLenvima', cur.date, took.s, $('lenDose').value, t);
     home = null; renderAll();
     toast('服用時刻を '+t+' に直しました', async ()=>{ busy(true);
-      try{ data = await call('tbUndoLenvima', cur.date, before); home = null; renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
+      try{ const r = await call('tbUndoLenvima', dK, before); if (cur.date === dK) data = r; home = null; renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
   }catch(e){ showErr('直せませんでした：' + (e.message||e)); }
   busy(false);
 }
@@ -1553,9 +1560,10 @@ async function restLenvima(){
   const before = {}; SLOTS.forEach(s=>{ const r=data.rows[s]; if (r) before[s]={lenvima:r.lenvima, time:r.time}; });
   busy(true);
   try{
+    const dK = cur.date;
     data = await call('tbRestLenvima', cur.date); renderAll();
     toast('休薬で記録しました', async ()=>{ busy(true);
-      try{ data = await call('tbUndoLenvima', cur.date, before); renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
+      try{ const r = await call('tbUndoLenvima', dK, before); if (cur.date === dK) data = r; renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
   }catch(e){ showErr(e.message||e); }
   busy(false);
 }
@@ -1690,12 +1698,15 @@ async function tonDelete(s){
 async function tonEdit(s){
   const nw = prompt('書きなおす（時刻から。例 15:30 ロキソニン（歯痛））', s);
   if (nw === null) return;
-  const v = nw.trim();
+  let v = nw.trim().replace(/　/g, ' ');
   if (!v || v === s) return;
+  if (!/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(v)){   // 時刻がない文にすると、一覧に出なくなって消せなくなるので、時刻を聞く（v157）
+    const t = await askTime('飲んだ時刻を選んでください', '', true); if (t === null) return;
+    v = (t || cur.slot) + ' ' + v;
+  }
   busy(true);
   try{
-    data = await call('tbTonpuku', cur.date, cur.slot, -tonCnt(s), '', s);
-    data = await call('tbTonpuku', cur.date, cur.slot, tonCnt(v), v, '');
+    data = await call('tbTonpuku', cur.date, cur.slot, tonCnt(v) - tonCnt(s), v, s);   // 1回の通信で「消して足す」（v157。gs 側が先に消してから足す）
     tonLogReplace(cur.date+cur.slot, s, v);
     renderMeds(); renderLog(); renderHeader(); renderForm();
     toast('直しました');
@@ -1709,7 +1720,8 @@ async function tonpuku(delta, name){
   const key = cur.date+cur.slot;
   if (delta<0){
     if (!(Number(rowNow().tonpuku)>0)) return;
-    const last = [...(tonLog[key]||[])].reverse().find(x=>tonCnt(x)) || '';
+    // この画面で足した分がなければ、その時間帯の備考のいちばん後ろのオキノームの記録を探す（開き直したあとでも備考と回数を合わせる。v157）
+    const last = [...(tonLog[key]||[])].reverse().find(x=>tonCnt(x)) || String(rowNow().memo||'').split('　').reverse().find(x=>tonCnt(x) && /^(\d{1,2}:\d{2}|朝|昼|夜) /.test(x)) || '';
     if (!confirm('頓服（オキノーム）を1回減らしますか？' + (last ? '\n（備考の「'+last+'」も消します）' : '\n（備考の文はそのまま残ります）'))) return;
     busy(true);
     try{
@@ -1721,7 +1733,8 @@ async function tonpuku(delta, name){
     busy(false);
     return;
   }
-  if (name === ''){ name = prompt('飲んだ薬の名前（例 プレガバリン、ロキソニン）', ''); if (!name) return; name = name.trim(); const baseName = name;
+  let baseName = null;   // 薬の名前を覚える（v157：以前は if の中の const で、覚える処理まで届いていなかった）
+  if (name === ''){ name = prompt('飲んだ薬の名前（例 プレガバリン、ロキソニン）', ''); if (!name) return; name = name.trim().replace(/　/g, ' '); baseName = name;
     // 量を入れ忘れないように聞く（2026-12-05 v98）。空のときは、本当に量なしでよいか確かめる
     let dose = '';
     for (;;){
@@ -1732,7 +1745,7 @@ async function tonpuku(delta, name){
     }
     if (dose) name += dose.replace(/[\s　]/g, '');
     const why = prompt('理由（例 歯痛、下痢。なければ空のまま「OK」）', '');
-    if (why && why.trim()) name += '（' + why.trim() + '）'; }
+    if (why && why.trim()) name += '（' + why.trim().replace(/　/g, ' ') + '）'; }
   const isNow = nowSlot().date===cur.date && nowSlot().slot===cur.slot;
   let when = isNow ? nowHHMM() : cur.slot;   // 時刻がわからないときは朝・昼・夜を付ける
   if (!isNow){   // 今の時間帯でないとき（あとから記録）は、飲んだ時刻を聞く（2026-12-05 v103）
@@ -1746,8 +1759,9 @@ async function tonpuku(delta, name){
     if (typeof baseName === 'string') rememberMedName(baseName);   // 次から薬の行に出す
     (tonLog[key] = tonLog[key] || []).push(memo);
     renderMeds(); renderLog(); renderHeader(); renderForm();
+    const dK = cur.date, sK = cur.slot;   // 取り消しは、記録したときの日・時間帯に対して行う（7秒のうちに日を切りかえても別の行を消さない。v157）
     toast(memo + ' を記録しました' + (tonCnt(memo) ? '' : '（回数には数えません）'), async ()=>{ busy(true);
-      try{ data = await call('tbTonpuku', cur.date, cur.slot, -tonCnt(memo), '', memo); tonLogReplace(key, memo, ''); renderMeds(); renderLog(); renderHeader(); renderForm(); }
+      try{ const r = await call('tbTonpuku', dK, sK, -tonCnt(memo), '', memo); if (cur.date === dK) data = r; tonLogReplace(key, memo, ''); renderMeds(); renderLog(); renderHeader(); renderForm(); }
       catch(e){ showErr(e.message||e); } busy(false); });
   }catch(e){ showErr(e.message||e); }
   busy(false);
@@ -2316,11 +2330,27 @@ async function loadHome(){
 function limOk(L){
   return !!L && !L.err && ['jh','jl','th','tl'].every(k=> typeof L[k] === 'number' && L[k] > 0) && L.jh > L.jl && L.th > L.tl;
 }
-function bpLevel(sys, dia, L){
-  if (!limOk(L) || !sys) return null;
-  if (sys>=L.jh || dia>=L.jl) return 'warn';
-  if (sys>=L.th || dia>=L.tl) return 'high';
-  return 'ok';
+// 5段階の判定（ホーム・記録タブ・お知らせで同じものを使う。v157）：1低め・2落ち着いている・3少し高め・4高め・5すぐ相談。基準が読めないときは 0
+const JSEG = {1:'低め', 2:'落ち着いている', 3:'少し高め', 4:'高め', 5:'すぐ相談'};
+const JCLS = {1:'low', 2:'ok', 3:'high', 4:'warn', 5:'crit'};
+function judge5(s, d, L){
+  if (!limOk(L) || !s) return 0;
+  const g = limGaps(L);   // ⑤・①の基準が読めない／並びがおかしいときは、その段階を使わない
+  const up = (g.vh && s >= g.vh) ? 5 : s >= L.jh ? 4 : s >= L.th ? 3 : (g.lo && s <= g.lo) ? 1 : 2;
+  const dn = (g.vl && d >= g.vl) ? 5 : d >= L.jl ? 4 : d >= L.tl ? 3 : 1;
+  return Math.max(up, dn);
+}
+function limGaps(L){
+  const ok = (v, f)=> typeof v === 'number' && v > 0 && f(v);
+  return { vh: ok(L.vh, v=>v > L.jh) ? L.vh : 0, vl: ok(L.vl, v=>v > L.jl) ? L.vl : 0, lo: ok(L.lo, v=>v < L.th) ? L.lo : 0 };
+}
+// 保存後のお知らせ・一覧に出す文。③以上のときだけ「判定：高め」の形で返す。基準が読めないときはスプシの文をそのまま返す
+function bpWord(s, d, alertTxt){
+  const L = (data && data.limits) || (home && home.limits);
+  s = Number(s); d = Number(d);
+  if (!limOk(L) || !s || !d) return alertTxt || '';
+  const lv = judge5(s, d, L);
+  return lv >= 3 ? '判定：' + JSEG[lv] : '';
 }
 const shortDate = s => { const m = String(s).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? Number(m[2])+'/'+Number(m[3]) : s; };
 // 服用履歴の並べ順（分）：時刻があればその時刻。なければ時間帯の始まり（朝5:00・昼11:00・夜17:00）。0〜4:59 は夜のあとへ
@@ -2586,12 +2616,7 @@ function renderHome(){
     $('homeGo').textContent = '血圧を記録する';
   } else {
     // 2026-12-07 v147（ユーザー決定「5段階」）：上と下のうち重い方の段階。色と猫は直近の1回で決め、きょう④以上の回があれば最低でも③
-    const lv5 = (s, d)=>{
-      if (!limOk(L) || !s) return 0;
-      const up = (L.vh && s >= L.vh) ? 5 : s >= L.jh ? 4 : s >= L.th ? 3 : (L.lo && s <= L.lo) ? 1 : 2;
-      const dn = (L.vl && d >= L.vl) ? 5 : d >= L.jl ? 4 : d >= L.tl ? 3 : 1;
-      return Math.max(up, dn);
-    };
+    const lv5 = (s, d)=> judge5(s, d, L);   // 計算は共通の judge5（記録タブと同じ）
     const SEG = {1:'低め', 2:'落ち着いている', 3:'少し高め', 4:'高め', 5:'すぐ相談'};
     const CLS = {1:'low', 2:'ok', 3:'high', 4:'warn', 5:'crit'};
     const DOT = {1:'#3b6ea5', 2:'#3f7d6e', 3:'#d6a31a', 4:'#c0582f', 5:'#8a1f0e'};
@@ -2605,8 +2630,8 @@ function renderHome(){
           if (!topRow || v > topRow.v || (v === topRow.v && Number(r.sys) > Number(topRow.r.sys))) topRow = {s, r, v}; });
       }
     } catch(e){}
-    let floorNote = '';
-    if (lvl > 0 && topRow && topRow.v >= 4 && lvl < 3){ lvl = 3; floorNote = 'きょう '+topRow.s+' に高めの回があったので、少し高めにしています'; }
+    const lvNow = lvl;   // 直近の1回の段階（色の底上げの前）。判定の下の一文に使う（v158）
+    if (lvl > 0 && topRow && topRow.v >= 4 && lvl < 3){ lvl = 3; }   // きょう④以上があれば最低でも③（色と猫）。説明は下の「今は〇〇です（きょうの最高 …）」の一文に統合
     const lv = lvl ? CLS[lvl] : 'none';
     const word = lvl ? SEG[lvl] : '基準が読めません';
     const ph = s => '<span class="ph">'+s+'</span>';
@@ -2617,8 +2642,16 @@ function renderHome(){
       : lvl === 3 ? ph('少し休んで、')+ph('時間をおいてもう一度測ってみましょう')
       : lvl === 4 ? ph('横になって休み、')+ph('30分ほどしてもう一度測りましょう。')+'<br>'+ph('頭痛・胸の痛み・息苦しさがあれば')+ph('病院へ電話')
       : ph('休んでもう一度測りましょう。')+'<br>'+ph('頭痛・息苦しさがあれば、')+ph('「困ったとき」の救急サインを見て')+ph('すぐ病院へ電話')+'<br><button type="button" id="signSos" style="margin-top:8px;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid #8a1f0e;background:#fff;color:#8a1f0e;font-weight:700;font-size:16px">困ったとき（救急サイン）を見る</button>';
+    // きょう降圧剤（アムロジピン・エナラプリル）を飲んだ記録があれば、「飲む目安」でなく飲んだ記録を出す（二度飲みの誤解を防ぐ。v157）
+    let tkn = '';
+    try{
+      const dd = data || (bootCache && bootCache.day);
+      if (dd && dd.date === h.today){
+        SLOTS.forEach(s=>{ const r=(dd.rows||{})[s]||{}; ['amlo','enala'].forEach(k=>{ if (r[k] && !tkn){ const t = medTimeOf(k, r.memo); tkn = s + (t ? ' '+t : ''); } }); });
+      }
+    }catch(e){}
     // 降圧剤の目安（色とは別の1行。上の血圧で見る）
-    const pill = (L.lo && lvl) ? (sysN <= L.lo ? '降圧剤は見送り' : sysN < L.th ? '迷う帯：少したって測り直し' : '降圧剤を飲む目安') : '';
+    const pill = (L.lo && lvl) ? (sysN <= L.lo ? '今の上の血圧 '+sysN+'：降圧剤は見送りの目安' : sysN < L.th ? '今の上の血圧 '+sysN+'：迷う帯（少したって測り直し）' : (tkn ? 'きょうは降圧剤を飲んだ記録があります（'+tkn+'）' : '今の上の血圧 '+sysN+'：降圧剤を飲む目安')) : '';
     // 比べる2行：本来（レンビマ前）110/70前後（決め打ち。差は10きざみ）／ふだん（直近4週の平均。差は1きざみ）
     const sgn = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
     const r10 = n => Math.round(n/10)*10;
@@ -2627,13 +2660,17 @@ function renderHome(){
     const cmpAvg = (lvl && av) ? '（直近4週平均 '+av.sys+'/'+av.dia+' より '+sgn(sysN-av.sys)+' / '+sgn(diaN-av.dia)+'）' : '';
     sg.className = 'sign ' + lv;
     const face = lvl ? '<img src="cat/'+({1:'l1',2:'l2',3:'l3',4:'l4',5:'l5'}[lvl])+'.png" alt="">' : '';
-    const maxTx = (lvl && topRow) ? '<div class="detail" style="font-size:15px">'+'きょうの最高：'+esc(topRow.s)+' '+esc(topRow.r.sys)+' / '+esc(topRow.r.dia)+'</div>' : '';
+    // 判定の下の1行（v158）：「今は〇〇です（きょうの最高 朝 161/103）」。直近の1回がきょうの最高と同じ回なら、かっこは出さない
+    const NOW = {1:'低め', 2:'落ち着いています', 3:'少し高め', 4:'高め', 5:'「すぐ相談」の高さ'};
+    const sameMax = !!topRow && topRow.s === lt.slot && Number(topRow.r.sys) === sysN && Number(topRow.r.dia) === diaN;
+    const maxTx = lvNow ? '<div class="detail" style="font-size:15px">今は'+NOW[lvNow]+'です'+((topRow && !sameMax) ? '（きょうの最高 '+esc(topRow.s)+' '+esc(topRow.r.sys)+'/'+esc(topRow.r.dia)+'）' : '')+'</div>' : '';
     sg.innerHTML = '<div class="signTop"><div class="big">'+(lvl ? '判定：'+word : word)+'</div>'+(face ? '<div class="face">'+face+'</div>' : '')+'</div>'
       + maxTx
-      + (floorNote ? '<div class="detail" style="font-size:14px">'+esc(floorNote)+'</div>' : '')
+      + ((lvl && (!limGaps(L).vh || !limGaps(L).vl)) ? '<div class="detail" style="font-size:13px">「すぐ相談」の基準が読めていません（高めまでの判定です）</div>' : '')
       + (todayBpHtml(DOT, lv5, cmpAvg) || '<div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div>'+(cmpAvg ? '<div style="text-align:right;font-size:13px;opacity:.85">'+esc(cmpAvg)+'</div>' : ''))
       + (pill ? '<div class="detail" style="font-weight:700">'+esc(pill)+'</div>' : '')
       + '<div class="detail">'+more+'</div>'
+      + ((lvl > 0 && lvl < 5 && topRow && topRow.v === 5) ? '<div class="detail" style="font-size:14px">きょう「すぐ相談」の回がありました。<br><button type="button" id="signSos" style="margin-top:6px;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid #8a1f0e;background:#fff;color:#8a1f0e;font-weight:700;font-size:16px">困ったとき（救急サイン）を見る</button></div>' : '')
       + (cmpBase ? '<div class="detail" style="font-size:13px;opacity:.85;margin-top:8px;line-height:1.6">'+esc(cmpBase)+'</div>' : '')
       + '<div style="display:block;text-align:right"><button class="linkBtn" id="bpToChart" style="margin-top:4px;font-size:13px;color:inherit;text-decoration:underline">最近2週間の血圧を見る ›</button></div>';
     const sb = $('signSos'); if (sb) sb.onclick = ()=>{ const t = $('homeSos'); if (t) t.scrollIntoView({behavior:'smooth', block:'center'}); };
@@ -3634,7 +3671,7 @@ async function saveShot(){
     $('ocrSheet').classList.remove('show');
     data = null; home = null; pocket = null; blankBP = true;
     await switchTo(date, slot);
-    const a = (res.rows[slot]||{}).alert;
+    const rs = res.rows[slot]||{}, a = bpWord(rs.sys, rs.dia, rs.alert);
     toast(shortDate(date)+' '+slot+' に記録しました' + (a ? '　'+a : ''));
   }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
   busy(false);
