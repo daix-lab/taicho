@@ -1589,6 +1589,13 @@ function renderTonList(){
 // ───── ひとことメモを後から直す・消す（2026-12-05 v96）─────
 // 備考のうち、頓服・飲んだ時刻・【体調】以外の文を「ひとことメモ」として一覧にする
 const hitoPre = s => (String(s).match(/^(（\d{1,2}:\d{2}）|\d{1,2}:\d{2}のひとこと：)/) || [''])[0];
+// 消す文を gs に渡す形。gs は「いちばんうしろに出てくる同じ文字」を消すので、「2.5mg」のように別の文（11:50 オキノーム2.5mg）の中にも出る文だと、
+// そちらを消してしまう（v154）。前後の区切り（全角スペース）をつけて、その文だけにぴったり合う形にする
+function rmKey(s){
+  const parts = String(rowNow().memo||'').split('　').filter(Boolean), i = parts.lastIndexOf(s);
+  if (i < 0 || parts.length < 2) return s;
+  return i > 0 ? '　'+s : s+'　';
+}
 function hitoEntries(){
   return String(rowNow().memo||'').split('　').filter(s=> s.trim() && !/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(s) && !/(アムロジピン|エナラプリル)時刻\d/.test(s) && !/^【体調】/.test(s));
 }
@@ -1607,7 +1614,7 @@ async function hitoDelete(s){
   if (!confirm('「'+s+'」を消しますか？')) return;
   busy(true);
   try{
-    data = await call('tbTonpuku', cur.date, cur.slot, 0, '', s);
+    data = await call('tbTonpuku', cur.date, cur.slot, 0, '', rmKey(s));
     home = null; pocket = null; renderAll(); toast('消しました');
   }catch(e){ showErr('消せませんでした：' + (e.message||e)); }
   busy(false);
@@ -1673,7 +1680,7 @@ async function tonDelete(s){
   if (!confirm('「'+s+'」を消しますか？' + (tonCnt(s) ? '\n（頓服の回数も1回減ります）' : '\n（回数には数えていない記録です）'))) return;
   busy(true);
   try{
-    data = await call('tbTonpuku', cur.date, cur.slot, -tonCnt(s), '', s);
+    data = await call('tbTonpuku', cur.date, cur.slot, -tonCnt(s), '', rmKey(s));
     tonLogReplace(cur.date+cur.slot, s, '');
     renderMeds(); renderLog(); renderHeader(); renderForm();
     toast('消しました');
