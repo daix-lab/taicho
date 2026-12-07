@@ -199,6 +199,11 @@
   .sign.low{background:#e3edf7;color:var(--blue);border-color:#8fb0d6}
   .sign.crit{background:#f6d6cf;color:#8a1f0e;border-color:#b3261e}
   .sign.crit .big{display:inline-block;background:#fff6d6;border-radius:10px;padding:2px 12px}
+  .sign .advice{font-size:17px;font-weight:600;line-height:1.65;margin-top:12px;text-wrap:pretty}
+  .sign .pillBox{display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding:9px 12px;background:rgba(255,255,255,.6);border-radius:12px;font-size:15px;line-height:1.55;font-weight:600;text-wrap:pretty}
+  .sign .pillTag{flex:0 0 auto;margin-top:2px;padding:1px 9px;border:1px solid currentColor;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5}
+  .sign .signFoot{margin-top:14px;padding-top:8px;border-top:1px solid rgba(0,0,0,.12)}
+  .sign .signFoot .cmp{font-size:13px;opacity:.85;line-height:1.6}
   .sign .bpToday{margin-top:8px;padding-top:8px;border-top:1px dashed currentColor;font-size:16px;line-height:1.7;font-weight:700}
   .sign .bpToday .h{font-size:13px;opacity:.85}
   .todayPlan{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:0 12px}
@@ -2704,7 +2709,8 @@ function renderHome(){
       }
     }catch(e){}
     // 降圧剤の目安（色とは別の1行。上の血圧で見る）
-    const pill = (L.lo && lvl) ? (sysN <= L.lo ? '今の上の血圧 '+sysN+'：降圧剤は見送りの目安' : sysN < L.th ? '今の上の血圧 '+sysN+'：迷う帯（少したって測り直し）' : (tkn ? 'きょうは降圧剤を飲んだ記録があります（'+tkn+'）' : '今の上の血圧 '+sysN+'：降圧剤を飲む目安')) : '';
+    // 2026-12-07 v162：先頭に「降圧剤」の札を付け、文は札のあとに続ける（札＋文の2つに分けて表示）
+    const pill = (L.lo && lvl) ? (sysN <= L.lo ? '見送りの目安（今の上の血圧 '+sysN+'）' : sysN < L.th ? '迷う帯（今の上の血圧 '+sysN+'）。少したって測り直し' : (tkn ? 'きょうは飲んだ記録があります（'+tkn+'）' : '飲む目安（今の上の血圧 '+sysN+'）')) : '';
     // 比べる2行：本来（レンビマ前）110/70前後（決め打ち。差は10きざみ）／ふだん（直近4週の平均。差は1きざみ）
     const sgn = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
     const r10 = n => Math.round(n/10)*10;
@@ -2721,11 +2727,11 @@ function renderHome(){
       + maxTx
       + ((lvl && (!limGaps(L).vh || !limGaps(L).vl)) ? '<div class="detail" style="font-size:13px">「すぐ相談」の基準が読めていません（高めまでの判定です）</div>' : '')
       + (todayBpHtml(DOT, lv5, cmpAvg) || '<div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div>'+(cmpAvg ? '<div style="text-align:right;font-size:13px;opacity:.85">'+esc(cmpAvg)+'</div>' : ''))
-      + (pill ? '<div class="detail" style="font-weight:700">'+esc(pill)+'</div>' : '')
-      + '<div class="detail">'+more+'</div>'
+      + '<div class="advice">'+more+'</div>'
+      + (pill ? '<div class="pillBox"><span class="pillTag">降圧剤</span><span>'+esc(pill).replace(/（([^）]*)）/g,'<span class="ph">（$1）</span>')+'</span></div>' : '')
       + ((lvl > 0 && lvl < 5 && topRow && topRow.v === 5) ? '<div class="detail" style="font-size:14px">きょう「すぐ相談」の回がありました。<br><button type="button" id="signSos" style="margin-top:6px;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid #8a1f0e;background:#fff;color:#8a1f0e;font-weight:700;font-size:16px">困ったとき（救急サイン）を見る</button></div>' : '')
-      + (cmpBase ? '<div class="detail" style="font-size:13px;opacity:.85;margin-top:8px;line-height:1.6">'+esc(cmpBase)+'</div>' : '')
-      + '<div style="display:block;text-align:right"><button class="linkBtn" id="bpToChart" style="margin-top:4px;font-size:13px;color:inherit;text-decoration:underline">最近2週間の血圧を見る ›</button></div>';
+      + '<div class="signFoot">'+(cmpBase ? '<div class="cmp">'+esc(cmpBase)+'</div>' : '')
+      + '<div style="text-align:right"><button class="linkBtn" id="bpToChart" style="margin-top:6px;font-size:13px;color:inherit;text-decoration:underline">最近2週間の血圧を見る ›</button></div></div>';
     const sb = $('signSos'); if (sb) sb.onclick = ()=>{ const t = $('homeSos'); if (t) t.scrollIntoView({behavior:'smooth', block:'center'}); };
     $('homeGo').textContent = 'きょうの記録をつける';
   }
