@@ -2342,6 +2342,10 @@ function foldMedComments(el){
 }
 // 1日分の記録（rows）から、レンビマ以外に飲んだ薬を1行ずつ作る（ホームと「休薬中に飲んだ薬」で共通。2026-12-05）
 const MEDNAMES_KEY = 'taichoMedNames';
+// 薬ごとに、前に入れた量をこのスマホに覚える（量を入れるとき、初めから入れておく）。オキノームは覚えがなければ 2.5mg（v150）
+const LASTDOSE_KEY = 'taichoLastDose';
+function lastDose(n){ try{ const o = JSON.parse(localStorage.getItem(LASTDOSE_KEY)||'{}') || {}; return o[n] || (n === 'オキノーム' ? '2.5mg' : ''); }catch(e){ return n === 'オキノーム' ? '2.5mg' : ''; } }
+function setLastDose(n, d){ try{ const o = JSON.parse(localStorage.getItem(LASTDOSE_KEY)||'{}') || {}; o[n] = d; localStorage.setItem(LASTDOSE_KEY, JSON.stringify(o)); }catch(e){} }
 function userMedNames(){ try{ const a = JSON.parse(localStorage.getItem(MEDNAMES_KEY)||'[]'); return Array.isArray(a) ? a.filter(x=>typeof x==='string') : []; }catch(e){ return []; } }
 function rememberMedName(n){ try{ n = String(n||'').trim(); if (!n) return; const a = userMedNames(); if (!a.includes(n)){ a.push(n); localStorage.setItem(MEDNAMES_KEY, JSON.stringify(a.slice(-50))); } }catch(e){} }
 // 「+ ＋ 、 , ， ・」で分けるが、（ ）の中は分けない（理由の文「（首の後ろ、肩の痛み）」が切れないように。2026-12-06 v120）
@@ -2820,7 +2824,11 @@ document.addEventListener('click', async ev=>{
     const t0 = await askTime(n+'を飲んだ時刻を選んでください', '', false); if (!t0) return;
     busy(true);
     try{
-      const r0 = await call('tbTonpuku', d, s, 0, t0+' '+n, '');
+      // 量は、前に入れた量を初めから入れて聞く（そのままOKでよい。空にすると量なしで入れる）
+      let dz0 = prompt('「'+n+'」の量（そのままOKでよければ押してください）', lastDose(n)); if (dz0 === null) dz0 = '';
+      dz0 = dz0.trim().replace(/[０-９．]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[\s　]/g, '');
+      if (dz0) setLastDose(n, dz0);
+      const r0 = await call('tbTonpuku', d, s, 0, t0+' '+n+dz0, '');
       if (data && data.date === d) data = r0;
       toast(n+' の時刻を '+t0+' にしました');
       if (typeof renderRestMeds === 'function') renderRestMeds();
@@ -2858,9 +2866,10 @@ document.addEventListener('click', async ev=>{
   const el = ev.target.closest && ev.target.closest('.mdose.miss, .mdose.ed'); if (!el || !el.dataset.d) return;
   const { d, s, n } = el.dataset;
   const DOSE = /\d+(?:\.\d+)?\s*(?:mg|μg|µg|ｍｇ|g|ml|mL|錠|個|包|回|滴|粒|カプセル)/;
-  let dose = prompt('「'+n+'」の量（例 75mg、1錠、5mg）', el.dataset.c || ''); if (dose === null) return;
+  let dose = prompt('「'+n+'」の量（例 75mg、1錠、5mg）', el.dataset.c || lastDose(n)); if (dose === null) return;   // 前に入れた量を初めから入れておく（v150）
   dose = dose.trim().replace(/[０-９．]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[\s　]/g, '');
   if (!dose || dose === (el.dataset.c||'').replace(/\s/g,'')) return;
+  setLastDose(n, dose);
   busy(true);
   try{
     const dd = (data && data.date === d) ? data : await call('tbGetDay', d);
@@ -2870,7 +2879,11 @@ document.addEventListener('click', async ev=>{
     // 薬名のすぐあとに量があれば置きかえ、なければ薬名のあとに足す
     const at = old.indexOf(n) + n.length, tail = old.slice(at), mt = tail.match(DOSE);
     const nw = old.slice(0, at) + (mt ? tail.replace(DOSE, dose) : dose + tail);
-    const r = await call('tbTonpuku', d, s, 0, nw, old);
+    // 新しい文が古い文で始まるとき（例「11:50 オキノーム」→「11:50 オキノーム2.5mg」）、足してから古い文を消すと新しい文のほうが削られる。
+    // そのため、先に古い文を消してから、新しい文を足す（v150）
+    let r = await call('tbTonpuku', d, s, 0, '', old);
+    try{ r = await call('tbTonpuku', d, s, 0, nw, ''); }
+    catch(e2){ try{ await call('tbTonpuku', d, s, 0, old, ''); }catch(e3){} throw e2; }
     if (data && data.date === d) data = r;
     toast(n+' の量を '+dose+' にしました');
     if (typeof renderRestMeds === 'function') renderRestMeds();
