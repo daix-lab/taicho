@@ -2615,7 +2615,7 @@ function renderHome(){
     const r10 = n => Math.round(n/10)*10;
     const cmpBase = lvl ? '本来（レンビマ前）110/70前後 より 約'+sgn(r10(sysN-110))+' / '+sgn(r10(diaN-70)) : '';
     const av = h.avg28;
-    const cmpAvg = (lvl && av) ? '（直近4週 '+av.sys+'/'+av.dia+' より '+sgn(sysN-av.sys)+' / '+sgn(diaN-av.dia)+'）' : '';
+    const cmpAvg = (lvl && av) ? '（直近4週平均 '+av.sys+'/'+av.dia+' より '+sgn(sysN-av.sys)+' / '+sgn(diaN-av.dia)+'）' : '';
     sg.className = 'sign ' + lv;
     const face = lvl ? '<img src="cat/'+({1:'l1',2:'l2',3:'l3',4:'l4',5:'l5'}[lvl])+'.png" alt="">' : '';
     const maxTx = (lvl && topRow) ? '<div class="detail" style="font-size:15px">'+'きょうの最高：'+esc(topRow.s)+' '+esc(topRow.r.sys)+' / '+esc(topRow.r.dia)+'</div>' : '';
