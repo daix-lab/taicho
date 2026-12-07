@@ -263,6 +263,7 @@
   .kv.stack tr.emgHd th{font-size:15px;font-weight:700;color:var(--accent);padding:0}
   .emgSub{display:block;font-size:15px;color:var(--sub);line-height:1.6}
   .emgIn{display:block;margin-left:1.4em;line-height:1.6}
+  .emgOne{white-space:nowrap;font-size:min(15px,3.9vw)}
   .sosItem summary::before{content:'▶ '}
   .sosItem details[open] summary::before{content:'▼ '}
   #homeMed{white-space:nowrap;overflow:hidden}
@@ -2629,14 +2630,14 @@ function renderEmg(rows){
   const lt = home && home.latest;
   const bpTxt = lt && lt.sys ? '（最新の記録 '+esc(shortDate(lt.date))+' '+esc(lt.slot)+'　'+esc(lt.sys)+' / '+esc(lt.dia)+(lt.pulse ? '　脈拍 '+esc(lt.pulse) : '')+'）' : '（血圧の記録なし）';
   const script = rowHtml('119番で話すこと', [
-    '<b>① 最初の一言</b><span class="emgIn">「救急です。救急車をお願いします」</span>',
+    '<b>① 最初の一言</b><span class="emgIn emgOne">「救急です。救急車をお願いします」</span>',
     '<b>② 住所</b><span class="emgIn">自宅の住所と目印を伝える</span>',
-    '<b>③ 誰が・いつから・どうなった</b><span class="emgIn">本人（'+(age ? esc(age)+'・' : '')+'女性）が、いつから、どうなったか</span>',
+    '<b>③ 誰が・いつから・どうなった</b><span class="emgIn">本人（女性）が、いつから、どうなったか</span>',
     '<b>④ 意識・呼吸・血圧・脈</b><span class="emgIn">呼びかけに答えるか／息は普通か</span><span class="emgIn emgSub">'+bpTxt+'</span>',
     '<b>⑤ 通報者の名前と電話</b><span class="emgIn">電話をかけている人の名前と電話番号を伝える</span>'+(famTel ? '<span class="emgIn">夫の電話：<b>'+esc(famTel)+'</b></span>' : '')
   ], 'alertRow');
   const hd = t=>'<tr class="emgHd"><th>'+esc(t)+'</th></tr>';
-  const bring = rowHtml('持ち物', ['□ 保険証','□ お薬手帳','□ 診察券','□ 薬そのもの（飲んでいる薬・オキノーム）']);
+  const bring = rowHtml('持ち物', ['□ 保険証','□ お薬手帳','□ 診察券','□ 薬そのもの<span class="emgIn emgSub">飲んでいる薬・オキノーム</span>']);
   const autoRow = r=>{
     const lns = String(r[1]).split(/\r?\n/).map(x=>{ const k = x.indexOf('：'); return k > 0 ? '<b>'+esc(x.slice(0,k))+'</b><span class="emgIn">'+esc(x.slice(k+1))+'</span>' : esc(x); });
     return rowHtml(r[0], lns);
