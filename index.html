@@ -1626,8 +1626,9 @@ function renderHitoList(){
     const d = document.createElement('div'); d.className = 'it';
     const x = document.createElement('span'); x.className = 'tx'; x.textContent = s;
     const e = document.createElement('button'); e.textContent = '直す'; e.onclick = ()=>hitoEdit(s);
+    const tb = document.createElement('button'); tb.textContent = '時刻'; tb.onclick = ()=>hitoSetTime(s);   // メモの時刻だけを直す（v173）
     const r = document.createElement('button'); r.className = 'del'; r.textContent = '消す'; r.onclick = ()=>hitoDelete(s);
-    d.append(x, e, r); box.appendChild(d);
+    d.append(x, e, tb, r); box.appendChild(d);
   });
 }
 async function hitoDelete(s){
@@ -1637,6 +1638,19 @@ async function hitoDelete(s){
     data = await call('tbTonpuku', cur.date, cur.slot, 0, '', rmKey(s));
     home = null; pocket = null; renderAll(); toast('消しました');
   }catch(e){ showErr('消せませんでした：' + (e.message||e)); }
+  busy(false);
+}
+// ひとことメモの時刻（頭の「（10:02）」）だけを直す。前の日の夜のタブに、あとから書いたときなどに使う（v173）
+async function hitoSetTime(s){
+  const pre = hitoPre(s), body = s.slice(pre.length);
+  const old = (pre.match(/\d{1,2}:\d{2}/) || [''])[0];
+  const t = await askTime('メモの時刻を選んでください', old, false); if (!t) return;
+  if (t === old) return;
+  busy(true);
+  try{
+    data = await call('tbTonpuku', cur.date, cur.slot, 0, '（'+t+'）' + body, s);
+    home = null; pocket = null; renderAll(); toast('時刻を '+t+' にしました');
+  }catch(e){ showErr('直せませんでした：' + (e.message||e)); }
   busy(false);
 }
 async function hitoEdit(s){
@@ -2370,7 +2384,7 @@ function homeMedKey(h){
   const m = String(h).match(/class="mchip(?: ted)?"[^>]*>(朝|昼|夜)(?: (\d{1,2}):(\d{2}))?</); if (!m) return 0;
   if (m[2] === undefined) return {朝:300, 昼:660, 夜:1020}[m[1]];
   const hh = Number(m[2]);
-  return (hh < 5 ? hh + 24 : hh) * 60 + Number(m[3]);
+  return (hh < 5 && m[1] === '夜' ? hh + 24 : hh) * 60 + Number(m[3]);   // 24時すぎは「夜」の枠のときだけ夜の続き。「朝 3:00」は朝の最初（v173）
 }
 // ホームのお薬カード：きょう飲んだ薬を1行ずつ（きょうの記録を開いているときだけ出す）
 function renderHomeMedList(){
