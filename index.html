@@ -271,7 +271,7 @@
   .lenInfo{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
   .lenInfo .r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0;font-size:15px;color:var(--sub)}
   .lenInfo .r b{font-size:17px;color:var(--ink)}
-  .medList .mrow.oki{background:#fff6cc;border-radius:10px;padding:5px 8px}   /* きょう飲んだ薬のオキノームを薄い黄色に（v176。色は仮） */
+  .medList .mn b.oki{background:#fff6cc;border-radius:6px;padding:1px 6px}   /* きょう飲んだ薬のオキノームを薄い黄色に（v176。色は仮） */
   .lenInfo .r span.lenEl{background:#fde2e4;border-radius:8px;padding:2px 10px}   /* 最後に飲んでからの時間を薄い赤の背景に（2026-12-08 v174。色は仮） */
   .telBtn .no a{color:inherit;text-decoration:underline}
   .updSub{display:block;font-size:12px;font-weight:400;color:var(--accent);margin-top:4px}
@@ -2414,7 +2414,7 @@ function buildMedLines(rows, date){
     const slot = m ? m[1]+(m[2] ? ' '+m[2] : '') : '', rest = m ? m[3].trim() : String(x);
     const inl = rest && rest.length <= 8 && !/^[（(]/.test(rest);   // （理由）で始まる文は短くても説明の行へ（薬名と量の横には出さない）
     const dz = [nd, inl ? rest : ''].filter(Boolean).join(' ');   // 量は薬名のあとに空白をあけて、太字にしない
-    return '<div class="mrow'+(/^オキノーム/.test(n) ? ' oki' : '')+'"><div class="mh">'+(slot ? '<span class="mchip'+((!fixed || kind) && date ? ' ted' : '')+'"'+((!fixed || kind) && date ? ' data-td="'+esc(date)+'" data-ts="'+esc(m[1])+'" data-tn="'+esc(n)+'" data-tk="'+esc(kind||'')+'" data-tc="'+esc(m[2]||'')+'"' : '')+'>'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose'+(fixed ? '' : ' ed')+'"'+(fixed ? '' : ' data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'" data-c="'+esc(dz)+'"')+'>'+esc(dz)+'<span class="pen">'+(fixed ? '' : '✎')+'</span></span>' : (/湿布|軟膏|テープ|貼/.test(n) ? '' : '<span class="mdose miss" data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'" data-c="">量なし<span class="pen">✎</span></span>'))+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
+    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip'+((!fixed || kind) && date ? ' ted' : '')+'"'+((!fixed || kind) && date ? ' data-td="'+esc(date)+'" data-ts="'+esc(m[1])+'" data-tn="'+esc(n)+'" data-tk="'+esc(kind||'')+'" data-tc="'+esc(m[2]||'')+'"' : '')+'>'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b'+(/^オキノーム/.test(n) ? ' class="oki"' : '')+'>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose'+(fixed ? '' : ' ed')+'"'+(fixed ? '' : ' data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'" data-c="'+esc(dz)+'"')+'>'+esc(dz)+'<span class="pen">'+(fixed ? '' : '✎')+'</span></span>' : (/湿布|軟膏|テープ|貼/.test(n) ? '' : '<span class="mdose miss" data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'" data-c="">量なし<span class="pen">✎</span></span>'))+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
   };
   ['amlo','enala'].forEach(k=>{
     // 飲んだ時間帯ごとに1行。時刻は備考の「アムロジピン時刻7:30」から（なければ朝・昼・夜だけ）
