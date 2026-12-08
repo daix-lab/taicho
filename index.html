@@ -2761,7 +2761,7 @@ function renderHome(){
   const dayLeft = d=>{ const a = String(d).split('/').map(Number), b = String(h.today).split('/').map(Number);
     const k = Math.round((new Date(a[0],a[1]-1,a[2]) - new Date(b[0],b[1]-1,b[2]))/86400000); return k === 1 ? 'あした' : k+'日後'; };
   $('homePlan').innerHTML = calFut.map(e=>'<li class="calLi"><span class="left">'+esc(dayLeft(e.date))+'</span><span class="when">'+esc(shortDate(e.date))+'</span>'+calLi(e).replace(/^<li class="calLi">/,'').replace(/<\/li>$/,'')+'</li>').join('')
-    + (h.plan||[]).map(p=>'<li><span class="left">'+esc(String(p.left||'').replace(/^あと/,'').replace(/(\d+)日(?!後)/,'$1日後'))+'</span><span class="when">'+esc(shortDate(p.date))+'</span>'+esc(p.what)+'</li>').join('') || '<li>近い予定はありません</li>';
+    + (h.plan||[]).filter(p=> !calFut.some(e=> nn(e.date) === nn(p.date))).map(p=>'<li><span class="left">'+esc(String(p.left||'').replace(/^あと/,'').replace(/(\d+)日(?!後)/,'$1日後'))+'</span><span class="when">'+esc(shortDate(p.date))+'</span>'+esc(p.what)+'</li>').join('') || '<li>近い予定はありません</li>';
   const foods = h.foods||[];
   // 右側のアイコン：名前の言葉から選ぶ（当てはまらなければ食べもの=🍽・飲みもの=🥤）。2026-12-03
   const tipIcon = (lbl, name)=>{
