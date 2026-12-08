@@ -271,6 +271,7 @@
   .lenInfo{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
   .lenInfo .r{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0;font-size:15px;color:var(--sub)}
   .lenInfo .r b{font-size:17px;color:var(--ink)}
+  .medList .mrow.oki{background:#fff6cc;border-radius:10px;padding:5px 8px}   /* きょう飲んだ薬のオキノームを薄い黄色に（v176。色は仮） */
   .lenInfo .r span.lenEl{background:#fde2e4;border-radius:8px;padding:2px 10px}   /* 最後に飲んでからの時間を薄い赤の背景に（2026-12-08 v174。色は仮） */
   .telBtn .no a{color:inherit;text-decoration:underline}
   .updSub{display:block;font-size:12px;font-weight:400;color:var(--accent);margin-top:4px}
@@ -2194,19 +2195,7 @@ function renderHomeSched(){
   }
   $('schNext').innerHTML = h;
   $('schNext').querySelectorAll('[data-sch]').forEach(b=> b.onclick = ()=>schTake(b.dataset.sch));
-  // ② 今日のオキノーム
-  const okiEl = $('schOki');
-  $('homeOki').style.display = S.okiMax > 0 ? '' : 'none';
-  if (S.okiMax > 0){
-    // 朝昼夜ごとに、備考の「オキノーム」の数と、頓服の回数（Q列）の大きいほうを数える（時刻なしの記録は備考に出ないため。2026-12-07 v145）
-    // 頓服の回数は、きょうの記録（data）から取る（直近3日の記録 rec3 には回数が入っていないため。v146）
-    const dd = data || (bootCache && bootCache.day), dRows = (dd && dd.date === home.today) ? (dd.rows || {}) : {};
-    let n = 0; ['朝','昼','夜'].forEach(sl=>{ const rr = schRow(D, sl); let c = 0; let early = 0; schToks(rr.memo).forEach(x=>{ if (/オキノーム/.test(x) && !/[。？！?!]/.test(x)){ c++; const tm = x.trim().match(/^(\d{1,2}):\d{2}\s/); if (sl === '朝' && tm && Number(tm[1]) < 5) early++; } }); n += Math.max(0, Math.max(c, Number(rr.tonpuku)||0, Number((dRows[sl]||{}).tonpuku)||0) - early); });   // 朝の枠の 0:00〜4:59 の分は、朝5時からの数に入れない（v174）
-    const over = n > S.okiMax;
-    okiEl.innerHTML = '<div class="okiTx"><span>今日 '+n+'包</span><small>目安 '+S.okiMax+'包</small></div>'
-      + '<div class="okiBar'+(over?' over':'')+'"><b style="width:'+Math.min(100, Math.round(n/S.okiMax*100))+'%"></b></div>'
-      + (over ? '<div class="schNote warn">朝晩の痛み止めが足りていない合図です。薬局か病院に相談を</div>' : '');
-  } else okiEl.innerHTML = '';
+  $('homeOki').style.display = 'none';   // 「きょうのオキノーム」カードはやめた（ユーザー指示 2026-12-08 v176）。かわりに「きょう飲んだ薬」のオキノームの行を薄い黄色に
   // ③ 休薬日の声かけ
   const rest = $('schRest'); rest.innerHTML = '';
   const LL = home.lastLenvima;
@@ -2425,7 +2414,7 @@ function buildMedLines(rows, date){
     const slot = m ? m[1]+(m[2] ? ' '+m[2] : '') : '', rest = m ? m[3].trim() : String(x);
     const inl = rest && rest.length <= 8 && !/^[（(]/.test(rest);   // （理由）で始まる文は短くても説明の行へ（薬名と量の横には出さない）
     const dz = [nd, inl ? rest : ''].filter(Boolean).join(' ');   // 量は薬名のあとに空白をあけて、太字にしない
-    return '<div class="mrow"><div class="mh">'+(slot ? '<span class="mchip'+((!fixed || kind) && date ? ' ted' : '')+'"'+((!fixed || kind) && date ? ' data-td="'+esc(date)+'" data-ts="'+esc(m[1])+'" data-tn="'+esc(n)+'" data-tk="'+esc(kind||'')+'" data-tc="'+esc(m[2]||'')+'"' : '')+'>'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose'+(fixed ? '' : ' ed')+'"'+(fixed ? '' : ' data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'" data-c="'+esc(dz)+'"')+'>'+esc(dz)+'<span class="pen">'+(fixed ? '' : '✎')+'</span></span>' : (/湿布|軟膏|テープ|貼/.test(n) ? '' : '<span class="mdose miss" data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'" data-c="">量なし<span class="pen">✎</span></span>'))+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
+    return '<div class="mrow'+(/^オキノーム/.test(n) ? ' oki' : '')+'"><div class="mh">'+(slot ? '<span class="mchip'+((!fixed || kind) && date ? ' ted' : '')+'"'+((!fixed || kind) && date ? ' data-td="'+esc(date)+'" data-ts="'+esc(m[1])+'" data-tn="'+esc(n)+'" data-tk="'+esc(kind||'')+'" data-tc="'+esc(m[2]||'')+'"' : '')+'>'+esc(slot)+'</span>' : '<span class="mchip none"></span>')+'<span class="mn">✓ <b>'+esc(n)+'</b></span>'+(dz ? '<span class="mdose'+(fixed ? '' : ' ed')+'"'+(fixed ? '' : ' data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'" data-c="'+esc(dz)+'"')+'>'+esc(dz)+'<span class="pen">'+(fixed ? '' : '✎')+'</span></span>' : (/湿布|軟膏|テープ|貼/.test(n) ? '' : '<span class="mdose miss" data-d="'+esc(date||'')+'" data-s="'+esc(m ? m[1] : '')+'" data-n="'+esc(n)+'" data-c="">量なし<span class="pen">✎</span></span>'))+'</div>'+(rest && !inl ? '<div class="mc"><span class="mct">'+esc(rest)+'</span></div>' : '')+'</div>';
   };
   ['amlo','enala'].forEach(k=>{
     // 飲んだ時間帯ごとに1行。時刻は備考の「アムロジピン時刻7:30」から（なければ朝・昼・夜だけ）
