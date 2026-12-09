@@ -2588,12 +2588,30 @@ function todayBpHtml(DOT, lv5, note){
   if (!dd || !home || dd.date !== home.today) return '';
   // 朝・昼・夜をすべて並べる（測っていない回は ―）。段階の色の●をつける（v147）
   let any = false;
+  // 降圧剤（アムロジピン・エナラプリル）を最初に飲んだ時刻。血圧の時刻と比べて「服用前／服用後」を右に出す（v183）。
+  // 時刻がわからないとき（血圧の時刻なし・時刻のない服用がある）は出さない
+  const tkey = (s, tm)=>{ const m = String(tm).match(/^(\d{1,2}):(\d{2})$/); if (!m) return null; const h = Number(m[1]); return (h < 5 && s === '夜' ? h + 24 : h)*60 + Number(m[2]); };
+  let medFirst = null, medUnknown = false;
+  SLOTS.forEach(s=>{ const r = (dd.rows||{})[s]||{};
+    ['amlo','enala'].forEach(k=>{
+      if (!r[k]) return;
+      const kk = tkey(s, medTimeOf(k, r.memo));
+      if (kk === null) medUnknown = true; else if (medFirst === null || kk < medFirst) medFirst = kk;
+    });
+  });
+  const beforeAfter = (s, r)=>{
+    const bk = tkey(s, measTimeOf('bp', r.memo)); if (bk === null) return '';
+    if (medUnknown) return '';
+    if (medFirst === null) return '服用前';
+    return bk <= medFirst ? '服用前' : '服用後';
+  };
   const ls = SLOTS.map(s=>({s, r:(dd.rows||{})[s]||{}}))
     .map(x=>{
       if (!(x.r.sys && x.r.dia)) return '<div style="opacity:.6">'+x.s+'　―</div>';
       any = true;
       const v = (lv5 && DOT) ? lv5(Number(x.r.sys), Number(x.r.dia)) : 0;
-      return '<div>'+x.s+'　'+esc(x.r.sys)+' / '+esc(x.r.dia)+(v ? ' <span style="color:'+DOT[v]+'">●</span>' : '')+(x.r.pulse?'　脈拍 '+esc(x.r.pulse):'')+'</div>';
+      const ba = beforeAfter(x.s, x.r);
+      return '<div>'+(ba ? '<span style="float:right;font-size:13px;font-weight:400;color:var(--sub)">'+ba+'</span>' : '')+x.s+'　'+esc(x.r.sys)+' / '+esc(x.r.dia)+(v ? ' <span style="color:'+DOT[v]+'">●</span>' : '')+(x.r.pulse?'　脈拍 '+esc(x.r.pulse):'')+'</div>';
     });
   // 直近の測定の行の下に、右づめで小さく「（直近4週 …より …）」を出す
   if (any && note){ let k = -1; ls.forEach((x,i)=>{ if (x.indexOf('opacity:.6') < 0) k = i; }); if (k >= 0) ls[k] += '<div style="text-align:right;font-size:13px;font-weight:400;opacity:.85">'+esc(note)+'</div>'; }
