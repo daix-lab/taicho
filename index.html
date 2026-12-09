@@ -3349,16 +3349,31 @@ function summaryCanvas(M){
   const W = 1080, pad = 48, FONT = '"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif';
   const f = (px,b)=> (b?'bold ':'')+px+'px '+FONT;
   const mg = document.createElement('canvas').getContext('2d');
-  const wrap = (t,px,b,maxW)=>{ mg.font = f(px,b); const out=[]; String(t).split('\n').forEach(p=>{ let cur=''; for (const ch of p){ if (mg.measureText(cur+ch).width > maxW){ out.push(cur); cur = ch; } else cur += ch; } out.push(cur); }); return out; };
+  const wrap = (t,px,b,maxW)=>{ mg.font = f(px,b); const out=[]; String(t).split('\n').forEach(p=>{ let cur=''; for (const ch of (p.match(/[朝昼夜] \d+\/\d+|[\s\S]/gu)||[])){ if (cur && mg.measureText(cur+ch).width > maxW){ out.push(cur); cur = ch; } else cur += ch; } out.push(cur); }); return out; };
   const items = []; let y = pad;
   const add = (t,px,b,col,gap,x,bar)=>{ wrap(t,px,b,W-pad*2-(x||0)).forEach((ln,i)=>{ y += (i===0?gap:0) + Math.round(px*1.5); items.push({t:ln,px,b,col,x:x||0,y,bar:i===0&&bar}); }); };
   add(M.title,52,true,'#222',0); add(M.date,28,false,'#777',4);
-  M.sections.forEach(s=>{ add(s.h,36,true,'#2f6f5e',30,0,true); s.rows.forEach(r=> add(r,32,false,'#222',8)); });
+  // 画面と同じ見た目：番号つきは番号を左に・見出し：中身は見出しを左の列に（長い見出しは中身を下の段へ）。行の間に線（v195）
+  const addRow = r=>{
+    r = String(r); const PX = 32, LH = Math.round(PX*1.5);
+    const mn = r.match(/^(\d+)\. ([\s\S]*)$/);
+    const mk = !mn && (r.match(/^([^：\n]{1,16})：([\s\S]+)$/) || r.match(/^(\d+\/\d+(?:（[日月火水木金土]）| [朝昼夜][^　\n]*)?)　([\s\S]+)$/));
+    if (!mn && !mk){ add(r,PX,false,'#222',8); return; }
+    const lab = mn ? mn[1]+'.' : mk[1], body = mn ? mn[2] : mk[2];
+    mg.font = f(PX,true);
+    const stacked = !!mk && (mg.measureText(lab).width > 214 || (lab.length > 6 && r.charAt(lab.length) === '：'));
+    const bx = mn ? 70 : stacked ? 30 : 230;
+    y += 8;
+    if (stacked){ y += LH; items.push({t:lab,px:PX,b:true,col:'#2f6f5e',x:0,y}); }
+    wrap(body,PX,false,W-pad*2-bx).forEach((ln,i)=>{ y += LH; items.push({t:ln,px:PX,b:false,col:'#222',x:bx,y}); if (i===0 && !stacked) items.push({t:lab,px:PX,b:true,col:'#2f6f5e',x:0,y}); });
+    y += 8; items.push({line:true,y});
+  };
+  M.sections.forEach(s=>{ add(s.h,36,true,'#2f6f5e',30,0,true); s.rows.forEach(addRow); });
   const H = y + pad;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,W,H);
   g.textBaseline = 'alphabetic';
-  items.forEach(it=>{ if (it.bar){ g.fillStyle = '#2f6f5e'; g.fillRect(pad-4, it.y-it.px, 8, it.px+8); } g.font = f(it.px,it.b); g.fillStyle = it.col; g.fillText(it.t, pad+it.x+(it.bar?14:0), it.y); });
+  items.forEach(it=>{ if (it.line){ g.fillStyle = '#e4e0d8'; g.fillRect(pad, it.y, W-pad*2, 2); return; } if (it.bar){ g.fillStyle = '#2f6f5e'; g.fillRect(pad-4, it.y-it.px, 8, it.px+8); } g.font = f(it.px,it.b); g.fillStyle = it.col; g.fillText(it.t, pad+it.x+(it.bar?14:0), it.y); });
   return c;
 }
 // ───── 家族に今日のようすを送る（2026-12-05 v114）─────
