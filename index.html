@@ -720,7 +720,7 @@
   </section>
 
   <!-- 血圧 -->
-  <section class="card">
+  <section class="card" id="bpCard">
     <h2>血圧・体重</h2>
     <div class="nums">
       <div class="num"><label>上</label><input id="sys" inputmode="numeric" pattern="[0-9]*" maxlength="3"></div>
@@ -1184,7 +1184,7 @@ function buildStatic(){
   $('tonMinus').onclick = ()=>tonpuku(-1);
   // 下のタブ
   document.querySelectorAll('nav.tabs button').forEach(b=> b.onclick = ()=>showView(b.dataset.v));
-  $('homeGo').onclick = ()=>showView('rec');
+  $('homeGo').onclick = ()=>{ showView('rec'); if ($('homeGo').textContent === '血圧を記録する'){ setTimeout(()=>{ const c = $('bpCard'); if (c) c.scrollIntoView({block:'start'}); }, 50); } };   // 測っていないときは、記録タブの「血圧・体重」カードまで進む（v179）
   $('askAdd').onclick = addAsk;
   // お薬の残り
   $('homeStockGo').onclick = ()=>showView('stock');
@@ -2383,9 +2383,33 @@ function renderHomeMedList(){
   const dd = data || (bootCache && bootCache.day);   // 立ち上げ直後は前回の内容
   if (!dd || dd.date !== home.today){ el.innerHTML = ''; return; }
   const lines = buildMedLines(dd.rows || {}, dd.date);
-  el.innerHTML = lines.length ? '<div class="medHd">きょう飲んだ薬</div>' + lines.map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h).join('') : '';
+  // 前の日の「夜」の枠に書いた 0:00〜4:59 の分は、暦ではきょうの朝方なので、先頭に足す（v179。前の日のデータは別に読んで使い回す）
+  let pre = [];
+  try {
+    const [py,pm,pd] = dd.date.split('/').map(Number); const pv = new Date(py,pm-1,pd-1);
+    const pdate = pv.getFullYear()+'/'+String(pv.getMonth()+1).padStart(2,'0')+'/'+String(pv.getDate()).padStart(2,'0');
+    const pc = homePrevMed;
+    if (pc && pc.date === pdate){
+      pre = buildMedLines(pc.rows || {}, pdate).filter(x=> homeMedKey(x.h) >= 1440).map(x=>({x, t:homeMedKey(x.h)-1440}));
+    }
+    if (!pc || pc.date !== pdate || Date.now() - pc.at > 20000){
+      if (!homePrevBusy){
+        homePrevBusy = true;
+        call('tbGetDay', pdate).then(r=>{
+          const same = pc && pc.date === pdate && JSON.stringify(pc.rows) === JSON.stringify(r.rows||{});
+          homePrevMed = {date:pdate, rows:r.rows||{}, at:Date.now()};
+          if (!same) renderHomeMedList();
+        }).catch(()=>{}).finally(()=>{ homePrevBusy = false; });
+      }
+    }
+  } catch(e){}
+  const todayHtml = lines.map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h);
+  const preHtml = pre.sort((a,b)=> a.t-b.t).map(o=>o.x.h);
+  const all = preHtml.concat(todayHtml);
+  el.innerHTML = all.length ? '<div class="medHd">きょう飲んだ薬</div>' + all.join('') : '';
   foldMedComments(el);
 }
+let homePrevMed = null, homePrevBusy = false;
 // 長いコメントは1行で「…」にして、押すと全文が開く（もう一度押すと畳む）
 function foldMedComments(el){
   el.querySelectorAll('.mc').forEach(c=>{
@@ -2863,7 +2887,7 @@ async function medsBetweenHtml(prev, cur){
   }
   if (!list.length) return '<div class="note">この間に記録された薬はありません</div>';
   const cnt = {};
-  list.forEach(g=>g.ls.forEach(x=>{ const m = x.h.match(/<span class="mn">✓ <b>(.*?)<\/b>/); if (m) cnt[m[1]] = (cnt[m[1]]||0) + 1; }));
+  list.forEach(g=>g.ls.forEach(x=>{ const m = x.h.match(/<span class="mn">✓ <b[^>]*>(.*?)<\/b>/); if (m) cnt[m[1]] = (cnt[m[1]]||0) + 1; }));
   const WDs = ['日','月','火','水','木','金','土'];
   let h = '<div class="medHd" style="display:block">合計</div>' + Object.keys(cnt).map(n=>'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;max-width:210px;padding:5px 0;border-bottom:1px dotted #cfd8d2;font-size:15px"><span style="font-weight:700">'+esc(n)+'</span><span style="font-weight:700;color:#2f6b4f;font-variant-numeric:tabular-nums">'+cnt[n]+'<span style="font-size:12px;font-weight:400;margin-left:2px">回</span></span></div>').join('');
   list.forEach(g=>{
@@ -2918,7 +2942,7 @@ async function renderRestMeds(){
       if (ls.length) list.push({ d, ls });
     }
     const cnt = {};
-    list.forEach(g=>g.ls.forEach(x=>{ const m = x.h.match(/<span class="mn">✓ <b>(.*?)<\/b>/); if (m) cnt[m[1]] = (cnt[m[1]]||0) + 1; }));
+    list.forEach(g=>g.ls.forEach(x=>{ const m = x.h.match(/<span class="mn">✓ <b[^>]*>(.*?)<\/b>/); if (m) cnt[m[1]] = (cnt[m[1]]||0) + 1; }));
     const WDs = ['日','月','火','水','木','金','土'];
     // 「.medList div」が横並び（flex）になるので、ここは display:block にして、1行ずつ縦に出す
     let h = '<div style="display:block;margin:2px 0 8px;font-size:15px;line-height:1.8">'
