@@ -3344,7 +3344,15 @@ function buildSummary(){
   if (ms.length) S.push({ h:'気になったこと（最近2週間の備考）', rows: ms.map(r=>{ const [yy,mo,dd] = r.date.split('/').map(Number); return mo+'/'+dd+' '+r.slot+(r.pain!=null?'（痛み'+r.pain+'）':'')+'　'+memoTxt(r); }) });
   return { title:'診察前まとめ', date:(m+'/'+d+'（'+WDs[new Date(y,m-1,d).getDay()]+'）作成'), sections:S };
 }
-function summaryText(M){ return M.title+'　'+M.date+'\n\n'+M.sections.map(s=>'■'+s.h+'\n'+s.rows.join('\n')).join('\n\n'); }
+// 文章版も画面と同じ並びに：番号つき・見出し：中身の行は、行の間を1行あけ、長い見出しは中身を次の行へ（v196）
+function summaryRowText(r){
+  r = String(r);
+  if (/^\d+\. /.test(r)) return r;
+  const mk = r.match(/^([^：\n]{1,16})：([\s\S]+)$/);
+  if (mk && mk[1].length > 6) return mk[1] + '\n　' + mk[2];
+  return r;
+}
+function summaryText(M){ return M.title+'　'+M.date+'\n\n'+M.sections.map(s=>'■'+s.h+'\n'+s.rows.map(summaryRowText).join('\n\n')).join('\n\n\n'); }
 function summaryCanvas(M){
   const W = 1080, pad = 48, FONT = '"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif';
   const f = (px,b)=> (b?'bold ':'')+px+'px '+FONT;
