@@ -908,6 +908,9 @@
     <div id="pkBp"></div>
     <svg class="chart" id="pkChart" viewBox="0 0 340 170"></svg>
     <div class="legend"><span class="lg"><i style="background:#c0582f"></i>上</span><span class="lg"><i style="background:#3b6ea5"></i>下</span><span class="lg"><i style="border-top:2px dashed #b8b2a6;height:0;background:none"></i>点線は高めの目安</span></div>
+    <div class="tt" style="margin-top:14px;font-weight:700">体重（最近4週間）</div>
+    <svg class="chart" id="pkWChart" viewBox="0 0 340 150"></svg>
+    <div class="legend" id="pkWLegend"></div>
     <div class="stat3" id="pkStats"></div>
   </section>
 
@@ -3197,6 +3200,34 @@ function renderPocket(){
   g += line('s','#c0582f') + line('d','#3b6ea5');
   pts.forEach((p,i)=>{ if (i%3===1 || i===13){ const [,mm,dd]=p.dk.split('/'); g += '<text x="'+X(i)+'" y="'+(H-6)+'" font-size="10" text-anchor="'+(i===13?'end':'middle')+'" fill="#999">'+Number(mm)+'/'+Number(dd)+'</text>'; } });
   $('pkChart').innerHTML = g;
+  // 体重のグラフ（最近4週間・1日1点。むくみの基準 42.5kg を点線で）（v192）
+  (()=>{
+    const N = 28, wd = []; for (let i=N-1;i>=0;i--) wd.push(dayKey(new Date(y,m-1,d-i)));
+    const pw = wd.map(dk=>{ const v = P.records.filter(r=>r.date===dk && r.weight!=null && !isNaN(Number(r.weight))).map(r=>Number(r.weight)); return { dk, w: v.length ? v.reduce((a,b)=>a+b,0)/v.length : null }; });
+    const have = pw.filter(p=>p.w!=null);
+    const svg = $('pkWChart'), lg = $('pkWLegend');
+    if (!have.length){ svg.style.display = 'none'; lg.innerHTML = '<div class="note">この4週間の体重の記録がありません</div>'; return; }
+    svg.style.display = '';
+    const REF = 42.5;
+    let lo = Math.min(REF, ...have.map(p=>p.w)) - 1, hi = Math.max(REF, ...have.map(p=>p.w)) + 1;
+    lo = Math.floor(lo); hi = Math.ceil(hi);
+    const W=340,H=150,l=34,r=10,t=10,b=22;
+    const X = i => l + i*(W-l-r)/(N-1), Y = v => t + (hi-v)*(H-t-b)/(hi-lo);
+    const step = (hi-lo) > 8 ? 2 : 1;
+    let g = '';
+    for (let v=lo; v<=hi; v+=step){ g += '<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#eee"/><text x="'+(l-4)+'" y="'+(Y(v)+4)+'" font-size="10" text-anchor="end" fill="#999">'+v+'</text>'; }
+    g += '<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(REF)+'" y2="'+Y(REF)+'" stroke="#b8b2a6" stroke-dasharray="4 3"/>';
+    let path = '', dots = '';
+    pw.forEach((p,i)=>{ if (p.w==null) return; path += (path?'L':'M')+X(i)+','+Y(p.w); dots += '<circle cx="'+X(i)+'" cy="'+Y(p.w)+'" r="3" fill="#2f6f5e"/>'; });
+    g += '<path d="'+path+'" fill="none" stroke="#2f6f5e" stroke-width="2"/>' + dots;
+    const last = have[have.length-1], li = pw.indexOf(last);
+    g += '<text x="'+Math.min(X(li), W-r)+'" y="'+(Y(last.w)-7)+'" font-size="11" font-weight="700" text-anchor="'+(li > N-4 ? 'end' : 'middle')+'" fill="#2f6f5e">'+(Math.round(last.w*10)/10)+'</text>';
+    pw.forEach((p,i)=>{ if (i%7===0 || i===N-1){ const [,mm,dd]=p.dk.split('/'); g += '<text x="'+X(i)+'" y="'+(H-6)+'" font-size="10" text-anchor="'+(i===N-1?'end':i===0?'start':'middle')+'" fill="#999">'+Number(mm)+'/'+Number(dd)+'</text>'; } });
+    svg.innerHTML = g;
+    const first = have[0];
+    lg.innerHTML = '<span class="lg"><i style="background:#2f6f5e"></i>体重 kg</span><span class="lg"><i style="border-top:2px dashed #b8b2a6;height:0;background:none"></i>むくみの基準 42.5kg</span>'
+      + '<div class="note" style="margin-top:4px">'+(Math.round(first.w*10)/10)+'kg（'+shortDate(first.dk)+'）→ '+(Math.round(last.w*10)/10)+'kg（'+shortDate(last.dk)+'）。</div>';
+  })();
   // 数字3つ
   const juu = recent.filter(r=>/重要/.test(r.alert)).length;
   const ton = recent.reduce((x,r)=>x+(r.tonpuku||0),0);
