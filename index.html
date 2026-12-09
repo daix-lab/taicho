@@ -807,6 +807,11 @@
 
   <div class="setGrp">このスマホで使う</div>
   <section class="card">
+    <h2>⏱ 起動にかかった時間</h2>
+    <div class="setHelp" id="bootTiming">まだ測っていません</div>
+  </section>
+
+  <section class="card">
     <h2>💌 家族に送る</h2>
     <div class="setHelp">きょうのようすを、<br>メッセージで家族に送ります。</div>
     <button class="goBtn light" id="homeShare">家族に今日のようすを送る</button>
@@ -1058,6 +1063,8 @@
 function stored(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } }
 window.TB_API = stored('tbApi');
 const APP_KEY = stored('tbKey');
+// つなぎ先への接続（名前引き・暗号の取り決め）を、問い合わせの前に済ませておく（v180）
+try { if (window.TB_API){ ['https://script.google.com','https://script.googleusercontent.com'].forEach(o=>{ const l = document.createElement('link'); l.rel = 'preconnect'; l.href = o; l.crossOrigin = ''; document.head.appendChild(l); }); } } catch(e){}
 if (!window.TB_API || !APP_KEY){
   window.addEventListener('hashchange', ()=>location.reload());   // あとからURLを開き直したとき
   document.addEventListener('DOMContentLoaded', ()=>{
@@ -4534,10 +4541,10 @@ function mergeExtra(h, prev){
   if (!h || !prev || h.cal !== undefined) return;
   EXTRA_KEYS.forEach(k=>{ if (prev[k] !== undefined) h[k] = prev[k]; });
 }
-async function loadHomeExtra(n){
+async function loadHomeExtra(n, pre){
   n = n || 0;
   try{
-    const x = await call('tbGetHome', 'extra');
+    const x = pre || await call('tbGetHome', 'extra');
     if (!x || x.err || !home) throw new Error('empty');
     EXTRA_KEYS.forEach(k=>{ if (x[k] !== undefined) home[k] = x[k]; });
     calFresh = true;
@@ -4549,9 +4556,13 @@ async function loadHomeExtra(n){
   }
 }
 async function boot(){
+  const bootT0 = performance.now();
   const n0 = nowSlot();
   cur = { date: n0.date, slot: n0.slot };
   showView('home', true);   // 開いたときは「ホーム」の画面
+  // 問い合わせは、前回の内容を画面に出す前に送り出す（待ち時間のあいだに画面を作る。v180）。カレンダーなどの「あとでよいもの」も同時に頼む
+  const startP = call('tbStart', n0.date); startP.catch(()=>{});
+  const extraP = call('tbGetHome', 'extra').catch(()=>null);
   try {
     const c = JSON.parse(localStorage.getItem('tbBoot') || 'null');
     if (c && c.date === n0.date && c.home && !c.home.err){
@@ -4563,7 +4574,15 @@ async function boot(){
     }
   } catch(e){}
   let r = null;
-  try { r = await call('tbStart', n0.date); } catch(e){ r = null; }
+  try { r = await startP; } catch(e){ r = null; }
+  // 起動の待ち時間を測って、設定画面に出す（遅い所を探すため。v180）
+  try {
+    const tt = Math.round(performance.now() - bootT0);
+    const m = (r && r.ms) || null;
+    const txt = '最後の起動：画面が出てから最新の内容が届くまで ' + (tt/1000).toFixed(1) + ' 秒'
+      + (m ? '<br>（スプシ側の中身：記録 ' + (m.day||0) + '・ホーム ' + (m.home||0) + '・お薬の残り ' + (m.stock||0) + '・合計 ' + (m.all||0) + ' ミリ秒）' : '<br>（スプシ側の内訳は、gs を貼り直すと出ます）');
+    const el = $('bootTiming'); if (el) el.innerHTML = txt;
+  } catch(e){}
   booting = false; bootCache = null;
   if (view === 'rec') busy(false);
   if (!r){ if (!data) switchTo(n0.date, n0.slot); refreshLatest(); loadHome(); return; }
@@ -4588,7 +4607,7 @@ async function boot(){
     mergeExtra(r.home, home);   // 起動のときは「すぐ要るもの」だけ届く。カレンダー・電話などは前回の内容を使い、あとで読み直す
     const needExtra = true;   // 前回の内容を残していても、毎回あとで最新に読み直す（これが抜けていて、カレンダー・救急が古いままだった。2026-12-03）
     home = r.home; latestBp = home.latest || null; renderHome(); if (data) renderHeader();
-    if (needExtra) loadHomeExtra();
+    if (needExtra) extraP.then(x=>{ if (x && !x.err) loadHomeExtra(0, x); else loadHomeExtra(); });   // 同時に頼んでおいた分が届いていればそれを使う。読めていなければ今までどおり読み直す
   }
   else loadHome();
   if (r.stock && !r.stock.err){ stock = r.stock; renderHomeStock(stock); }
