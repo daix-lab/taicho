@@ -2611,12 +2611,30 @@ function todayBpHtml(DOT, lv5, note){
       any = true;
       const v = (lv5 && DOT) ? lv5(Number(x.r.sys), Number(x.r.dia)) : 0;
       const ba = beforeAfter(x.s, x.r);
-      return '<div>'+(ba ? '<span style="float:right;font-size:13px;font-weight:400;color:var(--sub)">'+ba+'</span>' : '')+x.s+'　'+esc(x.r.sys)+' / '+esc(x.r.dia)+(v ? ' <span style="color:'+DOT[v]+'">●</span>' : '')+(x.r.pulse?'　脈拍 '+esc(x.r.pulse):'')+'</div>';
+      const bt = measTimeOf('bp', x.r.memo);
+      return '<div>'+'<span class="bpTmBtn" data-slot="'+esc(x.s)+'" style="float:right;font-size:13px;font-weight:400;color:var(--sub);text-decoration:underline;cursor:pointer">'+(bt ? bt+(ba ? '　'+ba : '') : '時刻を入れる')+'</span>'+x.s+'　'+esc(x.r.sys)+' / '+esc(x.r.dia)+(v ? ' <span style="color:'+DOT[v]+'">●</span>' : '')+(x.r.pulse?'　脈拍 '+esc(x.r.pulse):'')+'</div>';
     });
   // 直近の測定の行の下に、右づめで小さく「（直近4週 …より …）」を出す
   if (any && note){ let k = -1; ls.forEach((x,i)=>{ if (x.indexOf('opacity:.6') < 0) k = i; }); if (k >= 0) ls[k] += '<div style="text-align:right;font-size:13px;font-weight:400;opacity:.85">'+esc(note)+'</div>'; }
   return any ? '<div class="bpToday"><div class="h">きょうの血圧</div>'+ls.join('')+'</div>' : '';
 }
+// ホームの血圧の行から、測った時刻を直す（v184）
+document.addEventListener('click', async ev=>{
+  const b = ev.target.closest && ev.target.closest('.bpTmBtn'); if (!b) return;
+  const slot = b.dataset.slot, dd = data || (bootCache && bootCache.day);
+  if (!dd || !home || dd.date !== home.today) return;
+  const old = measTimeOf('bp', ((dd.rows||{})[slot]||{}).memo);
+  const t = await promptTime(slot+'の血圧を測った時刻', old, {sub:'時計を回して選べます', noneLabel:'時刻を消す', cancelVal:old});
+  if (t === old) return;
+  busy(true);
+  try{
+    const res = await call('tbTonpuku', dd.date, slot, 0, t ? measTok('bp', t) : '', old ? measTok('bp', old) : '');
+    data = res;
+    home = null; renderAll();
+    toast(t ? slot+'の血圧の時刻を '+t+' にしました' : slot+'の血圧の時刻を消しました');
+  }catch(e){ showErr('直せませんでした：' + (e.message||e)); }
+  busy(false);
+});
 // きょうの予定（予定とチェックタブの「これからの予定」のうち、きょうの日付のもの）
 function renderTodayPlan(){
   const h = home; if (!h) return;
