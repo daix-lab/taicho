@@ -733,8 +733,8 @@
     <div class="micHeard" id="micHeard"></div>
     <div class="judge" id="judge"></div>
     <div class="nums2">
-      <div class="num"><label>体重 kg</label><input id="weight" inputmode="decimal" maxlength="5"></div>
-      <div class="num"><label>体温 ℃</label><input id="temp" inputmode="decimal" maxlength="4"></div>
+      <div class="num"><label>体重 kg</label><input id="weight" inputmode="decimal" maxlength="5"><div class="medTm" id="weightTm"></div></div>
+      <div class="num"><label>体温 ℃</label><input id="temp" inputmode="decimal" maxlength="4"><div class="medTm" id="tempTm"></div></div>
     </div>
   </section>
 
@@ -1290,6 +1290,7 @@ function renderHeader(){
 
 function renderMeds(){
   const rows = data.rows, ch = data.choices || {}, L = data.last || {};
+  renderMeasTimes();
   // 量の選択肢
   const sel = $('lenDose');
   const doses = (ch.lenvima||[]).filter(v=>/^服用/.test(v));
@@ -1490,6 +1491,37 @@ function promptTime(msg, def, opt){
     ov.querySelector('#ptNone').onclick = ()=>done('');
   });
 }
+// 体重・体温を測った時刻も、備考に「体重時刻7:30」「体温時刻7:30」の形で残す（スプシの列は増やさない。v181）
+const MEAS = { weight:'体重', temp:'体温' };
+const measTok = (k, t) => MEAS[k] + '時刻' + t;
+function measTimeOf(k, memo){
+  const m = String(memo||'').match(new RegExp(MEAS[k] + '時刻(\\d{1,2}:\\d{2})'));
+  return m ? m[1] : '';
+}
+function renderMeasTimes(){
+  Object.keys(MEAS).forEach(k=>{
+    const box = $(k+'Tm'); if (!box) return;
+    box.innerHTML = '';
+    const saved = rowNow()[k], t = measTimeOf(k, rowNow().memo);
+    if (saved === '' || saved === undefined || saved === null) return;   // 保存済みの記録があるときだけ出す
+    const b = document.createElement('button');
+    b.textContent = t ? '測った時刻 '+t+'（直す）' : '時刻を入れる';
+    b.onclick = ()=>editMeasTime(k);
+    box.appendChild(b);
+  });
+}
+async function editMeasTime(k){
+  const old = measTimeOf(k, rowNow().memo);
+  const t = await promptTime(MEAS[k]+'を測った時刻', old, {sub:'時計を回して選べます', noneLabel:'時刻を消す', cancelVal:old});
+  if (t === old) return;
+  busy(true);
+  try{
+    data = await call('tbTonpuku', cur.date, cur.slot, 0, t ? measTok(k, t) : '', old ? measTok(k, old) : '');
+    home = null; renderAll();
+    toast(t ? MEAS[k]+'の時刻を '+t+' にしました' : MEAS[k]+'の時刻を消しました');
+  }catch(e){ showErr('直せませんでした：' + (e.message||e)); }
+  busy(false);
+}
 async function editMedTime(k){
   const old = medTimeOf(k, rowNow().memo);
   const t = await promptTime(MEDNAME[k]+'の服用時刻', old, {sub:'時計を回して選べます', noneLabel:'時刻を消す', cancelVal:old});
@@ -1522,6 +1554,15 @@ async function save(){
       if (t) addTok.push(medTok(k, t));
     } else if (!form[k] && orig[k]){
       const mt = medTimeOf(k, rowNow().memo); if (mt) rmTok.push(medTok(k, mt));
+    }
+  }
+  // 体重・体温：新しく入れたら測った時刻を備考に残す／消したら時刻の記録も消す（v181）
+  for (const k of ['weight','temp']){
+    if (form[k] && !orig[k]){
+      const t = isNowSlot ? nowHHMM() : await promptTime(MEAS[k]+'を測った時刻', '', {sub:'時計を回して選べます'});
+      if (t) addTok.push(measTok(k, t));
+    } else if (!form[k] && orig[k]){
+      const mt = measTimeOf(k, rowNow().memo); if (mt) rmTok.push(measTok(k, mt));
     }
   }
   // ひとことメモは、保存した時刻を頭に付けて備考に残す（2026-12-05）。「7:30 」の形にすると頓服の記録と見分けがつかないので「のひとこと：」を付ける
@@ -1627,7 +1668,7 @@ function rmKey(s){
   return i > 0 ? '　'+s : s+'　';
 }
 function hitoEntries(){
-  return String(rowNow().memo||'').split('　').filter(s=> s.trim() && !/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(s) && !/(アムロジピン|エナラプリル)時刻\d/.test(s) && !/^【体調】/.test(s));
+  return String(rowNow().memo||'').split('　').filter(s=> s.trim() && !/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(s) && !/(アムロジピン|エナラプリル|体重|体温)時刻\d/.test(s) && !/^【体調】/.test(s));
 }
 function renderHitoList(){
   const box = $('hitoList'); if (!box) return;
