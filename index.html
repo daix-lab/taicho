@@ -4740,7 +4740,7 @@ async function boot(){
     const m = (r && r.ms) || null;
     const txt = '最後の起動：画面が出てから最新の内容が届くまで ' + (tt/1000).toFixed(1) + ' 秒'
       + (m ? '<br>（スプシ側の中身：記録 ' + (m.day||0) + '・ホーム ' + (m.home||0) + '・お薬の残り ' + (m.stock||0) + '・合計 ' + (m.all||0) + ' ミリ秒）'
-        + (m.st_open !== undefined ? '<br>（お薬の残りの中身：ひらく ' + (m.st_open||0) + '・薬の一覧 ' + (m.st_items||0) + '・在庫の動き ' + (m.st_moves||0) + '・記録を読む ' + (m.st_records||0) + '（' + (m.st_rows||0) + '行）・計算 ' + (m.st_calc||0) + '・今の値を読む ' + (m.st_old||0) + '・書く ' + (m.st_write||0) + '・確定 ' + (m.st_flush||0) + '（' + (m.st_wrote ? '書いた' : '書かず') + '）・ロック待ち ' + (m.lock||0) + ' ミリ秒）' : '') : '<br>（スプシ側の内訳は、gs を貼り直すと出ます）');
+        + (m.st_open !== undefined ? '<br>（お薬の残りの中身：ひらく ' + (m.st_open||0) + '・薬の一覧 ' + (m.st_items||0) + '・在庫の動き ' + (m.st_moves||0) + '・記録を読む ' + (m.st_records||0) + '（' + (m.st_rows||0) + '行・' + (m.st_fast ? '計算で行を出した' : '全部の日付を読んだ') + '：日付 ' + (m.st_ab||0) + '＋' + (m.st_datecol||0) + '・中身 ' + (m.st_disp||0) + '）・計算 ' + (m.st_calc||0) + '・今の値を読む ' + (m.st_old||0) + '・書く ' + (m.st_write||0) + '・確定 ' + (m.st_flush||0) + '（' + (m.st_wrote ? '書いた' : '書かず') + '）・ロック待ち ' + (m.lock||0) + ' ミリ秒）' : '') : '<br>（スプシ側の内訳は、gs を貼り直すと出ます）');
     const el = $('bootTiming'); if (el) el.innerHTML = txt;
   } catch(e){}
   booting = false; bootCache = null;
