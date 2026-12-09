@@ -3367,7 +3367,7 @@ function buildFamily(){
 let sumModel = null;
 function openSummary(M, title){
   sumModel = M; $('sumTitle').textContent = title;
-  $('sumBody').innerHTML = '<div style="font-size:13px;color:var(--sub)">'+esc(M.date)+'</div>' + M.sections.map(s=>'<h4>'+esc(s.h)+'</h4>'+s.rows.map(r=>{ let kv; const m = String(r).match(/^(\d+)\. ([\s\S]*)$/); return m ? '<div class="r num"><span class="n">'+m[1]+'.</span><span class="tx">'+esc(m[2])+'</span></div>' : (kv = String(r).match(/^([^：\n]{1,16})：([\s\S]+)$/) || String(r).match(/^(\d+\/\d+(?:（[日月火水木金土]）| [朝昼夜][^　\n]*)?)　([\s\S]+)$/)) ? '<div class="r kv'+(kv[1].length > 6 && /：/.test(r.slice(kv[1].length, kv[1].length+1)) ? ' st' : '')+'"><span class="k">'+esc(kv[1])+'</span><span class="tx">'+esc(kv[2])+'</span></div>' : '<div class="r">'+esc(r)+'</div>'; }).join('')).join('');
+  $('sumBody').innerHTML = '<div style="font-size:13px;color:var(--sub)">'+esc(M.date)+'</div>' + M.sections.map(s=>'<h4>'+esc(s.h)+'</h4>'+s.rows.map(r=>{ let kv; const m = String(r).match(/^(\d+)\. ([\s\S]*)$/); return m ? '<div class="r num"><span class="n">'+m[1]+'.</span><span class="tx">'+esc(m[2])+'</span></div>' : (kv = String(r).match(/^([^：\n]{1,16})：([\s\S]+)$/) || String(r).match(/^(\d+\/\d+(?:（[日月火水木金土]）| [朝昼夜][^　\n]*)?)　([\s\S]+)$/)) ? '<div class="r kv'+(kv[1].length > 6 && /：/.test(r.slice(kv[1].length, kv[1].length+1)) ? ' st' : '')+'"><span class="k">'+esc(kv[1])+'</span><span class="tx">'+esc(kv[2]).replace(/([朝昼夜]) (\d+\/\d+)/g,'<span style="white-space:nowrap">$1 $2</span>')+'</span></div>' : '<div class="r">'+esc(r)+'</div>'; }).join('')).join('');
   $('sumSheet').classList.add('show');
 }
 $('homeShare').onclick = ()=>{
