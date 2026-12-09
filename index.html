@@ -473,7 +473,11 @@
   /* 診察・検査・まとめは、言葉の切れ目ではなく行いっぱいに折り返す（v185。auto-phrase だと長い言葉が次の行へ送られて空きが出る） */
   #view-pocket,#view-labs,.sumBody{word-break:normal}
   .sumBody h4{margin:14px 0 4px;font-size:17px;color:var(--accent);border-left:5px solid var(--accent);padding-left:8px}
-  .sumBody .r{font-size:16px;line-height:1.6;white-space:pre-wrap;padding:2px 0}
+  .sumBody .r{font-size:16px;line-height:1.7;white-space:pre-wrap;padding:2px 0}
+  /* 番号つきの項目：番号を左に置き、2行目以降も文字の頭をそろえる（v186） */
+  .sumBody .r.num{display:grid;grid-template-columns:2em 1fr;column-gap:2px;padding:7px 0;border-bottom:1px solid var(--line)}
+  .sumBody .r.num .n{font-weight:700;color:var(--accent);text-align:right;padding-right:4px}
+  .sumBody .r.num .tx{min-width:0;overflow-wrap:anywhere}
   .grp{background:#fff;border-radius:14px;padding:8px 12px;margin-top:8px}
   .gh{font-size:16px;font-weight:700;padding:4px 0}
   .gdone{display:block;font-size:13px;font-weight:400;color:var(--sub)}
@@ -3357,7 +3361,7 @@ function buildFamily(){
 let sumModel = null;
 function openSummary(M, title){
   sumModel = M; $('sumTitle').textContent = title;
-  $('sumBody').innerHTML = '<div style="font-size:13px;color:var(--sub)">'+esc(M.date)+'</div>' + M.sections.map(s=>'<h4>'+esc(s.h)+'</h4>'+s.rows.map(r=>'<div class="r">'+esc(r)+'</div>').join('')).join('');
+  $('sumBody').innerHTML = '<div style="font-size:13px;color:var(--sub)">'+esc(M.date)+'</div>' + M.sections.map(s=>'<h4>'+esc(s.h)+'</h4>'+s.rows.map(r=>{ const m = String(r).match(/^(\d+)\. ([\s\S]*)$/); return m ? '<div class="r num"><span class="n">'+m[1]+'.</span><span class="tx">'+esc(m[2])+'</span></div>' : '<div class="r">'+esc(r)+'</div>'; }).join('')).join('');
   $('sumSheet').classList.add('show');
 }
 $('homeShare').onclick = ()=>{
