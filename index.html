@@ -1010,7 +1010,8 @@
     <h3 id="sumTitle">診察前の1枚まとめ</h3>
     <div class="sub">診察室で見せる・渡す用です。記録から自動で作ります。</div>
     <div class="sumBody" id="sumBody"></div>
-    <div class="sheetBtns" style="grid-template-columns:1fr 1fr">
+    <div class="sheetBtns" style="grid-template-columns:auto 1fr 1fr">
+      <button id="sumClose2" style="font-size:16px;padding:0 14px">閉じる</button>
       <button class="ok" id="sumImg" style="font-size:16px">🖼 画像で送る・保存</button>
       <button class="ok" id="sumTxt" style="font-size:16px">💬 文章で送る</button>
     </div>
@@ -3380,7 +3381,7 @@ $('sumBtn').onclick = ()=>{
   if (!M){ toast('まだ読み込み中です。少し待ってください'); return; }
   openSummary(M, '診察前の1枚まとめ');
 };
-$('sumClose').onclick = ()=> $('sumSheet').classList.remove('show');
+$('sumClose').onclick = $('sumClose2').onclick = ()=> $('sumSheet').classList.remove('show');
 $('sumTxt').onclick = async ()=>{
   if (!sumModel) return; const t = summaryText(sumModel);
   try{ if (navigator.share){ await navigator.share({ title:sumModel.title, text:t }); return; } }catch(e){ if (e && e.name === 'AbortError') return; }
