@@ -478,6 +478,12 @@
   .sumBody .r.num{display:grid;grid-template-columns:2em 1fr;column-gap:2px;padding:7px 0;border-bottom:1px solid var(--line)}
   .sumBody .r.num .n{font-weight:700;color:var(--accent);text-align:right;padding-right:4px}
   .sumBody .r.num .tx{min-width:0;overflow-wrap:anywhere}
+  /* 「見出し：中身」「日付　中身」の行：見出しを左の列に置き、中身は折り返しても頭をそろえる。見出しが長いときは中身を下の段へ（v187） */
+  .sumBody .r.kv{display:grid;grid-template-columns:6.2em 1fr;column-gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .sumBody .r.kv .k{font-weight:700;color:var(--accent);overflow-wrap:anywhere}
+  .sumBody .r.kv .tx{min-width:0;overflow-wrap:anywhere}
+  .sumBody .r.kv.st{grid-template-columns:1fr}
+  .sumBody .r.kv.st .tx{padding-left:1em}
   .grp{background:#fff;border-radius:14px;padding:8px 12px;margin-top:8px}
   .gh{font-size:16px;font-weight:700;padding:4px 0}
   .gdone{display:block;font-size:13px;font-weight:400;color:var(--sub)}
@@ -3361,7 +3367,7 @@ function buildFamily(){
 let sumModel = null;
 function openSummary(M, title){
   sumModel = M; $('sumTitle').textContent = title;
-  $('sumBody').innerHTML = '<div style="font-size:13px;color:var(--sub)">'+esc(M.date)+'</div>' + M.sections.map(s=>'<h4>'+esc(s.h)+'</h4>'+s.rows.map(r=>{ const m = String(r).match(/^(\d+)\. ([\s\S]*)$/); return m ? '<div class="r num"><span class="n">'+m[1]+'.</span><span class="tx">'+esc(m[2])+'</span></div>' : '<div class="r">'+esc(r)+'</div>'; }).join('')).join('');
+  $('sumBody').innerHTML = '<div style="font-size:13px;color:var(--sub)">'+esc(M.date)+'</div>' + M.sections.map(s=>'<h4>'+esc(s.h)+'</h4>'+s.rows.map(r=>{ let kv; const m = String(r).match(/^(\d+)\. ([\s\S]*)$/); return m ? '<div class="r num"><span class="n">'+m[1]+'.</span><span class="tx">'+esc(m[2])+'</span></div>' : (kv = String(r).match(/^([^：\n]{1,16})：([\s\S]+)$/) || String(r).match(/^(\d+\/\d+(?:（[日月火水木金土]）| [朝昼夜][^　\n]*)?)　([\s\S]+)$/)) ? '<div class="r kv'+(kv[1].length > 6 && /：/.test(r.slice(kv[1].length, kv[1].length+1)) ? ' st' : '')+'"><span class="k">'+esc(kv[1])+'</span><span class="tx">'+esc(kv[2])+'</span></div>' : '<div class="r">'+esc(r)+'</div>'; }).join('')).join('');
   $('sumSheet').classList.add('show');
 }
 $('homeShare').onclick = ()=>{
