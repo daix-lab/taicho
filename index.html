@@ -2912,7 +2912,7 @@ function renderHome(){
     { t: ph('飲み込みにくい・むせる'),
       do: '飲み食いをやめて、病院に電話。',
       why: '飲み込む力が落ちると、食べ物や飲み物が気管に入り（誤嚥）、肺炎につながることがあります。<br>首の腫れ・口内炎・のどの痛みで起きることもあります。<br>むせが続く、飲み込むと痛い、熱が出たときは早めに相談します。' },
-    { t: ph('体重が 2〜3日で <b>1kg 以上</b>、または1週間で <b>2kg 以上</b> 増えた') + ph('（むくみ・基準 42.5kg）'),
+    { t: ph('体重が 2〜3日で <b>1kg 以上</b>、または1週間で <b>2kg 以上</b> 増えた') + ph('（むくみ・基準 43kg）'),
       do: '塩分を控え、続くなら病院に電話。',
       why: '数日で体重が急に増えるのは、脂肪ではなく水分がたまっている（むくみ）サインのことがあります。<br>腎臓や心臓の働き、薬の影響が関係することがあります。<br>塩分を控え、足や顔のむくみ・息苦しさ・おしっこの量を見て、続くときや息苦しいときは病院へ。' },
     { t: ph('<b>尿がほとんど出ない</b>'),
@@ -3200,7 +3200,7 @@ function renderPocket(){
   g += line('s','#c0582f') + line('d','#3b6ea5');
   pts.forEach((p,i)=>{ if (i%3===1 || i===13){ const [,mm,dd]=p.dk.split('/'); g += '<text x="'+X(i)+'" y="'+(H-6)+'" font-size="10" text-anchor="'+(i===13?'end':'middle')+'" fill="#999">'+Number(mm)+'/'+Number(dd)+'</text>'; } });
   $('pkChart').innerHTML = g;
-  // 体重のグラフ（最近4週間・1日1点。むくみの基準 42.5kg を点線で）（v192）
+  // 体重のグラフ（最近4週間・1日1点。むくみの基準 43kg を点線で）（v192）
   (()=>{
     const N = 28, wd = []; for (let i=N-1;i>=0;i--) wd.push(dayKey(new Date(y,m-1,d-i)));
     const pw = wd.map(dk=>{ const v = P.records.filter(r=>r.date===dk && r.weight!=null && !isNaN(Number(r.weight))).map(r=>Number(r.weight)); return { dk, w: v.length ? v.reduce((a,b)=>a+b,0)/v.length : null }; });
@@ -3208,7 +3208,7 @@ function renderPocket(){
     const svg = $('pkWChart'), lg = $('pkWLegend');
     if (!have.length){ svg.style.display = 'none'; lg.innerHTML = '<div class="note">この4週間の体重の記録がありません</div>'; return; }
     svg.style.display = '';
-    const REF = 42.5;
+    const REF = 43;
     let lo = Math.min(REF, ...have.map(p=>p.w)) - 1, hi = Math.max(REF, ...have.map(p=>p.w)) + 1;
     lo = Math.floor(lo); hi = Math.ceil(hi);
     const W=340,H=150,l=34,r=10,t=10,b=22;
@@ -3225,7 +3225,7 @@ function renderPocket(){
     pw.forEach((p,i)=>{ if (i%7===0 || i===N-1){ const [,mm,dd]=p.dk.split('/'); g += '<text x="'+X(i)+'" y="'+(H-6)+'" font-size="10" text-anchor="'+(i===N-1?'end':i===0?'start':'middle')+'" fill="#999">'+Number(mm)+'/'+Number(dd)+'</text>'; } });
     svg.innerHTML = g;
     const first = have[0];
-    lg.innerHTML = '<span class="lg"><i style="background:#2f6f5e"></i>体重 kg</span><span class="lg"><i style="border-top:2px dashed #b8b2a6;height:0;background:none"></i>むくみの基準 42.5kg</span>'
+    lg.innerHTML = '<span class="lg"><i style="background:#2f6f5e"></i>体重 kg</span><span class="lg"><i style="border-top:2px dashed #b8b2a6;height:0;background:none"></i>むくみの基準 43kg</span>'
       + '<div class="note" style="margin-top:4px">'+(Math.round(first.w*10)/10)+'kg（'+shortDate(first.dk)+'）→ '+(Math.round(last.w*10)/10)+'kg（'+shortDate(last.dk)+'）。</div>';
   })();
   // 数字3つ
