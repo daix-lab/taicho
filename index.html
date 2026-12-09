@@ -470,6 +470,8 @@
   nav.tabs button.hasDot .dotRed{display:block}
   .ampm .tt{font-weight:700;margin-top:10px}
   .ampm .sm{font-size:15px;line-height:1.6;margin:2px 0 0}
+  /* 診察・検査・まとめは、言葉の切れ目ではなく行いっぱいに折り返す（v185。auto-phrase だと長い言葉が次の行へ送られて空きが出る） */
+  #view-pocket,#view-labs,.sumBody{word-break:normal}
   .sumBody h4{margin:14px 0 4px;font-size:17px;color:var(--accent);border-left:5px solid var(--accent);padding-left:8px}
   .sumBody .r{font-size:16px;line-height:1.6;white-space:pre-wrap;padding:2px 0}
   .grp{background:#fff;border-radius:14px;padding:8px 12px;margin-top:8px}
@@ -3207,7 +3209,7 @@ function renderPocket(){
       try{ const r = await call('tbAddAsk', s, ''); pocket.asks = r.asks; renderPocket(); toast('聞くことリスト '+r.row+'行目に足しました'); }
       catch(e){ showErr(e.message||e); }
       busy(false); }); }
-  $('pkAsks').innerHTML = (P.asks||[]).map(a=>'<li><span class="when">'+esc(a.who||'')+(a.next?'　'+esc(shortDate(a.next))+'に聞く':'')+'</span>'+esc(a.q).replace(/\n/g,'<br>')+'</li>').join('') || '<li>いまはありません</li>';
+  $('pkAsks').innerHTML = (P.asks||[]).map(a=>'<li><span class="when">'+esc(a.who||'')+(a.next?'　'+esc(shortDate(a.next))+'に聞く':'')+'</span>'+esc(soft(a.q)).replace(/\n/g,'<br>')+'</li>').join('') || '<li>いまはありません</li>';
   const who = $('askWho');
   if (!who.childElementCount) who.innerHTML = (P.askWho||[]).map(w=>'<option>'+esc(w)+'</option>').join('');
   // 気になったこと
@@ -3269,6 +3271,8 @@ $('bkCsv').onclick = ()=> doBackup('csv');
 
 // ───── 診察前の1枚まとめ（2026-12-05 v113）─────
 // 診察タブにすでに出ている内容(記録・薬・聞くこと・伝えること)を1つにまとめ、画面・画像・文章で出す。スプシは読み書きしない
+// 文の途中の手入れの改行は消す（。！？）の後の改行だけ残す）。狭い画面で、短い行と空きが交互に出るのを防ぐ（v185）
+function soft(s){ return String(s==null?'':s).replace(/([^。！？!?）)\n])[ \t]*\n[ \t]*(?=[^\n])/g,'$1'); }
 function plain(s){ return String(s==null?'':s).replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/[ \t]*\n[ \t]*/g,'\n').trim(); }
 function buildSummary(){
   const P = pocket; if (!P) return null;
@@ -3277,8 +3281,8 @@ function buildSummary(){
   const recent = P.records.filter(r=>r.date>=from);
   const S = [];
   const mm = (memos && memos.ready) ? memos.memos : [];
-  if (mm.length) S.push({ h:'先生に必ず伝えること', rows: mm.map((x,i)=>(i+1)+'. '+(x.star?'★ ':'')+plain(x.text)+(x.who && !MM_SAME_HOSP.includes(x.who) ? '（'+x.who+'）' : '')) });
-  if ((P.asks||[]).length) S.push({ h:'先生に聞くこと', rows: P.asks.map((a,i)=>(i+1)+'. '+plain(a.q)+(a.who ? '（'+a.who+'）' : '')) });
+  if (mm.length) S.push({ h:'先生に必ず伝えること', rows: mm.map((x,i)=>(i+1)+'. '+(x.star?'★ ':'')+soft(plain(x.text))+(x.who && !MM_SAME_HOSP.includes(x.who) ? '（'+x.who+'）' : '')) });
+  if ((P.asks||[]).length) S.push({ h:'先生に聞くこと', rows: P.asks.map((a,i)=>(i+1)+'. '+soft(plain(a.q))+(a.who ? '（'+a.who+'）' : '')) });
   const now = [...$('mmNow').querySelectorAll('tr')].map(tr=> plain(tr.querySelector('th').innerHTML)+'：'+plain(tr.querySelector('td').innerHTML).replace(/\n/g,'／'));
   if (now.length) S.push({ h:'いまの体調（記録より）', rows: now });
   // 血圧：日ごとに 朝・昼・夜
