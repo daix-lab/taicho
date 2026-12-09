@@ -727,6 +727,7 @@
       <div class="num"><label>下</label><input id="dia" inputmode="numeric" pattern="[0-9]*" maxlength="3"></div>
       <div class="num"><label>脈拍</label><input id="pulse" inputmode="numeric" pattern="[0-9]*" maxlength="3"></div>
     </div>
+    <div class="medTm" id="bpTm" style="text-align:left;margin:4px 2px 0"></div>
     <button class="camBtn" id="camBtn">📷 OMRON connect から読む</button>
     <input type="file" id="camFile" accept="image/*" style="display:none">
     <button class="micBtn" id="micBtn">🎤 声で入れる</button>
@@ -1492,7 +1493,8 @@ function promptTime(msg, def, opt){
   });
 }
 // 体重・体温を測った時刻も、備考に「体重時刻7:30」「体温時刻7:30」の形で残す（スプシの列は増やさない。v181）
-const MEAS = { weight:'体重', temp:'体温' };
+const MEAS = { bp:'血圧', weight:'体重', temp:'体温' };
+const measVal = (src, k) => k === 'bp' ? (src.sys || src.dia || '') : src[k];   // 血圧は上か下のどちらかが入っていれば「ある」
 const measTok = (k, t) => MEAS[k] + '時刻' + t;
 function measTimeOf(k, memo){
   const m = String(memo||'').match(new RegExp(MEAS[k] + '時刻(\\d{1,2}:\\d{2})'));
@@ -1502,7 +1504,7 @@ function renderMeasTimes(){
   Object.keys(MEAS).forEach(k=>{
     const box = $(k+'Tm'); if (!box) return;
     box.innerHTML = '';
-    const saved = rowNow()[k], t = measTimeOf(k, rowNow().memo);
+    const saved = measVal(rowNow(), k), t = measTimeOf(k, rowNow().memo);
     if (saved === '' || saved === undefined || saved === null) return;   // 保存済みの記録があるときだけ出す
     const b = document.createElement('button');
     b.textContent = t ? '測った時刻 '+t+'（直す）' : '時刻を入れる';
@@ -1557,11 +1559,11 @@ async function save(){
     }
   }
   // 体重・体温：新しく入れたら測った時刻を備考に残す／消したら時刻の記録も消す（v181）
-  for (const k of ['weight','temp']){
-    if (form[k] && !orig[k]){
+  for (const k of ['bp','weight','temp']){
+    if (measVal(form, k) && !measVal(orig, k)){
       const t = isNowSlot ? nowHHMM() : await promptTime(MEAS[k]+'を測った時刻', '', {sub:'時計を回して選べます'});
       if (t) addTok.push(measTok(k, t));
-    } else if (!form[k] && orig[k]){
+    } else if (!measVal(form, k) && measVal(orig, k)){
       const mt = measTimeOf(k, rowNow().memo); if (mt) rmTok.push(measTok(k, mt));
     }
   }
@@ -1668,7 +1670,7 @@ function rmKey(s){
   return i > 0 ? '　'+s : s+'　';
 }
 function hitoEntries(){
-  return String(rowNow().memo||'').split('　').filter(s=> s.trim() && !/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(s) && !/(アムロジピン|エナラプリル|体重|体温)時刻\d/.test(s) && !/^【体調】/.test(s));
+  return String(rowNow().memo||'').split('　').filter(s=> s.trim() && !/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(s) && !/(アムロジピン|エナラプリル|血圧|体重|体温)時刻\d/.test(s) && !/^【体調】/.test(s));
 }
 function renderHitoList(){
   const box = $('hitoList'); if (!box) return;
@@ -3734,6 +3736,7 @@ async function readShot(file){
       $('oDate').value = pl.date.replace(/\//g,'-'); if (pl.slot) $('oSlot').value = pl.slot;
     }
     else if (one.hh != null){ const pl = placeOf(new Date().getFullYear(), new Date().getMonth()+1, new Date().getDate(), one.hh); $('oSlot').value = pl.slot; }
+    ocrOneHM = one.hh != null ? one.hh+':'+pad(one.mm) : '';
     $('ocrMsg').className = 'ocrMsg';
     $('ocrMsg').textContent = '測った時刻：' + (one.hh!=null ? (one.mo? one.mo+'/'+one.d+' ' : '') + one.hh+':'+pad(one.mm) : '読めませんでした（日付と時間帯を確かめてください）');
   }catch(e){
@@ -3794,6 +3797,15 @@ async function showTable(recs){
   $('ocrMsg').textContent = recs.length+'回分を読みました。スプシにまだない '+n+' 回分に印を付けています。数字が違うときは、その場で数字を直せます（直した行が選ばれます）。入れたくない回は「入れない」にしてください。';
 }
 
+let ocrOneHM = '';
+// 写真から読んだ測定時刻を、備考の「血圧時刻7:30」として残す。同じ枠に前の時刻があれば先に消す（v182）
+async function ocrBpTime(date, slot, hm, f, day){
+  if (!hm) return;
+  const d = day || ((data && data.date === date) ? data : await call('tbGetDay', date));
+  const old = measTimeOf('bp', ((d.rows||{})[slot]||{}).memo);
+  if (old) await call('tbTonpuku', date, slot, 0, '', measTok('bp', old));
+  f.memo = measTok('bp', hm);
+}
 async function saveShot(){
   if (ocrGroups.length) return saveTable();
   const sys = $('oSys').value.trim(), dia = $('oDia').value.trim(), pulse = $('oPulse').value.trim();
@@ -3807,6 +3819,7 @@ async function saveShot(){
     if (r.sys && !confirm(shortDate(date)+' '+slot+' にはもう '+r.sys+'/'+r.dia+' が入っています。上書きしますか？')) return;
     busy(true);
     const f = { sys: Number(sys), dia: Number(dia) }; if (pulse) f.pulse = Number(pulse);
+    await ocrBpTime(date, slot, ocrOneHM, f, day);   // 写真から読んだ測定時刻を残す（v182）
     const res = await call('tbSave', date, slot, f);
     $('ocrSheet').classList.remove('show');
     data = null; home = null; pocket = null; blankBP = true;
@@ -3837,6 +3850,7 @@ async function saveTable(){
   try{
     for (const t of todo){
       const f = { sys: t.r.sys, dia: t.r.dia }; if (t.r.pulse) f.pulse = t.r.pulse;
+      await ocrBpTime(t.g.date, t.g.slot, t.r.hh != null ? t.r.hh+':'+pad(t.r.mm) : '', f, null);
       await call('tbSave', t.g.date, t.g.slot, f);
     }
     $('ocrSheet').classList.remove('show');
