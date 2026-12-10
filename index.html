@@ -207,6 +207,8 @@
   .sign.crit .big{display:inline-block;background:#fff6d6;border-radius:10px;padding:2px 12px}
   .sign .advice{font-size:17px;font-weight:600;line-height:1.65;margin-top:12px;text-wrap:pretty}
   .sign .pillBox{display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding:9px 12px;background:rgba(255,255,255,.6);border-radius:12px;font-size:15px;line-height:1.55;font-weight:600;text-wrap:pretty}
+  .sign .pillBox.col{flex-direction:column;gap:3px}   /* 「降圧剤」の札の下の行に、記録の文を1行で出す（v213） */
+  .sign .pillBox.col>span:last-child{white-space:nowrap;font-size:14px}
   .sign .pillTag{flex:0 0 auto;margin-top:2px;padding:1px 9px;border:1px solid currentColor;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5}
   .sign .signFoot{margin-top:14px;padding-top:8px;border-top:1px solid rgba(0,0,0,.12)}
   .sign .signFoot .cmp{font-size:13px;opacity:.85;line-height:1.6}
@@ -2950,7 +2952,7 @@ function renderHome(){
       + ((lvl && (!limGaps(L).vh || !limGaps(L).vl)) ? '<div class="detail" style="font-size:13px">「すぐ相談」の基準が読めていません（高めまでの判定です）</div>' : '')
       + (todayBpHtml(DOT, lv5, cmpAvg) || '<div class="detail">'+lt.slot+' '+lt.sys+' / '+lt.dia+(lt.pulse?'　脈拍 '+lt.pulse:'')+'</div>'+(cmpAvg ? '<div style="text-align:right;font-size:13px;opacity:.85">'+esc(cmpAvg)+'</div>' : ''))
       + '<div class="advice">'+more+'</div>'
-      + (pill ? '<div class="pillBox"><span class="pillTag">降圧剤</span><span>'+esc(pill).replace(/（([^）]*)）/g,'<span class="ph">（$1）</span>').replace('きょうは飲んだ記録があります','<span style="white-space:nowrap">きょうは飲んだ記録があります</span>')+'</span></div>' : '')
+      + (pill ? '<div class="pillBox'+(/^きょうは飲んだ/.test(pill) ? ' col' : '')+'"><span class="pillTag">降圧剤</span><span>'+esc(pill).replace(/（([^）]*)）/g,'<span class="ph">（$1）</span>').replace('きょうは飲んだ記録があります','<span style="white-space:nowrap">きょうは飲んだ記録があります</span>')+'</span></div>' : '')
       + ((lvl > 0 && lvl < 5 && topRow && topRow.v === 5) ? '<div class="detail" style="font-size:14px">きょう「すぐ相談」の回がありました：<br>'+todayRows.filter(x=>x.v === 5).map(x=>{ const bt = measTimeOf('bp', x.r.memo); return esc(x.s)+(bt ? ' '+esc(bt) : '')+'　'+esc(x.r.sys)+' / '+esc(x.r.dia); }).join('<br>')+'<br><button type="button" id="signSos" style="margin-top:6px;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid #8a1f0e;background:#fff;color:#8a1f0e;font-weight:700;font-size:16px">困ったとき（救急サイン）を見る</button></div>' : '')
       + '<div class="signFoot">'+(cmpBase ? '<div class="cmp">'+esc(cmpBase)+'</div>' : '')
       + '<div style="text-align:right"><button class="linkBtn" id="bpToChart" style="margin-top:6px;font-size:13px;color:inherit;text-decoration:underline">最近2週間の血圧を見る ›</button></div></div>';
