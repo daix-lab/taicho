@@ -294,6 +294,7 @@
   .medList details.medYes>summary::before{content:"▶ "}
   .medList details.medYes[open]>summary::before{content:"▼ "}
   .dgItem{border-top:1px dashed var(--line);padding:6px 0}   /* 薬の説明（v203） */
+  #view-home .card .dgItem>summary{font-size:15px;color:var(--accent);letter-spacing:0;background:none;border-radius:0;padding:4px 0}   /* ホームの共通の見出しの色を打ち消す(v207) */
   .dgItem>summary{font-size:15px;font-weight:700;color:var(--accent);cursor:pointer;padding:4px 0}
   .dgUl{margin:3px 0 0;padding:0 0 0 1.3em;list-style:none}
   .dgUl li{position:relative;font-size:14px;line-height:1.75;color:var(--ink);margin:3px 0;overflow-wrap:anywhere}
@@ -675,6 +676,10 @@
     <div class="bigText" id="homeMed">—</div>
     <div class="lenInfo" id="homeLen"></div>
     <div class="medList" id="homeMedList"></div>
+    <details id="homeDrugBox" style="margin-top:10px">
+      <summary>飲んでいる薬の説明</summary>
+      <div id="homeDrugs" style="margin-top:8px"></div>
+    </details>
   </section>
 
   <section class="card">
@@ -2029,9 +2034,9 @@ function drugInfoHtml(d){
 }
 // 診察タブ：飲んでいる薬の説明
 function renderDrugGuide(){
-  const el = $('pkDrugs'); if (!el) return;
-  el.innerHTML = DRUGINFO.map(d=>'<details class="dgItem"><summary>'+esc(d.name)+'</summary>'+drugInfoHtml(d)+'</details>').join('')
+  const html = DRUGINFO.map(d=>'<details class="dgItem"><summary>'+esc(d.name)+'</summary>'+drugInfoHtml(d)+'</details>').join('')
     + '<div class="note" style="margin-top:8px"><span class="dgR">薄い赤</span>の言葉は、その薬で負担がかかることがある臓器や、血圧の上昇・むくみに関わる所です。一般的な説明です（仮）。奥様の量や飲み方は、主治医・薬剤師の説明が先です。</div>';
+  ['pkDrugs','homeDrugs'].forEach(id=>{ const el = $(id); if (el) el.innerHTML = html; });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderDrugGuide); else renderDrugGuide();
 function renderStockView(s){
