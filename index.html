@@ -289,7 +289,7 @@
   .medList .mn b{font-size:16px}
   .medList .mchip{font-size:12px;font-weight:700;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:1px 0;flex:0 0 76px;width:76px;box-sizing:border-box;text-align:center;white-space:nowrap}   /* 朝・昼・夜(時刻)の札は左端。幅をそろえて、✓ の位置を揃える */
   .medList details.medYes{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}   /* きのう飲んだ薬（畳める。v201） */
-  .medList details.medYes>summary{font-size:13px;font-weight:700;color:var(--accent);cursor:pointer;line-height:1.8;list-style:none}
+  #view-home .card .medList details.medYes>summary{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:0;background:none;border-radius:0;padding:0;cursor:pointer;line-height:1.8;list-style:none}   /* 背景色なし(v202) */
   .medList details.medYes>summary::-webkit-details-marker{display:none}
   .medList details.medYes>summary::before{content:"▶ "}
   .medList details.medYes[open]>summary::before{content:"▼ "}
