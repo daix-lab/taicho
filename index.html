@@ -246,6 +246,10 @@
   .list{list-style:none;margin:0;padding:0}
   .list li{padding:10px 0;border-bottom:1px solid var(--line);font-size:16px}
   .list li:last-child{border-bottom:none}
+  .askP{line-height:1.7;margin-top:6px;overflow-wrap:anywhere}
+  .askIt{display:flex;gap:6px;align-items:flex-start;margin-top:6px;padding-left:4px}
+  .askNo{flex:none;color:var(--accent);font-weight:700;line-height:1.7}
+  .askTx{flex:1 1 auto;min-width:0;line-height:1.7;overflow-wrap:anywhere}
   .list .when{display:block;font-size:14px;color:var(--sub)}
   .list .left{float:right;font-size:14px;color:var(--accent);font-weight:700;margin-left:8px}
   .telBtn{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;border-radius:14px;background:#f1eee8;
@@ -3265,7 +3269,7 @@ function renderAmPm(P, L){
   h += '<div class="legend"><span class="lg"><i style="background:#c0582f"></i>上</span><span class="lg"><i style="background:#3b6ea5"></i>下</span><span class="lg"><i style="border-top:2px dashed #b8b2a6;height:0;background:none"></i>点線は高めの目安</span></div>';
   if (avgs['朝'] && avgs['夜']){ const df = avgs['朝'].s - avgs['夜'].s;
     h += '<div class="note">4週間の平均は、朝 '+avgs['朝'].s+' / '+avgs['朝'].d+'、夜 '+avgs['夜'].s+' / '+avgs['夜'].d+'。上の血圧は、'+(Math.abs(df) < 5 ? '朝と夜でほぼ同じ' : df > 0 ? '朝のほうが'+df+'高い' : '夜のほうが'+(-df)+'高い')+'です。</div>'; }
-  h += '<div class="note" style="padding-left:1.2em;text-indent:-1.2em"><span style="display:inline-block;width:1.2em;text-indent:0">※</span><span class="ph">一言は、平均の比べ方だけで決めた目安です。</span><span class="ph">診断ではありません。</span><br><span class="ph">気になるときは主治医に確認。</span></div>';
+  h += '<div class="note" style="display:flex;gap:4px"><span style="flex:none">※</span><span>一言は、平均の比べ方だけで決めた目安です。<br>診断ではありません。<br>気になるときは主治医に確認。</span></div>';
   el.innerHTML = h;
 }
 function avg(a){ return a.length ? Math.round(a.reduce((x,y)=>x+y,0)/a.length) : null; }
@@ -3313,7 +3317,8 @@ function renderPocket(){
     pw.forEach((p,i)=>{ if (p.w==null) return; path += (path?'L':'M')+X(i)+','+Y(p.w); dots += '<circle cx="'+X(i)+'" cy="'+Y(p.w)+'" r="3" fill="#2f6f5e"/>'; });
     g += '<path d="'+path+'" fill="none" stroke="#2f6f5e" stroke-width="2"/>' + dots;
     const last = have[have.length-1], li = pw.indexOf(last);
-    g += '<text x="'+Math.min(X(li), W-r)+'" y="'+(Y(last.w)-7)+'" font-size="11" font-weight="700" text-anchor="end" fill="#2f6f5e">'+shortDate(last.dk)+'　'+(Math.round(last.w*10)/10)+'kg</text>';
+    // 最新の点は、値を重ねず少し大きい輪で示す（値は下の文に出る。v216）
+    g += '<circle cx="'+X(li)+'" cy="'+Y(last.w)+'" r="6" fill="none" stroke="#2f6f5e" stroke-width="1.5"/>';
     pw.forEach((p,i)=>{ if (i%7===0 || i===N-1){ const [,mm,dd]=p.dk.split('/'); g += '<text x="'+X(i)+'" y="'+(H-6)+'" font-size="10" text-anchor="'+(i===N-1?'end':i===0?'start':'middle')+'" fill="#999">'+Number(mm)+'/'+Number(dd)+'</text>'; } });
     svg.innerHTML = g;
     const first = have[0];
@@ -3342,7 +3347,7 @@ function renderPocket(){
       try{ const r = await call('tbAddAsk', s, ''); pocket.asks = r.asks; renderPocket(); toast('聞くことリスト '+r.row+'行目に足しました'); }
       catch(e){ showErr(e.message||e); }
       busy(false); }); }
-  $('pkAsks').innerHTML = (P.asks||[]).map(a=>'<li><span class="when">'+esc(a.who||'')+(a.next?'　'+esc(shortDate(a.next))+'に聞く':'')+'</span>'+esc(soft(a.q)).replace(/\n/g,'<br>')+'</li>').join('') || '<li>いまはありません</li>';
+  $('pkAsks').innerHTML = (P.asks||[]).map(a=>'<li><span class="when">'+esc(a.who||'')+(a.next?'　'+esc(shortDate(a.next))+'に聞く':'')+'</span>'+askHtml(a.q)+'</li>').join('') || '<li>いまはありません</li>';
   const who = $('askWho');
   if (!who.childElementCount) who.innerHTML = (P.askWho||[]).map(w=>'<option>'+esc(w)+'</option>').join('');
   // 気になったこと
@@ -3414,6 +3419,15 @@ $('bkCsv').onclick = ()=> doBackup('csv');
 // ───── 診察前の1枚まとめ（2026-12-05 v113）─────
 // 診察タブにすでに出ている内容(記録・薬・聞くこと・伝えること)を1つにまとめ、画面・画像・文章で出す。スプシは読み書きしない
 // 文の途中の手入れの改行は消す（。！？）の後の改行だけ残す）。狭い画面で、短い行と空きが交互に出るのを防ぐ（v185）
+// 聞くことを見やすく：①②…は1つずつ別の行（番号をぶら下げてそろえる）。前置きは別の段落（v216）
+function askHtml(q){
+  const parts = soft(q).split(/(?=[①-⑩])/).map(x=>x.trim()).filter(Boolean);
+  return parts.map(x=>{
+    const m = x.match(/^([①-⑩])\s*([\s\S]*)$/);
+    if (m) return '<div class="askIt"><span class="askNo">'+m[1]+'</span><span class="askTx">'+esc(m[2])+'</span></div>';
+    return '<div class="askP">'+esc(x).replace(/\n/g,'<br>')+'</div>';
+  }).join('');
+}
 function soft(s){ return String(s==null?'':s).replace(/([^。！？!?）)\n])[ \t]*\n[ \t]*(?=[^\n])/g,'$1'); }
 function plain(s){ return String(s==null?'':s).replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/[ \t]*\n[ \t]*/g,'\n').trim(); }
 function buildSummary(){
