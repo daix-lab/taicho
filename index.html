@@ -2715,7 +2715,7 @@ function todayBpHtml(DOT, lv5, note){
       const v = (lv5 && DOT) ? lv5(Number(x.r.sys), Number(x.r.dia)) : 0;
       const ba = beforeAfter(x.s, x.r);
       const bt = measTimeOf('bp', x.r.memo);
-      return '<div style="display:flex;align-items:center;gap:8px"><span style="flex:1 1 auto;min-width:0">'+x.s+'　'+esc(x.r.sys)+' / '+esc(x.r.dia)+(v ? ' <span style="color:'+DOT[v]+'">●</span>' : '')+(x.r.pulse?'　脈拍 '+esc(x.r.pulse):'')+'</span><span class="bpTmBtn" data-slot="'+esc(x.s)+'" style="flex:none;white-space:nowrap;font-size:13px;font-weight:400;color:var(--sub);text-decoration:underline;cursor:pointer">'+(bt ? bt+(ba ? '　'+ba : '') : '時刻を入れる')+'</span></div>';
+      return '<div style="display:flex;align-items:center;gap:8px"><span style="flex:1 1 auto;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums"><span style="display:inline-block;width:1.5em">'+x.s+'</span><span style="display:inline-block;min-width:2.1em;text-align:right">'+esc(x.r.sys)+'</span> / <span style="display:inline-block;min-width:2.1em;text-align:right">'+esc(x.r.dia)+'</span><span style="display:inline-block;width:1.4em;text-align:center">'+(v ? '<span style="color:'+DOT[v]+'">●</span>' : '')+'</span>'+(x.r.pulse?'脈拍 <span style="display:inline-block;min-width:2.1em;text-align:right">'+esc(x.r.pulse)+'</span>':'')+'</span><span class="bpTmBtn" data-slot="'+esc(x.s)+'" style="flex:none;white-space:nowrap;font-size:13px;font-weight:400;color:var(--sub);text-decoration:underline;cursor:pointer">'+(bt ? '<span style="display:inline-block;min-width:2.8em;text-align:right">'+esc(bt)+'</span>'+(ba ? '　'+ba : '') : '時刻を入れる')+'</span></div>';
     });
   // 直近の測定の行の下に、右づめで小さく「（直近4週 …より …）」を出す
   if (any && note){ let k = -1; ls.forEach((x,i)=>{ if (x.indexOf('opacity:.6') < 0) k = i; }); if (k >= 0) ls[k] += '<div style="text-align:right;font-size:13px;font-weight:400;opacity:.85">'+esc(note)+'</div>'; }
@@ -2954,7 +2954,7 @@ function renderHome(){
       + ((lvl > 0 && lvl < 5 && topRow && topRow.v === 5) ? '<div class="detail" style="font-size:14px">きょう「すぐ相談」の回がありました。<br><button type="button" id="signSos" style="margin-top:6px;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid #8a1f0e;background:#fff;color:#8a1f0e;font-weight:700;font-size:16px">困ったとき（救急サイン）を見る</button></div>' : '')
       + '<div class="signFoot">'+(cmpBase ? '<div class="cmp">'+esc(cmpBase)+'</div>' : '')
       + '<div style="text-align:right"><button class="linkBtn" id="bpToChart" style="margin-top:6px;font-size:13px;color:inherit;text-decoration:underline">最近2週間の血圧を見る ›</button></div></div>';
-    const sb = $('signSos'); if (sb) sb.onclick = ()=>{ const t = $('homeSos'); if (t) t.scrollIntoView({behavior:'smooth', block:'center'}); };
+    const sb = $('signSos'); if (sb) sb.onclick = ()=>{ const t = $('homeSos'), c = t && t.closest('section'); if (c){ c.style.scrollMarginTop = '80px'; c.scrollIntoView({behavior:'smooth', block:'start'}); } }; // 「困ったとき」の見出しの先頭へ（v210。前は一覧の中ほどに止まった）
     $('homeGo').textContent = 'きょうの記録をつける';
   }
   const tr = h.todayRec;
