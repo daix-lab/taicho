@@ -293,6 +293,10 @@
   .medList details.medYes>summary::-webkit-details-marker{display:none}
   .medList details.medYes>summary::before{content:"▶ "}
   .medList details.medYes[open]>summary::before{content:"▼ "}
+  .dgItem{border-top:1px dashed var(--line);padding:6px 0}   /* 薬の説明（v203） */
+  .dgItem>summary{font-size:15px;font-weight:700;color:var(--accent);cursor:pointer;padding:4px 0}
+  .dgWhat{font-size:14px;line-height:1.7;color:var(--ink);margin-top:4px}
+  .dgNote{font-size:13px;line-height:1.7;color:var(--sub);margin-top:4px}
   .medList .mchip.none{background:transparent}
   .medList .mchip.ted{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}   /* 押すと時刻を直せる */
   .medList .mdose.miss{color:var(--warn);font-size:12px;font-weight:400;text-decoration:underline;cursor:pointer;padding:2px 4px}   /* 量の記録がないとき */
@@ -935,6 +939,13 @@
     <details id="pkIntervalBox">
       <summary>レンビマの服用間隔（前回から）</summary>
       <div class="medList" id="pkInterval" style="margin-top:8px"><div class="note">読み込み中…</div></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <details id="pkDrugBox">
+      <summary>飲んでいる薬の説明</summary>
+      <div id="pkDrugs" style="margin-top:8px"></div>
     </details>
   </section>
 
@@ -1975,6 +1986,28 @@ function stMove(name, dir){
   renderStockView(stock);
 }
 function stSorted(items){ return items.map((it,i)=>({it,i})).sort((a,b)=> stOrderOf(a.it.name)-stOrderOf(b.it.name) || a.i-b.i).map(x=>x.it); }
+// ───── 薬の説明（v203。一般的な説明の仮。主治医・薬剤師の説明を優先）─────
+const DRUGINFO = [
+  { re:/^チラージン/, name:'チラージンS（レボチロキシン）', what:'甲状腺のホルモンを補う薬です。', note:'毎日同じ時間に飲みます。量が多すぎると、動悸・汗・体重が減るなどが出ることがあります。鉄・カルシウムを含む薬や食品と近い時間だと吸収が下がることがあるので、飲む時間は主治医・薬剤師の指示に従ってください。' },
+  { re:/^(レンビマ|レンバチニブ)/, name:'レンビマ（レンバチニブ）', what:'がんが大きくなるのと、がんに栄養を送る血管ができるのを抑える飲み薬です。', note:'血圧が上がる・尿にたんぱくが出る・下痢・疲れ・食欲が落ちる・手足の皮ふの症状が出ることがあります。まれに出血や血のかたまりのリスクが上がります。血圧を毎日測るのは、血圧の上昇に早く気づくためです。休薬や量の変更は、自分で決めず主治医に相談してください。' },
+  { re:/^(オキノーム|オキシコドン)/, name:'オキシコドン（オキノーム）', what:'強い痛みをやわらげる医療用麻薬（オピオイド）です。オキノームは、痛みが出たときに飲む、早く効く散剤（頓服）です。', note:'眠気・吐き気・便秘が出ることがあります。飲む間隔や1日の回数は、主治医の指示に従ってください。飲んだ時刻と量を記録しておくと、診察で痛みの様子を伝えやすくなります。' },
+  { re:/^アムロジピン/, name:'アムロジピン', what:'血圧を下げる薬（カルシウム拮抗薬）です。血管をひろげて血圧を下げます。', note:'足のむくみ・顔のほてり・動悸・頭痛・歯ぐきのはれが出ることがあります。自分で急にやめないでください。' },
+  { re:/^エナラプリル/, name:'エナラプリル', what:'血圧を下げる薬（ACE阻害薬）です。血圧を上げる体の働きを抑えます。', note:'から咳・めまい・ふらつきが出ることがあります。まれに、くちびる・舌・顔がはれることがあるので、そのときはすぐ受診してください。自分で急にやめないでください。' },
+  { re:/^プレガバリン/, name:'プレガバリン', what:'神経が原因の痛み・しびれをやわらげる薬です。', note:'眠気・ふらつき・めまい・むくみ・体重が増えるなどが出ることがあります。急にやめると具合が悪くなることがあるので、減らす・やめるときは主治医の指示に従ってください。' },
+  { re:/^デノタス/, name:'デノタス（カルシウム・ビタミンD など）', what:'カルシウムとビタミンD（・マグネシウム）を補う薬です。骨の注射（デノスマブ）を受けているときに、血液中のカルシウムが下がるのを防ぐために飲むことが多い薬です。', note:'飲み忘れると血液中のカルシウムが下がり、手足のしびれ・つっぱりが出ることがあります。かんで飲むタイプです。注射の予定・血液検査の結果と合わせて主治医が見ています。' },
+  { re:/^ウルソ/, name:'ウルソ（ウルソデオキシコール酸）', what:'肝臓や胆のうのはたらきを助ける薬です（胆汁の流れをよくします）。', note:'副作用は少ない薬ですが、下痢や、おなかの調子が変わることがあります。' }
+];
+function drugInfoOf(name){ const n = String(name||'').normalize('NFKC'); return DRUGINFO.find(d=>d.re.test(n)) || null; }
+function drugInfoHtml(d){
+  return '<div class="dgWhat">'+esc(d.what)+'</div><div class="dgNote">'+esc(d.note)+'</div>';
+}
+// 診察タブ：飲んでいる薬の説明
+function renderDrugGuide(){
+  const el = $('pkDrugs'); if (!el) return;
+  el.innerHTML = DRUGINFO.map(d=>'<details class="dgItem"><summary>'+esc(d.name)+'</summary>'+drugInfoHtml(d)+'</details>').join('')
+    + '<div class="note" style="margin-top:8px">一般的な説明です（仮）。奥様の量や飲み方は、主治医・薬剤師の説明が先です。</div>';
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderDrugGuide); else renderDrugGuide();
 function renderStockView(s){
   if (!s.ready){
     $('stSub').textContent = '';
@@ -1998,6 +2031,7 @@ function renderStockView(s){
       + '</div><div class="stDays">' + esc(stockDaysTxt(it)) + (it.saving ? ' <small style="font-weight:400;color:var(--sub)">（保存中）</small>' : '') + '</div>'
       + (meta.length ? '<div class="stMeta">' + meta.map(m=>'<span class="ph">' + esc(m) + '</span>').join('・') + '</div>' : '')
       + specChips(it)
+      + (drugInfoOf(it.name) ? '<details class="dgItem" style="margin-top:8px"><summary>この薬の説明</summary>' + drugInfoHtml(drugInfoOf(it.name)) + '</details>' : '')
       + '</div>';
   }).join('') || '<div class="note">「薬の在庫」タブに薬がありません</div>';
   const sel = $('stName'), keep = sel.value;
