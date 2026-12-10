@@ -344,6 +344,8 @@
   .legend{font-size:13px;color:var(--sub);margin-top:4px}
   .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin:0 4px 0 10px;border-radius:2px}
   .memoList li{font-size:15px}
+  .memoList .pkM{display:block;margin-top:8px;padding-left:2px}
+  .memoList .pkT{display:block;font-size:14.5px;line-height:1.7;margin-top:3px;overflow-wrap:anywhere}
   .askForm textarea{min-height:70px}
   .askForm select{width:100%;margin-top:8px;font-size:16px;padding:10px}
   .bigText{font-size:18px}
@@ -3263,7 +3265,7 @@ function renderAmPm(P, L){
   h += '<div class="legend"><span class="lg"><i style="background:#c0582f"></i>上</span><span class="lg"><i style="background:#3b6ea5"></i>下</span><span class="lg"><i style="border-top:2px dashed #b8b2a6;height:0;background:none"></i>点線は高めの目安</span></div>';
   if (avgs['朝'] && avgs['夜']){ const df = avgs['朝'].s - avgs['夜'].s;
     h += '<div class="note">4週間の平均は、朝 '+avgs['朝'].s+' / '+avgs['朝'].d+'、夜 '+avgs['夜'].s+' / '+avgs['夜'].d+'。上の血圧は、'+(Math.abs(df) < 5 ? '朝と夜でほぼ同じ' : df > 0 ? '朝のほうが'+df+'高い' : '夜のほうが'+(-df)+'高い')+'です。</div>'; }
-  h += '<div class="note"><span class="ph">※一言は、平均の比べ方だけで決めた目安です。診断ではありません。</span><br><span class="ph">　気になるときは主治医に確認。</span></div>';
+  h += '<div class="note" style="padding-left:1.2em;text-indent:-1.2em"><span style="display:inline-block;width:1.2em;text-indent:0">※</span><span class="ph">一言は、平均の比べ方だけで決めた目安です。</span><span class="ph">診断ではありません。</span><br><span class="ph">気になるときは主治医に確認。</span></div>';
   el.innerHTML = h;
 }
 function avg(a){ return a.length ? Math.round(a.reduce((x,y)=>x+y,0)/a.length) : null; }
@@ -3311,7 +3313,7 @@ function renderPocket(){
     pw.forEach((p,i)=>{ if (p.w==null) return; path += (path?'L':'M')+X(i)+','+Y(p.w); dots += '<circle cx="'+X(i)+'" cy="'+Y(p.w)+'" r="3" fill="#2f6f5e"/>'; });
     g += '<path d="'+path+'" fill="none" stroke="#2f6f5e" stroke-width="2"/>' + dots;
     const last = have[have.length-1], li = pw.indexOf(last);
-    g += '<text x="'+Math.min(X(li), W-r)+'" y="'+(Y(last.w)-7)+'" font-size="11" font-weight="700" text-anchor="'+(li > N-4 ? 'end' : 'middle')+'" fill="#2f6f5e">'+(Math.round(last.w*10)/10)+'</text>';
+    g += '<text x="'+Math.min(X(li), W-r)+'" y="'+(Y(last.w)-7)+'" font-size="11" font-weight="700" text-anchor="end" fill="#2f6f5e">'+shortDate(last.dk)+'　'+(Math.round(last.w*10)/10)+'kg</text>';
     pw.forEach((p,i)=>{ if (i%7===0 || i===N-1){ const [,mm,dd]=p.dk.split('/'); g += '<text x="'+X(i)+'" y="'+(H-6)+'" font-size="10" text-anchor="'+(i===N-1?'end':i===0?'start':'middle')+'" fill="#999">'+Number(mm)+'/'+Number(dd)+'</text>'; } });
     svg.innerHTML = g;
     const first = have[0];
@@ -3347,12 +3349,21 @@ function renderPocket(){
   const memoTxt = r=> String(r.memo||'').replace(/【体調】[^　]*/,'').replace(/^　+|　+$/g,'').trim();   // 【体調】の文は上の「しびれ・口・食欲」と重なるので隠す
   const memos = recent.filter(r=>memoTxt(r)).reverse();
   const shown = memoAll ? memos : memos.slice(0,6);
-  $('pkMemos').innerHTML = shown.map(r=>'<li><span class="when">'+esc(shortDate(r.date))+' '+esc(r.slot)+(r.pain!=null?'　痛み'+r.pain:'')+'</span>'+esc(memoTxt(r))+'</li>').join('') || '<li>ありません</li>';
+  $('pkMemos').innerHTML = shown.map(r=>'<li><span class="when">'+esc(shortDate(r.date))+' '+esc(r.slot)+(r.pain!=null?'　痛み'+r.pain:'')+'</span>'+pkMemoHtml(memoTxt(r))+'</li>').join('') || '<li>ありません</li>';
   $('pkMore').style.display = (!memoAll && memos.length>6) ? 'inline-block' : 'none';
   try { renderAmPm(P, L); } catch(e){ const x = $('pkAmpm'); if (x) x.innerHTML = '<div class="note">表示できませんでした</div>'; }
   // 伝えること
   renderEmg(P.firstTell);   // 救急欄はホーム下部へ移した（2026-12-01）
   renderBrief();
+}
+// 診察タブ「気になったこと」：備考を1件ずつ別の行に。時刻は小さな札、本文はその下に（v215）
+function pkMemoHtml(s){
+  return String(s).split('　').map(x=>x.trim()).filter(Boolean).map(tk=>{
+    const f = memoFmt(tk); if (f) return '<span class="pkM">'+f+'</span>';
+    const m = tk.match(/^（(\d{1,2}:\d{2})）([\s\S]*)$/);
+    if (m) return '<span class="pkM"><span class="mf"><span class="l1"><span class="tm">'+esc(m[1])+'</span></span></span><span class="pkT">'+esc(m[2])+'</span></span>';
+    return '<span class="pkM"><span class="pkT">'+esc(tk)+'</span></span>';
+  }).join('');
 }
 // 長い文を見やすく：「。」で改行し、（　）は途中で切らない
 function rich(s){
