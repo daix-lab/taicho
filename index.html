@@ -288,6 +288,11 @@
   .medList .mh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:16px;line-height:1.5}
   .medList .mn b{font-size:16px}
   .medList .mchip{font-size:12px;font-weight:700;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:1px 0;flex:0 0 76px;width:76px;box-sizing:border-box;text-align:center;white-space:nowrap}   /* 朝・昼・夜(時刻)の札は左端。幅をそろえて、✓ の位置を揃える */
+  .medList details.medYes{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}   /* きのう飲んだ薬（畳める。v201） */
+  .medList details.medYes>summary{font-size:13px;font-weight:700;color:var(--accent);cursor:pointer;line-height:1.8;list-style:none}
+  .medList details.medYes>summary::-webkit-details-marker{display:none}
+  .medList details.medYes>summary::before{content:"▶ "}
+  .medList details.medYes[open]>summary::before{content:"▼ "}
   .medList .mchip.none{background:transparent}
   .medList .mchip.ted{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}   /* 押すと時刻を直せる */
   .medList .mdose.miss{color:var(--warn);font-size:12px;font-weight:400;text-decoration:underline;cursor:pointer;padding:2px 4px}   /* 量の記録がないとき */
@@ -2449,13 +2454,14 @@ function renderHomeMedList(){
   if (!dd || dd.date !== home.today){ el.innerHTML = ''; return; }
   const lines = buildMedLines(dd.rows || {}, dd.date);
   // 前の日の「夜」の枠に書いた 0:00〜4:59 の分は、暦ではきょうの朝方なので、先頭に足す（v179。前の日のデータは別に読んで使い回す）
-  let pre = [];
+  let pre = [], yes = [];
   try {
     const [py,pm,pd] = dd.date.split('/').map(Number); const pv = new Date(py,pm-1,pd-1);
     const pdate = pv.getFullYear()+'/'+String(pv.getMonth()+1).padStart(2,'0')+'/'+String(pv.getDate()).padStart(2,'0');
     const pc = homePrevMed;
     if (pc && pc.date === pdate){
       pre = buildMedLines(pc.rows || {}, pdate).filter(x=> homeMedKey(x.h) >= 1440).map(x=>({x, t:homeMedKey(x.h)-1440}));
+      yes = buildMedLines(pc.rows || {}, pdate).filter(x=> homeMedKey(x.h) < 1440).map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h);   // きのう飲んだ薬（夜0〜4:59分は、きょうの朝方に出しているので除く。v201）
     }
     if (!pc || pc.date !== pdate || Date.now() - pc.at > 20000){
       if (!homePrevBusy){
@@ -2471,10 +2477,15 @@ function renderHomeMedList(){
   const todayHtml = lines.map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h);
   const preHtml = pre.sort((a,b)=> a.t-b.t).map(o=>o.x.h);
   const all = preHtml.concat(todayHtml);
-  el.innerHTML = all.length ? '<div class="medHd">きょう飲んだ薬</div>' + all.join('') : '';
+  // きのう飲んだ薬：ふだんは畳んでおく。読むだけ（時刻・量は直せない）。開き具合は描き直しても保つ（v201）
+  const yHtml = yes.length ? '<details class="medYes" id="homeMedYes"'+(homeYesOpen ? ' open' : '')+'><summary>きのう飲んだ薬（'+yes.length+'）</summary>'
+    + yes.join('').replace(/class="mchip ted"/g,'class="mchip"').replace(/class="mdose (?:ed|miss)"/g,'class="mdose"').replace(/<span class="pen">✎<\/span>/g,'<span class="pen"></span>') + '</details>' : '';
+  el.innerHTML = (all.length ? '<div class="medHd">きょう飲んだ薬</div>' + all.join('') : '') + yHtml;
   foldMedComments(el);
+  const dy = $('homeMedYes');
+  if (dy) dy.addEventListener('toggle', ()=>{ homeYesOpen = dy.open; if (dy.open) foldMedComments(dy); });
 }
-let homePrevMed = null, homePrevBusy = false;
+let homePrevMed = null, homePrevBusy = false; let homeYesOpen = false;
 // 長いコメントは1行で「…」にして、押すと全文が開く（もう一度押すと畳む）
 function foldMedComments(el){
   el.querySelectorAll('.mc').forEach(c=>{
