@@ -2954,7 +2954,7 @@ function renderHome(){
       + ((lvl > 0 && lvl < 5 && topRow && topRow.v === 5) ? '<div class="detail" style="font-size:14px">きょう「すぐ相談」の回がありました。<br><button type="button" id="signSos" style="margin-top:6px;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid #8a1f0e;background:#fff;color:#8a1f0e;font-weight:700;font-size:16px">困ったとき（救急サイン）を見る</button></div>' : '')
       + '<div class="signFoot">'+(cmpBase ? '<div class="cmp">'+esc(cmpBase)+'</div>' : '')
       + '<div style="text-align:right"><button class="linkBtn" id="bpToChart" style="margin-top:6px;font-size:13px;color:inherit;text-decoration:underline">最近2週間の血圧を見る ›</button></div></div>';
-    const sb = $('signSos'); if (sb) sb.onclick = ()=>{ const t = $('homeSos'), c = t && t.closest('section'); if (c){ c.style.scrollMarginTop = '80px'; c.scrollIntoView({behavior:'smooth', block:'start'}); } }; // 「困ったとき」の見出しの先頭へ（v210。前は一覧の中ほどに止まった）
+    const sb = $('signSos'); if (sb) sb.onclick = ()=>{ const t = $('homeSos'), c = t && t.closest('section'); if (c){ const go = ()=>{ const h = document.querySelector('header'), hh = (h && h.offsetParent !== null) ? h.offsetHeight : 0; window.scrollTo(0, Math.max(0, c.getBoundingClientRect().top + window.pageYOffset - hh - 8)); }; go(); setTimeout(go, 150); setTimeout(go, 500); } };   // 見出しの先頭へ。動きの途中で止まらないよう、すぐ動かし、画面の高さが変わったあとにもう一度合わせる（v211） // 「困ったとき」の見出しの先頭へ（v210。前は一覧の中ほどに止まった）
     $('homeGo').textContent = 'きょうの記録をつける';
   }
   const tr = h.todayRec;
