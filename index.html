@@ -110,7 +110,11 @@
   textarea:focus{border-color:var(--accent);background:#fff}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
   .chips button{padding:8px 12px;border-radius:999px;background:#f1eee8;font-size:15px}
-  .already{font-size:14px;color:var(--sub);background:#faf8f3;border-radius:10px;padding:8px 10px;margin-top:8px;white-space:pre-wrap;display:none}
+  .already{font-size:14px;color:var(--sub);background:#faf8f3;border-radius:10px;padding:8px 10px;margin-top:8px;display:none}
+  .already .alT{font-size:12px;font-weight:700}
+  .already .alUl{list-style:none;margin:2px 0 0;padding:0 0 0 1.2em}
+  .already .alUl li{position:relative;line-height:1.7;margin:2px 0;overflow-wrap:anywhere}
+  .already .alUl li::before{content:"・";position:absolute;left:-1.1em}
 
   /* その日の記録 */
   .log{width:100%;border-collapse:collapse;font-size:15px}
@@ -152,6 +156,8 @@
   .tonList .it{display:flex;align-items:center;gap:8px;padding:10px 12px;margin-top:6px;border-radius:12px;background:#f3f1ec;border-left:4px solid var(--accent);font-size:16px;font-weight:700}
   .tonList .tx{flex:1 1 100%;min-width:0;overflow-wrap:anywhere;line-height:1.5}
   .tonList .it{flex-wrap:wrap}
+  .tonList .tx .hTm{display:inline-block;font-size:12px;font-weight:700;color:var(--accent);background:#e3f1ec;border-radius:999px;padding:1px 10px;margin-bottom:4px}   /* メモの時刻の札（v209） */
+  .tonList .tx .hBd{display:block;font-weight:400;line-height:1.75;word-break:auto-phrase;line-break:strict;text-wrap:pretty}
   .tonList .it button:nth-of-type(1){margin-left:auto}
   .tonList .it button{padding:8px 12px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:14px;font-weight:400;color:var(--blue)}
   .tonList .it button.del{color:var(--warn)}
@@ -1419,7 +1425,8 @@ function renderForm(){
   sl.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.v===form.sleep));
   const r = rowNow();
   const a = $('already');
-  if (r.memo){ a.style.display='block'; a.textContent = 'すでに入っている備考：\n' + r.memo; } else a.style.display='none';
+  const hs = new Set(hitoEntries()), others = String(r.memo||'').split('　').filter(s=> s.trim() && !hs.has(s));   // ひとことメモは下のカードに出る（v209）
+  if (others.length){ a.style.display='block'; a.innerHTML = '<div class="alT">すでに入っている備考</div><ul class="alUl">' + others.map(s=>'<li>'+esc(s)+'</li>').join('') + '</ul>'; } else a.style.display='none';
   renderHitoList();
   renderSave();
 }
@@ -1719,7 +1726,10 @@ function renderHitoList(){
   box.innerHTML = '';
   hitoEntries().forEach(s=>{
     const d = document.createElement('div'); d.className = 'it';
-    const x = document.createElement('span'); x.className = 'tx'; x.textContent = s;
+    const x = document.createElement('span'); x.className = 'tx';
+    { const pre = hitoPre(s), tm = (pre.match(/\d{1,2}:\d{2}/) || [''])[0], bd = s.slice(pre.length);   // 時刻は札・本文は次の行（v209）
+      if (tm){ const c = document.createElement('span'); c.className = 'hTm'; c.textContent = tm; x.appendChild(c); }
+      const b = document.createElement('span'); b.className = 'hBd'; b.textContent = bd; x.appendChild(b); }
     const e = document.createElement('button'); e.textContent = '直す'; e.onclick = ()=>hitoEdit(s);
     const tb = document.createElement('button'); tb.textContent = '時刻'; tb.onclick = ()=>hitoSetTime(s);   // メモの時刻だけを直す（v173）
     const r = document.createElement('button'); r.className = 'del'; r.textContent = '消す'; r.onclick = ()=>hitoDelete(s);
@@ -2613,6 +2623,7 @@ function buildMedLines(rows, date){
         oki += tonCnt(m[2]); return;
       }
       if (/^【体調】|^起床/.test(tk)) return;
+      if (/^[（(]\d{1,2}[:：]\d{2}[）)]/.test(tk) || /^\d{1,2}:\d{2}のひとこと：/.test(tk)) return;   // ひとことメモ（「（11:58）朝服用したオキノームが効いて…」）は、薬の名前が入っていても飲んだ記録ではない（v209）
       // スプシに手で書いた備考：「オキノーム2.5mg+プレガバリン」のように、薬名を含む部分を拾う
       splitOutsideParen(tk).forEach(pc=>{
         if (/[。？！?!]/.test(pc)) return;   // 「…オキノームでは厳しい。」のような感想の文は、飲んだ記録ではない
