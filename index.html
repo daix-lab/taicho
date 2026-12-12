@@ -34,6 +34,7 @@
   .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
   .slots button{height:46px;border-radius:12px;background:#ebe7df;font-size:20px;font-weight:700;color:var(--sub)}
   .slots button.on{background:var(--accent);color:#fff}
+  .slots button .slotHr{font-size:11px;font-weight:400;margin-left:4px;opacity:.85;white-space:nowrap}
   .slots button .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;
     margin-left:4px;vertical-align:middle;opacity:.8}
 
@@ -1175,12 +1176,12 @@ const pad = n => String(n).padStart(2,'0');
 const fmtDate = d => d.getFullYear()+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate());
 const WD = ['日','月','火','水','木','金','土'];
 
-// 時間帯の決め方（仮）：5時前は前の日の夜、11時前は朝、17時前は昼、それ以降は夜
+// 時間帯の決め方（仮）：5時前は前の日の夜、12時前は朝、18時前は昼、それ以降は夜（2026-12-12 ユーザー決定）
 function nowSlot(){
   const n = new Date(); const h = n.getHours();
   const d = new Date(n);
   if (h < 5){ d.setDate(d.getDate()-1); return { date: fmtDate(d), slot:'夜' }; }
-  return { date: fmtDate(d), slot: h < 11 ? '朝' : (h < 17 ? '昼' : '夜') };
+  return { date: fmtDate(d), slot: h < 12 ? '朝' : (h < 18 ? '昼' : '夜') };
 }
 function nowHHMM(){ const n=new Date(); return n.getHours()+':'+pad(n.getMinutes()); }
 
@@ -1331,7 +1332,7 @@ function renderHeader(){
     const s=b.dataset.s, r=data.rows[s]||{};
     const has = r.sys || r.weight || r.memo || r.pain!=='' && r.pain!=null || r.tonpuku;
     b.className = s===cur.slot ? 'on' : '';
-    b.innerHTML = s + (has ? '<span class="dot"></span>' : '');
+    b.innerHTML = s + '<span class="slotHr">'+({朝:'5〜12時',昼:'12〜18時',夜:'18〜5時'}[s]||'')+'</span>' + (has ? '<span class="dot"></span>' : '');
   });
   const L = data.last || {};
   const parts = [];
@@ -2524,10 +2525,10 @@ function bpWord(s, d, alertTxt){
   return lv >= 3 ? '判定：' + JSEG[lv] : '';
 }
 const shortDate = s => { const m = String(s).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? Number(m[2])+'/'+Number(m[3]) : s; };
-// 服用履歴の並べ順（分）：時刻があればその時刻。なければ時間帯の始まり（朝5:00・昼11:00・夜17:00）。0〜4:59 は夜のあとへ
+// 服用履歴の並べ順（分）：時刻があればその時刻。なければ時間帯の始まり（朝5:00・昼12:00・夜18:00）。0〜4:59 は夜のあとへ
 function homeMedKey(h){
   const m = String(h).match(/class="mchip(?: ted)?"[^>]*>(朝|昼|夜)(?: (\d{1,2}):(\d{2}))?</); if (!m) return 0;
-  if (m[2] === undefined) return {朝:300, 昼:660, 夜:1020}[m[1]];
+  if (m[2] === undefined) return {朝:300, 昼:720, 夜:1080}[m[1]];
   const hh = Number(m[2]);
   return (hh < 5 && m[1] === '夜' ? hh + 24 : hh) * 60 + Number(m[3]);   // 24時すぎは「夜」の枠のときだけ夜の続き。「朝 3:00」は朝の最初（v173）
 }
@@ -3733,7 +3734,7 @@ async function prepImage(file){
 // 数字のうしろに矢印が数字としてくっついたとき（例「1748」）は、ありえない値なら後ろを落とす
 function fixNum(t, max){ t = String(t).replace(/\D/g,''); while (t.length > 2 && Number(t) > max) t = t.slice(0,-1); const v = Number(t); return v >= 30 && v <= max ? v : null; }
 function okTime(h, m){ h=+h; m=+m; return h>=0 && h<=23 && m>=0 && m<=59; }
-function slotOf(h){ return h < 11 ? '朝' : (h < 17 ? '昼' : '夜'); }   // 時間帯の決め方（仮）と同じ
+function slotOf(h){ return h < 12 ? '朝' : (h < 18 ? '昼' : '夜'); }   // 時間帯の決め方（仮）と同じ
 // 時刻 → 記録する日と時間帯（0〜4:59 は前の日の夜）
 function placeOf(y, mo, d, hh){
   const dt = new Date(y, mo-1, d);
