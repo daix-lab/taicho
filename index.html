@@ -3985,7 +3985,10 @@ async function showTable(recs){
     const pl = placeOf(r.y, r.mo, r.d, r.hh);
     if (!pl.slot){ noTime.push(r); return; }
     const k = pl.date + ' ' + pl.slot;
-    (groups[k] = groups[k] || { date: pl.date, slot: pl.slot, list: [] }).list.push(r);
+    const gg = (groups[k] = groups[k] || { date: pl.date, slot: pl.slot, list: [] });
+    // 同じ時刻・同じ数字の行は1つにまとめる（写真の読み取りで2重に出るため。2026-12-13）
+    if (gg.list.some(x=> x.hh===r.hh && x.mm===r.mm && x.sys===r.sys && x.dia===r.dia && x.pulse===r.pulse)) return;
+    gg.list.push(r);
   });
   const order = { '朝':0, '昼':1, '夜':2 };
   ocrGroups = Object.values(groups).sort((a,b)=> a.date===b.date ? order[b.slot]-order[a.slot] : (a.date < b.date ? 1 : -1));
