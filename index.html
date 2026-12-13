@@ -2811,7 +2811,16 @@ function calLi(e){
   const mk = e.mark ? '<span class="calMk" style="background:'+esc(e.color||'#eee')+'">'+esc(e.mark)+'</span>' : '';
   const loc = e.loc ? '<div class="calLoc">📍 <a href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.loc)+'" target="_blank" rel="noopener">'+esc(e.loc)+'</a></div>' : '';
   const dsc = calDetails(e, false);
-  return '<li class="calLi"><div class="calHd">'+mk+'<b class="calTm">'+esc(tm)+'</b></div><div class="calTi">'+esc(e.title)+'</div>'+loc+dsc+'</li>';
+  // 埼玉医科大学国際医療センターの通院に CT・MRI があるとき、開かなくても分かるように【検査】の行を足す（2026-12-13）
+  const tests = [];
+  if (e.mark === '通院' && /埼玉医科/.test(e.title+(e.loc||''))){
+    const tx = e.title+' '+(e.desc||'');
+    if (/(^|[^A-Za-z])CT([^A-Za-z]|$)/.test(tx)) tests.push('CT検査');
+    if (/MRI/i.test(tx)) tests.push('MRI検査');
+  }
+  const tk = (((home||{}).cal||{}).marks||{})['検査'] || '#e0f2fe';
+  const tst = tests.map(n=>'<div class="calTi"><span class="calMk" style="background:'+esc(tk)+'">検査</span> '+n+'</div>').join('');
+  return '<li class="calLi"><div class="calHd">'+mk+'<b class="calTm">'+esc(tm)+'</b></div><div class="calTi">'+esc(e.title)+'</div>'+tst+loc+dsc+'</li>';
 }
 // 救急・初めての先生に伝えること（ホーム下部。畳める）
 let emgRows = null;
