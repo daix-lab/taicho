@@ -2817,6 +2817,9 @@ function calLi(e){
     const tx = e.title+' '+(e.desc||'');
     if (/(^|[^A-Za-z])CT([^A-Za-z]|$)/.test(tx)) tests.push('CT検査');
     if (/MRI/i.test(tx)) tests.push('MRI検査');
+    // 同じ日に【検査】の予定が別にあるものは、二重に出さない（2026-12-13）
+    const same = (((home||{}).cal||{}).events||[]).filter(o=> o !== e && o.date === e.date && o.mark === '検査');
+    for (let i = tests.length - 1; i >= 0; i--){ const kw = tests[i].slice(0, -2); if (same.some(o=> o.title.indexOf(kw) >= 0)) tests.splice(i, 1); }
   }
   const tk = (((home||{}).cal||{}).marks||{})['検査'] || '#e0f2fe';
   const tst = tests.map(n=>'<div class="calTi"><span class="calMk" style="background:'+esc(tk)+'">検査</span> '+n+'</div>').join('');
