@@ -477,6 +477,7 @@
   /* ===== 声で入れる・OMRON connect の画面写真から読む（2026-11-29 組み込み）===== */
   .micBtn{display:none;width:100%;margin-top:10px;min-height:56px;border-radius:14px;background:var(--accent-soft);color:var(--accent);font-size:19px;font-weight:700}
   .micBtn.on{background:var(--warn);color:#fff}
+  .bpDelBtn{display:block;width:100%;margin-top:10px;min-height:48px;border-radius:14px;background:#fff;border:2px solid var(--warn);color:var(--warn);font-size:16px;font-weight:700}
   .micHeard{font-size:14px;color:var(--sub);margin-top:6px;min-height:0}
   .camBtn{display:none;width:100%;margin-top:10px;min-height:56px;border-radius:14px;background:#fff;border:2px solid var(--accent);color:var(--accent);font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
   /* 画面写真の確認シート */
@@ -779,6 +780,7 @@
     <input type="file" id="camFile" accept="image/*" style="display:none">
     <button class="micBtn" id="micBtn">🎤 声で入れる</button>
     <div class="micHeard" id="micHeard"></div>
+    <button class="bpDelBtn" id="bpDelBtn" type="button">🗑 この回の血圧を消す</button>
     <div class="judge" id="judge"></div>
     <div class="nums2">
       <div class="num"><label>体重 kg</label><input id="weight" inputmode="decimal" maxlength="5"><div class="medTm" id="weightTm"></div></div>
@@ -4085,6 +4087,22 @@ $('oCancel').onclick = ()=> $('ocrSheet').classList.remove('show');
 $('oOk').onclick = saveShot;
 $('camFile').onchange = e=>{ const f = e.target.files[0]; e.target.value = ''; if (f) readShot(f); };
 $('camBtn').onclick = ()=> $('camFile').click();
+// この回の血圧（上・下・脈拍と測った時刻）だけを消す（v222。体重・体温・薬・メモは残す）
+$('bpDelBtn').onclick = async ()=>{
+  const r = rowNow();
+  if (!(r.sys || r.dia || r.pulse)){ toast('この回に血圧の記録はありません'); return; }
+  const what = cur.slot+'の血圧 '+(r.sys||'—')+' / '+(r.dia||'—')+(r.pulse ? '（脈拍 '+r.pulse+'）' : '');
+  if (!confirm(what+' を消しますか？\n体重・体温・薬・メモは消えません。\n元に戻せません。')) return;
+  const mt = measTimeOf('bp', r.memo);
+  busy(true);
+  try{
+    data = await call('tbSave', cur.date, cur.slot, { sys:'', dia:'', pulse:'' });
+    if (mt) data = await call('tbTonpuku', cur.date, cur.slot, 0, '', measTok('bp', mt));
+    loadForm(); renderAll(); showErr(''); home = null; pocket = null; refreshLatest();
+    toast(cur.slot+'の血圧を消しました');
+  }catch(e){ showErr('消せませんでした：' + (e.message||e)); }
+  busy(false);
+};
 if (window.TB_API) $('camBtn').style.display = 'block';
 // ほかのアプリの「共有」から届いた画像（sw.js が一時保存したもの）
 async function takeShared(){
