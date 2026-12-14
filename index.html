@@ -1532,7 +1532,7 @@ function promptTime(msg, def, opt){
       '<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:20px;width:100%;max-width:340px;box-shadow:0 8px 30px rgba(0,0,0,.3)">'
       + '<div id="ptMsg" style="font-weight:700;font-size:17px;line-height:1.5"></div>'
       + '<div id="ptSub" style="color:var(--sub);font-size:13px;line-height:1.5;margin-top:4px"></div>'
-      + '<input id="ptIn" type="time" style="width:100%;box-sizing:border-box;margin-top:14px;font-size:34px;text-align:center;padding:10px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)">'
+      + '<div id="ptIn" style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:34px"></div>'
       + '<button id="ptNow" type="button" style="width:100%;margin-top:10px;padding:12px;font-size:16px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:12px">いまの時刻にする</button>'
       + '<div style="display:flex;gap:8px;margin-top:10px">'
       + '<button id="ptNo" type="button" style="flex:1;padding:14px 4px;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px">キャンセル</button>'
@@ -1540,7 +1540,11 @@ function promptTime(msg, def, opt){
       + '<button id="ptNone" type="button" style="width:100%;margin-top:8px;padding:12px;font-size:14px;border:0;background:none;color:var(--sub);text-decoration:underline"></button>'
       + '</div>';
     document.body.appendChild(ov);
+    // v226：標準の時計の画面は右下の「設定」が切れるので、時・分を選ぶ欄（プルダウン）を自分で作る
     const $i = ov.querySelector('#ptIn');
+    const mkSel = n=>{ const s=document.createElement('select'); s.style.cssText='flex:1;min-width:0;font-size:34px;padding:10px 4px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);text-align:center;text-align-last:center'; for (let i=0;i<n;i++){ const o=document.createElement('option'); o.value=i; o.textContent=pd(i); s.appendChild(o); } return s; };
+    const sH = mkSel(24), sM = mkSel(60), sc = document.createElement('span'); sc.textContent = ':'; $i.append(sH, sc, sM);
+    Object.defineProperty($i, 'value', { get: ()=> pd(sH.value)+':'+pd(sM.value), set: v=>{ const m=String(v).match(/^(\d{1,2}):(\d{2})$/); if (m){ sH.value=String(+m[1]); sM.value=String(+m[2]); } } });
     ov.querySelector('#ptMsg').textContent = msg;
     ov.querySelector('#ptSub').textContent = opt.sub || '';
     ov.querySelector('#ptNone').textContent = opt.noneLabel || '時刻はわからない（記録しない）';
@@ -1574,7 +1578,7 @@ function renderMeasTimes(){
 }
 async function editMeasTime(k){
   const old = measTimeOf(k, rowNow().memo);
-  const t = await promptTime(MEAS[k]+'を測った時刻', old, {sub:'時計を回して選べます', noneLabel:'時刻を消す', cancelVal:old});
+  const t = await promptTime(MEAS[k]+'を測った時刻', old, {sub:'時と分を選べます', noneLabel:'時刻を消す', cancelVal:old});
   if (t === old) return;
   busy(true);
   try{
@@ -1586,7 +1590,7 @@ async function editMeasTime(k){
 }
 async function editMedTime(k){
   const old = medTimeOf(k, rowNow().memo);
-  const t = await promptTime(MEDNAME[k]+'の服用時刻', old, {sub:'時計を回して選べます', noneLabel:'時刻を消す', cancelVal:old});
+  const t = await promptTime(MEDNAME[k]+'の服用時刻', old, {sub:'時と分を選べます', noneLabel:'時刻を消す', cancelVal:old});
   if (t === old) return;
   busy(true);
   try{
@@ -1612,7 +1616,7 @@ async function save(){
   const isNowSlot = nowSlot().date===cur.date && nowSlot().slot===cur.slot;
   for (const k of ['amlo','enala']){
     if (form[k] && !orig[k]){
-      let t = isNowSlot ? nowHHMM() : await promptTime(MEDNAME[k]+'を飲んだ時刻', '', {sub:'時計を回して選べます'});
+      let t = isNowSlot ? nowHHMM() : await promptTime(MEDNAME[k]+'を飲んだ時刻', '', {sub:'時と分を選べます'});
       if (t) addTok.push(medTok(k, t));
     } else if (!form[k] && orig[k]){
       const mt = medTimeOf(k, rowNow().memo); if (mt) rmTok.push(medTok(k, mt));
@@ -1621,7 +1625,7 @@ async function save(){
   // 体重・体温：新しく入れたら測った時刻を備考に残す／消したら時刻の記録も消す（v181）
   for (const k of ['bp','weight','temp']){
     if (measVal(form, k) && !measVal(orig, k)){
-      const t = isNowSlot ? nowHHMM() : await promptTime(MEAS[k]+'を測った時刻', '', {sub:'時計を回して選べます'});
+      const t = isNowSlot ? nowHHMM() : await promptTime(MEAS[k]+'を測った時刻', '', {sub:'時と分を選べます'});
       if (t) addTok.push(measTok(k, t));
     } else if (!measVal(form, k) && measVal(orig, k)){
       const mt = measTimeOf(k, rowNow().memo); if (mt) rmTok.push(measTok(k, mt));
@@ -1649,7 +1653,7 @@ async function takeLenvima(){
   let t = nowHHMM();
   const ns = nowSlot();
   if (!(ns.date===cur.date && ns.slot===cur.slot)){
-    t = await promptTime('レンビマを飲んだ時刻', '', {sub:'時計を回して選べます', noneLabel:'やめる'}); if (!t) return;
+    t = await promptTime('レンビマを飲んだ時刻', '', {sub:'時と分を選べます', noneLabel:'やめる'}); if (!t) return;
   }
   busy(true);
   try{
@@ -2738,7 +2742,7 @@ document.addEventListener('click', async ev=>{
   const slot = b.dataset.slot, dd = data || (bootCache && bootCache.day);
   if (!dd || !home || dd.date !== home.today) return;
   const old = measTimeOf('bp', ((dd.rows||{})[slot]||{}).memo);
-  const t = await promptTime(slot+'の血圧を測った時刻', old, {sub:'時計を回して選べます', noneLabel:'時刻を消す', cancelVal:old});
+  const t = await promptTime(slot+'の血圧を測った時刻', old, {sub:'時と分を選べます', noneLabel:'時刻を消す', cancelVal:old});
   if (t === old) return;
   busy(true);
   try{
