@@ -2387,7 +2387,7 @@ function renderSchSet(reset){
   }
   const box = $('schSetBody');
   let h = '<datalist id="schNames">'+SCH_NAMES.map(n=>'<option value="'+n+'">').join('')+'</datalist>';
-  h += schDraft.doses.map((d,i)=>'<div class="setDose" data-i="'+i+'"><div class="tm"><span style="white-space:nowrap">'+(i+1)+'回目</span><input type="time" class="tmIn" value="'+esc(d.time)+'"><button class="setSmall" data-act="delDose" style="margin:0 0 0 auto">この回を消す</button></div>'
+  h += schDraft.doses.map((d,i)=>'<div class="setDose" data-i="'+i+'"><div class="tm"><span style="white-space:nowrap">'+(i+1)+'回目</span>'+schTimeSel(d.time)+'<button class="setSmall" data-act="delDose" style="margin:0 0 0 auto">この回を消す</button></div>'
     + '<div class="setHd"><span>薬の名前</span><span>量</span><span></span></div>' + d.items.map((it,j)=>'<div class="setItem" data-j="'+j+'"><input class="nmIn" list="schNames" placeholder="薬の名前" value="'+esc(it.name)+'"><input class="dsIn" placeholder="量 例 5mg" value="'+esc(it.dose)+'"><button data-act="delItem">✕</button></div>').join('')
     + '<button class="setSmall" data-act="addItem">＋ 薬を足す</button></div>').join('');
   if (schDraft.doses.length < 3) h += '<button class="setSmall" data-act="addDose">＋ 時刻を足す（最大3回）</button>';
@@ -2423,10 +2423,18 @@ async function schNumsSave(){
   }catch(e){ showErr('保存できませんでした：' + (e.message||e)); }
   busy(false);
 }
+// v226：薬の時刻も、標準の時計でなく時・分のプルダウンで選ぶ（時計の画面は右下の「設定」が切れるため）
+function schTimeSel(v){
+  const m = String(v||'').match(/^(\d{1,2}):(\d{2})$/), h = m ? +m[1] : 12, mi = m ? +m[2] : 0;
+  const op = (n, sel)=>{ let s=''; for (let i=0;i<n;i++) s += '<option value="'+i+'"'+(i===sel?' selected':'')+'>'+String(i).padStart(2,'0')+'</option>'; return s; };
+  const st = 'font-size:17px;font-weight:700;padding:6px 2px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-align:center';
+  return '<span class="tmIn" style="display:inline-flex;align-items:center;gap:4px"><select class="tH" style="'+st+'">'+op(24,h)+'</select>:<select class="tM" style="'+st+'">'+op(60,mi)+'</select></span>';
+}
+function schTimeVal(el){ const s = el.querySelector('.tmIn'); return s.querySelector('.tH').value+':'+String(s.querySelector('.tM').value).padStart(2,'0'); }
 function schReadDraft(){
   const box = $('schSetBody');
   schDraft.doses = Array.from(box.querySelectorAll('.setDose')).map(el=>({
-    time: el.querySelector('.tmIn').value,
+    time: schTimeVal(el),
     items: Array.from(el.querySelectorAll('.setItem')).map(r=>({ name: r.querySelector('.nmIn').value, dose: r.querySelector('.dsIn').value }))
   }));
 }
