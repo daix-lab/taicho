@@ -1860,6 +1860,56 @@ async function tonEdit(s){
   busy(false);
 }
 
+// 「ほかの薬」を飲んだとき、名前・量・理由を1つの画面で聞く（v228）。名前と量は、押せるボタンで選べる。やめるなら null
+const MEDDOSES_KEY = 'tbMedDoses';
+function medDoses(){ try{ const o = JSON.parse(localStorage.getItem(MEDDOSES_KEY)||'{}'); return o && typeof o === 'object' ? o : {}; }catch(e){ return {}; } }
+function rememberMedDose(n, d){ try{ n = String(n||'').trim(); d = String(d||'').trim(); if (!n || !d) return; const o = medDoses(); const a = (o[n]||[]).filter(x=>x!==d); a.unshift(d); o[n] = a.slice(0,5); localStorage.setItem(MEDDOSES_KEY, JSON.stringify(o)); }catch(e){} }
+function askOtherMed(){
+  return new Promise(res=>{
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+    const chip = 'padding:10px 14px;font-size:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px';
+    const inp = 'width:100%;box-sizing:border-box;margin-top:8px;font-size:20px;padding:10px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)';
+    const lab = 'font-weight:700;font-size:15px;margin-top:14px';
+    ov.innerHTML =
+      '<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:20px;width:100%;max-width:360px;max-height:92vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.3)">'
+      + '<div style="font-weight:700;font-size:17px">飲んだ薬</div>'
+      + '<div style="'+lab+'">薬の名前</div><div id="omNames" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>'
+      + '<input id="omName" type="text" placeholder="ボタンにない薬は、ここに入れる" style="'+inp+'">'
+      + '<div style="'+lab+'">量</div><div id="omDoses" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>'
+      + '<input id="omDose" type="text" placeholder="ボタンにない量は、ここに入れる（例 75mg）" style="'+inp+'">'
+      + '<div style="'+lab+'">理由<span style="font-weight:400;color:var(--sub)">（なければ空のまま）</span></div>'
+      + '<input id="omWhy" type="text" placeholder="例 歯痛、下痢" style="'+inp+'">'
+      + '<div style="display:flex;gap:8px;margin-top:16px">'
+      + '<button id="omNo" type="button" style="flex:1;padding:14px 4px;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px">キャンセル</button>'
+      + '<button id="omOk" type="button" style="flex:1;padding:14px 4px;font-size:16px;font-weight:700;border:0;background:var(--accent);color:#fff;border-radius:12px">記録する</button></div>'
+      + '</div>';
+    document.body.appendChild(ov);
+    const q = s=>ov.querySelector(s);
+    const norm = s=>String(s||'').trim().replace(/　/g,' ').replace(/[０-９．]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+    const names = ['ロキソニン','プレガバリン']; userMedNames().forEach(n=>{ if (n && !names.includes(n)) names.push(n); });
+    const mk = (box, list, target, after)=>{
+      box.innerHTML = '';
+      list.forEach(x=>{ const b = document.createElement('button'); b.type = 'button'; b.style.cssText = chip; b.textContent = x; b.onclick = ()=>{ target.value = x; after && after(); }; box.appendChild(b); });
+    };
+    const common = ['1錠','2.5mg','5mg','10mg','75mg'];
+    const showDoses = ()=>{
+      const mine = medDoses()[norm(q('#omName').value)] || [];
+      mk(q('#omDoses'), mine.concat(common.filter(x=>!mine.includes(x))), q('#omDose'));
+    };
+    mk(q('#omNames'), names.slice(-12), q('#omName'), ()=>{ const m = medDoses()[norm(q('#omName').value)]; if (m && m[0]) q('#omDose').value = m[0]; showDoses(); });
+    q('#omName').oninput = showDoses;
+    showDoses();
+    const done = v=>{ ov.remove(); res(v); };
+    q('#omNo').onclick = ()=>done(null);
+    q('#omOk').onclick = ()=>{
+      const name = norm(q('#omName').value), dose = norm(q('#omDose').value).replace(/\s/g,''), why = norm(q('#omWhy').value);
+      if (!name){ q('#omName').focus(); return; }
+      if (!dose && !confirm('量を入れずに記録しますか？\n（あとで記録の頓服の一覧の「直す」で足せます）')) return;
+      done({ name, dose, why });
+    };
+  });
+}
 // 頓服：Q列の回数を1足し、備考に「15:30 オキノーム5mg」を足す
 const tonLog = {};   // この画面で足した備考の文（減らすときに消す）
 async function tonpuku(delta, name){
@@ -1879,19 +1929,13 @@ async function tonpuku(delta, name){
     busy(false);
     return;
   }
-  let baseName = null;   // 薬の名前を覚える（v157：以前は if の中の const で、覚える処理まで届いていなかった）
-  if (name === ''){ name = prompt('飲んだ薬の名前（例 プレガバリン、ロキソニン）', ''); if (!name) return; name = name.trim().replace(/　/g, ' '); baseName = name;
-    // 量を入れ忘れないように聞く（2026-12-05 v98）。空のときは、本当に量なしでよいか確かめる
-    let dose = '';
-    for (;;){
-      dose = prompt('「'+name+'」の量（例 75mg、1錠、5mg）', '');
-      if (dose === null) return;
-      dose = dose.trim().replace(/[０-９．]/g, s=>String.fromCharCode(s.charCodeAt(0)-0xFEE0));
-      if (dose || confirm('量を入れずに記録しますか？\n（あとで記録の頓服の一覧の「直す」で足せます）')) break;
-    }
-    if (dose) name += dose.replace(/[\s　]/g, '');
-    const why = prompt('理由（例 歯痛、下痢。なければ空のまま「OK」）', '');
-    if (why && why.trim()) name += '（' + why.trim().replace(/　/g, ' ') + '）'; }
+  let baseName = null, baseDose = '';   // 薬の名前と量を覚える（v157。v228：名前・量・理由を1つの画面で聞く）
+  if (name === ''){
+    const r = await askOtherMed(); if (!r) return;
+    name = r.name; baseName = r.name; baseDose = r.dose;
+    name += r.dose;
+    if (r.why) name += '（' + r.why + '）';
+  }
   const isNow = nowSlot().date===cur.date && nowSlot().slot===cur.slot;
   let when = isNow ? nowHHMM() : cur.slot;   // 時刻がわからないときは朝・昼・夜を付ける
   if (!isNow){   // 今の時間帯でないとき（あとから記録）は、飲んだ時刻を聞く（2026-12-05 v103）
@@ -1902,7 +1946,7 @@ async function tonpuku(delta, name){
   busy(true);
   try{
     data = await call('tbTonpuku', cur.date, cur.slot, tonCnt(memo), memo, '');
-    if (typeof baseName === 'string') rememberMedName(baseName);   // 次から薬の行に出す
+    if (typeof baseName === 'string'){ rememberMedName(baseName); rememberMedDose(baseName, baseDose); }   // 次から薬の行に出す
     (tonLog[key] = tonLog[key] || []).push(memo);
     renderMeds(); renderLog(); renderHeader(); renderForm();
     const dK = cur.date, sK = cur.slot;   // 取り消しは、記録したときの日・時間帯に対して行う（7秒のうちに日を切りかえても別の行を消さない。v157）
