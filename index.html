@@ -2094,7 +2094,10 @@ const DRUGINFO = [
     side:['飲み忘れると、血液中のカルシウムが下がり、手足のしびれ・つっぱりが出ることがあります。','多すぎると、のどのかわき・吐き気・便秘が出て、{腎臓}に負担がかかる（腎結石など）ことがあります。','血液検査のカルシウムの値と合わせて、主治医が量を決めています。'] },
   { re:/^ウルソ/, name:'ウルソ（ウルソデオキシコール酸）',
     how:['胆汁（脂の消化を助ける液）の流れをよくして、肝臓や胆のうの働きを助ける薬です。','胆石をとかす目的でも使われます。'],
-    side:['副作用は少ない薬です。','下痢・おなかの調子が変わる・発疹が出ることがあります。','まれに肝機能の数値が悪くなることがあるので、血液検査で見ます。'] }
+    side:['副作用は少ない薬です。','下痢・おなかの調子が変わる・発疹が出ることがあります。','まれに肝機能の数値が悪くなることがあるので、血液検査で見ます。'] },
+  { re:/^(センノシド|プルゼニド|センノサイド)/, name:'センノシド',
+    how:['大腸を刺激して、腸の動き（ぜんどう運動）を強める、便秘の薬です。','飲んでから、おおよそ8〜12時間で効きます（夜に飲むと朝に出やすい）。','規格は12mgと24mgの2種類です（量は、主治医・薬剤師の指示に従ってください）。'],
+    side:['おなかの痛み・下痢・吐き気が出ることがあります。','飲み続けると、効きにくくなることがあります（自分で量を増やさないでください）。','下痢が続くと、{水分と塩分（カリウムなど）}が減ることがあります。','尿が赤茶色になることがありますが、薬の色で、心配ありません。','腹痛がひどいとき、便に血が混じるときは、主治医に連絡してください。'] }
 ];
 function drugInfoOf(name){ const n = String(name||'').normalize('NFKC'); return DRUGINFO.find(d=>d.re.test(n)) || null; }
 // {腎臓} {肝臓} {心臓} のように中かっこで囲んだ言葉は、薄い赤の背景にする（負担がかかることがある臓器。v204）
@@ -2147,11 +2150,11 @@ function renderStockView(s){
 function specChips(it){
   if (!it.choices || !it.choices.length) return '';
   const cur = (String(it.detail||'').normalize('NFKC').match(/\d+(?:\.\d+)?\s*mg/i) || [''])[0].replace(/\s/g,'').toLowerCase();
-  return '<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="ph" style="font-size:13px;color:var(--sub)">規格：</span>'
+  return '<div style="margin-top:8px"><div style="font-size:13px;color:var(--sub);margin-bottom:4px">規格</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px">'
     + it.choices.map(c=>{
       const on = c.toLowerCase() === cur;
-      return '<button type="button" data-stspec="' + esc(c) + '" data-n="' + esc(it.name) + '" style="font-size:14px;padding:5px 12px;border-radius:999px;border:1px solid ' + (on ? 'var(--accent)' : 'var(--line)') + ';background:' + (on ? 'var(--accent)' : '#fff') + ';color:' + (on ? '#fff' : 'var(--ink)') + ';font-weight:700">' + esc(c) + '</button>';
-    }).join('') + '</div>';
+      return '<button type="button" data-stspec="' + esc(c) + '" data-n="' + esc(it.name) + '" style="font-size:14px;padding:7px 4px;white-space:nowrap;text-align:center;border-radius:999px;border:1px solid ' + (on ? 'var(--accent)' : 'var(--line)') + ';background:' + (on ? 'var(--accent)' : '#fff') + ';color:' + (on ? '#fff' : 'var(--ink)') + ';font-weight:700">' + esc(c) + '</button>';
+    }).join('') + '</div></div>';   // v231：規格のボタンを同じ幅で並べ、1つだけ次の行に落ちないようにした
 }
 async function setSpec(name, spec){
   const it = stock && stock.items.find(x=>x.name === name); if (!it) return;
