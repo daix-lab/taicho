@@ -209,7 +209,7 @@
   .sign .advice{font-size:17px;font-weight:600;line-height:1.65;margin-top:12px;text-wrap:pretty}
   .sign .pillBox{display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding:9px 12px;background:rgba(255,255,255,.6);border-radius:12px;font-size:15px;line-height:1.55;font-weight:600;text-wrap:pretty}
   .sign .pillBox.col{flex-direction:column;gap:3px}   /* 「降圧剤」の札の下の行に、記録の文を1行で出す（v213） */
-  .sign .pillBox.col>span:last-child{white-space:nowrap;font-size:14px}
+  .sign .pillBox.col>span:last-child{font-size:14px}   /* v229：飲んだ時刻が2つ以上で右にはみ出たので、折り返す（（ ）の中は1かたまり） */
   .sign .pillTag{flex:0 0 auto;margin-top:2px;padding:1px 9px;border:1px solid currentColor;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5}
   .sign .signFoot{margin-top:14px;padding-top:8px;border-top:1px solid rgba(0,0,0,.12)}
   .sign .signFoot .cmp{font-size:13px;opacity:.85;line-height:1.6}
