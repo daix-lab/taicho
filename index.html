@@ -1887,14 +1887,17 @@ function askOtherMed(){
     document.body.appendChild(ov);
     const q = s=>ov.querySelector(s);
     const norm = s=>String(s||'').trim().replace(/　/g,' ').replace(/[０-９．]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
-    const names = ['ロキソニン','プレガバリン']; userMedNames().forEach(n=>{ if (n && !names.includes(n)) names.push(n); });
+    const names = ['ロキソニン','プレガバリン','センノシド']; userMedNames().forEach(n=>{ if (n && !names.includes(n)) names.push(n); });
     const mk = (box, list, target, after)=>{
       box.innerHTML = '';
       list.forEach(x=>{ const b = document.createElement('button'); b.type = 'button'; b.style.cssText = chip; b.textContent = x; b.onclick = ()=>{ target.value = x; after && after(); }; box.appendChild(b); });
     };
     const common = ['1錠','2.5mg','5mg','10mg','75mg'];
+    const byName = { 'センノシド':['12mg','24mg'] };   // 薬ごとの量の候補（v230：センノシドは12mgと24mgの2種類）
     const showDoses = ()=>{
-      const mine = medDoses()[norm(q('#omName').value)] || [];
+      const nm = norm(q('#omName').value);
+      const mine = (medDoses()[nm] || []).slice();
+      (byName[nm] || []).forEach(x=>{ if (!mine.includes(x)) mine.push(x); });
       mk(q('#omDoses'), mine.concat(common.filter(x=>!mine.includes(x))), q('#omDose'));
     };
     mk(q('#omNames'), names.slice(-12), q('#omName'), ()=>{ const m = medDoses()[norm(q('#omName').value)]; if (m && m[0]) q('#omDose').value = m[0]; showDoses(); });
