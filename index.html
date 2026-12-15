@@ -1892,7 +1892,7 @@ function askOtherMed(){
       box.innerHTML = '';
       list.forEach(x=>{ const b = document.createElement('button'); b.type = 'button'; b.style.cssText = chip; b.textContent = x; b.onclick = ()=>{ target.value = x; after && after(); }; box.appendChild(b); });
     };
-    const common = ['1錠','2.5mg','5mg','10mg','75mg'];
+    const common = ['1錠','2.5mg','5mg','10mg','12mg','24mg','75mg'];   // v232：センノシドの12mg・24mgを、名前を押す前から出す
     const byName = { 'センノシド':['12mg','24mg'] };   // 薬ごとの量の候補（v230：センノシドは12mgと24mgの2種類）
     const showDoses = ()=>{
       const nm = norm(q('#omName').value);
