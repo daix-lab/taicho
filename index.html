@@ -321,6 +321,14 @@
   .resMore{font-size:14px;font-weight:700;color:var(--accent);text-align:right;margin-top:6px}
   .resMore::after{content:'くわしく見る ▼'}
   #homeRes .dgItem[open] .resMore::after{content:'とじる ▲'}
+  /* しらべたメモの出どころ（v237。小さい灰色の文の並びから、白い箱に「何の話か」ごとのかたまりで出す形に） */
+  .srcBox{margin-top:12px;padding:8px 12px 10px;background:#fff;border:1px solid var(--line);border-radius:10px}
+  .srcHead{font-size:13px;font-weight:700;color:#666;padding-bottom:2px}
+  .srcG{padding:7px 0;border-top:1px dashed #e2ddd3}
+  .srcL{font-size:14px;font-weight:700;color:#444;line-height:1.6}
+  .srcT{font-size:13px;color:#666;line-height:1.6;padding-left:12px;overflow-wrap:anywhere}
+  .srcTag{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:0 7px;margin-right:6px;border-radius:6px;background:#efe9dd;color:#7a5a1e}
+  .srcDate{font-size:12px;color:#888;text-align:right;padding-top:6px;border-top:1px dashed #e2ddd3}
   .rsSrc{font-size:11px;line-height:1.6;color:#999;margin-top:8px;overflow-wrap:anywhere}
   .dgUl{margin:3px 0 0;padding:0 0 0 1.3em;list-style:none}
   .dgUl li{position:relative;font-size:14px;line-height:1.75;color:var(--ink);margin:3px 0;overflow-wrap:anywhere}
@@ -2174,9 +2182,29 @@ function renderResearch(r){
 // しらべたメモの中身（わかっていること・家でできること・日本との違い・出どころ）。診察タブとホームで共通（v235）
 function rsDetail(m){
   const sec = (lbl, s)=> String(s||'').trim() ? '<div class="dgLbl">'+lbl+'</div>'+rsBody(s) : '';
-  const src = String(m.src||'').trim() || String(m.date||'').trim()
-    ? '<div class="rsSrc">'+(String(m.src||'').trim() ? '出どころ：<br>'+esc(m.src).replace(/\n/g,'<br>')+'<br>' : '')+(String(m.date||'').trim() ? '確かめた日：'+esc(m.date) : '')+'</div>' : '';
-  return sec('わかっていること', m.known) + sec('家でできること', m.home) + sec('日本との違い', m.diff) + src;
+  return sec('わかっていること', m.known) + sec('家でできること', m.home) + sec('日本との違い', m.diff) + rsSrcHtml(m.src, m.date);
+}
+// 出どころ（G列）を見やすく（v237）：「【何の話か】」の行で区切り、その下の行を出どころとして1かたまりにする。
+// 「【推定】〇〇」「【家の決まり】〇〇」のように】のあとに文が続く行は、札＋文の1行にする。全角スペースで始まる行は前の行の続き。
+function rsSrcHtml(src, date){
+  src = String(src||'').trim(); date = String(date||'').trim();
+  if (!src && !date) return '';
+  const lines = [];
+  src.split(/\r?\n/).forEach(s=>{ if (/^　/.test(s) && lines.length) lines[lines.length-1] += s.replace(/^　+/,''); else if (s.trim()) lines.push(s.trim()); });
+  const gs = []; let g = null;
+  lines.forEach(s=>{
+    const m = s.match(/^【([^】]*)】\s*(.*)$/);
+    if (m){ g = m[2] ? { tag: m[1], text: m[2], lines: [] } : { label: m[1], lines: [] }; gs.push(g); }
+    else { if (!g){ g = { lines: [] }; gs.push(g); } g.lines.push(s); }
+  });
+  return '<div class="srcBox"><div class="srcHead">出どころ</div>'
+    + gs.map(x=> '<div class="srcG">'
+      + (x.tag ? '<div class="srcL"><span class="srcTag">'+esc(x.tag)+'</span>'+esc(x.text)+'</div>' : '')
+      + (x.label ? '<div class="srcL">'+esc(x.label)+'</div>' : '')
+      + x.lines.map(s=> '<div class="srcT">'+esc(s)+'</div>').join('')
+      + '</div>').join('')
+    + (date ? '<div class="srcDate">確かめた日：'+esc(date)+'</div>' : '')
+    + '</div>';
 }
 
 // ───── ホーム：その日の記録に合う「しらべたメモ」（2026-12-16 v235）─────
