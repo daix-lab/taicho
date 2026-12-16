@@ -311,6 +311,7 @@
   #view-home .card #homeDrugBox>summary{font-size:inherit;font-weight:inherit;color:inherit;letter-spacing:0;background:none;border-radius:0;padding:0}   /* 診察タブと同じ見出し(v208) */
   .dgItem>summary{font-size:15px;font-weight:700;color:var(--accent);cursor:pointer;padding:4px 0}
   .rsHint{font-size:14px;line-height:1.7;color:var(--ink);margin:2px 0 4px}   /* しらべたメモ（v234） */
+  .resWhy{font-size:12px;font-weight:400;color:var(--sub);line-height:1.5;margin-top:3px}   /* きょうのしらべたメモ：出た理由（v235） */
   .rsSrc{font-size:11px;line-height:1.6;color:#999;margin-top:8px;overflow-wrap:anywhere}
   .dgUl{margin:3px 0 0;padding:0 0 0 1.3em;list-style:none}
   .dgUl li{position:relative;font-size:14px;line-height:1.75;color:var(--ink);margin:3px 0;overflow-wrap:anywhere}
@@ -673,6 +674,10 @@
   <div class="homeAlert" id="homeAlert" style="display:none"></div>
   <div class="sign none" id="homeSign"><div class="big">読み込み中…</div></div>
   <button class="goBtn" id="homeGo">きょうの記録をつける</button>
+  <section class="card" id="homeResCard" style="display:none">
+    <h2>きょうのしらべたメモ</h2>
+    <div id="homeRes"></div>
+  </section>
   <details class="todayPlan" id="homeToday">
     <summary id="homeTodaySum">きょうの予定</summary>
     <ul class="list" id="homeTodayList"></ul>
@@ -2152,13 +2157,130 @@ function renderResearch(r){
   card.style.display = '';
   box.innerHTML = items.map(m=>{
     const title = String(m.title||'').split(/\r?\n/).join('　');
-    const sec = (lbl, s)=> String(s||'').trim() ? '<div class="dgLbl">'+lbl+'</div>'+rsBody(s) : '';
-    const src = String(m.src||'').trim() || String(m.date||'').trim()
-      ? '<div class="rsSrc">'+(String(m.src||'').trim() ? '出どころ：<br>'+esc(m.src).replace(/\n/g,'<br>')+'<br>' : '')+(String(m.date||'').trim() ? '確かめた日：'+esc(m.date) : '')+'</div>' : '';
     return '<details class="dgItem"><summary>'+esc(title)+'</summary>'
       + (String(m.hint||'').trim() ? '<div class="rsHint">'+esc(m.hint).replace(/\n/g,'<br>')+'</div>' : '')
-      + sec('わかっていること', m.known) + sec('家でできること', m.home) + sec('日本との違い', m.diff) + src
-      + '</details>';
+      + rsDetail(m) + '</details>';
+  }).join('');
+}
+// しらべたメモの中身（わかっていること・家でできること・日本との違い・出どころ）。診察タブとホームで共通（v235）
+function rsDetail(m){
+  const sec = (lbl, s)=> String(s||'').trim() ? '<div class="dgLbl">'+lbl+'</div>'+rsBody(s) : '';
+  const src = String(m.src||'').trim() || String(m.date||'').trim()
+    ? '<div class="rsSrc">'+(String(m.src||'').trim() ? '出どころ：<br>'+esc(m.src).replace(/\n/g,'<br>')+'<br>' : '')+(String(m.date||'').trim() ? '確かめた日：'+esc(m.date) : '')+'</div>' : '';
+  return sec('わかっていること', m.known) + sec('家でできること', m.home) + sec('日本との違い', m.diff) + src;
+}
+
+// ───── ホーム：その日の記録に合う「しらべたメモ」（2026-12-16 v235）─────
+// 条件はスプシ「しらべたメモ」タブの I列「出す場面」（gs が読んで home.resHome に入れる）。A列が○の行だけ出す。
+// 見るのは今日の朝・昼・夜。今日まだ何も入力がなければ、きのうの記録で見る（「きのうの記録から」と添える）。
+// 「○日続く」「○日前より」は朝の行だけ。朝の値がまだなければ、1日前までで数える。
+// 1日に最大2件。順番は ①備考・体調の言葉 ②数字 ③曜日。同じ順なら表の上の行が先。
+const RES_MAX = 2;
+function resNum(x){
+  if (typeof x === 'number') return x;
+  const m = String(x==null ? '' : x).normalize('NFKC').match(/-?\d+(?:\.\d+)?/);
+  return m ? Number(m[0]) : null;
+}
+function resDayAdd(D, n){ const [y,m,d] = D.split('/').map(Number); return fmtDate(new Date(y, m-1, d+n)); }
+// 言葉が備考にあるか。すぐ後ろが「なし」「ない」「なかった」などなら合わない（探す言葉が「ない」で終わるときは見ない）
+function resHitWord(tx, w){
+  w = String(w).normalize('NFKC');
+  if (!w) return false;
+  for (let i = tx.indexOf(w); i >= 0; i = tx.indexOf(w, i + 1)){
+    if (/ない$/.test(w)) return true;
+    if (!/^(は|が|も)?(なし|無し|ない|無い|なく|無く|なかった|無かった)/.test(tx.slice(i + w.length))) return true;
+  }
+  return false;
+}
+function resPick(h){
+  const items = h && h.resHome, L = (h && h.limits) || {};
+  if (!Array.isArray(items) || !items.length || !h.today) return [];
+  // 記録：スプシの直近10日に、この画面で開いている今日の記録を重ねる（保存した直後の分も見るため）
+  const map = {};
+  (h.rec10||[]).forEach(r=>{ if (r.date) map[r.date+'|'+r.slot] = Object.assign({}, r); });
+  try{
+    const dd = data || (bootCache && bootCache.day);
+    if (dd && dd.date === h.today) SLOTS.forEach(s=>{
+      const r = (dd.rows||{})[s]; if (!r) return;
+      const o = map[h.today+'|'+s] || (map[h.today+'|'+s] = { date: h.today, slot: s });
+      ['sys','dia','pain','memo'].forEach(k=>{ if (r[k] !== undefined) o[k] = r[k]; });
+      if (r.weight !== undefined) o.wt = r.weight;
+      if (r.tonpuku !== undefined) o.ton = r.tonpuku;
+      if (['temp','weight','sys','dia','pulse','amlo','enala','pain','time','sleep','memo'].some(k=> String(r[k]==null ? '' : r[k]).trim() !== '') || resNum(r.tonpuku) > 0) o.any = true;
+    });
+  }catch(e){}
+  const row = (D, s)=> map[D+'|'+s] || null;
+  const today = h.today;
+  const D0 = SLOTS.some(s=>{ const r = row(today, s); return r && r.any; }) ? today : resDayAdd(today, -1);
+  const dayRows = SLOTS.map(s=>row(D0, s)).filter(Boolean);
+  const memoTx = r=> String(r.memo||'').split('　').filter(t=> t.trim() && !/^【体調】/.test(t)).join('　').normalize('NFKC');
+  const feelOf = r=>{ const o = {}, m = String(r.memo||'').match(/【体調】([^　]*)/);
+    if (m) m[1].split('・').forEach(p=>{ const i = p.indexOf(':'); if (i > 0) o[p.slice(0,i).trim()] = p.slice(i+1).trim(); });
+    return o; };
+  const mornVal = (D, k)=>{ const r = row(D, '朝'); return r ? resNum(r[k]) : null; };
+  const mornEnd = k=> mornVal(D0, k) != null ? D0 : resDayAdd(D0, -1);
+  const lim = (side, lv)=> lv === 'j' ? (side === 'sys' ? L.jh : L.jl) : (side === 'sys' ? L.th : L.tl);
+  const SIDE = { sys: '上', dia: '下' };
+  const wd = (()=>{ const [y,m,d] = today.split('/').map(Number); return new Date(y, m-1, d).getDay(); })();
+  // 1つの条件を見る。合えば { cat: 1〜3, why: 出た理由 }
+  function test(c, depth){
+    if (c.t === 'note'){
+      for (const r of dayRows){ const tx = memoTx(r); for (const w of c.words){ if (resHitWord(tx, w)) return { cat: 1, why: 'メモに「'+w+'」とあったので' }; } }
+    } else if (c.t === 'feel'){
+      for (const r of dayRows){ const f = feelOf(r)[c.item];
+        if (f && (c.not ? f !== c.val : f === c.val)) return { cat: 1, why: '体調の「'+c.item+'」が「'+f+'」だったので' }; }
+    } else if (c.t === 'bpRun'){
+      const n = lim(c.side, c.lv); if (!(n > 0) || !(c.days > 0)) return null;
+      const E = mornEnd(c.side);
+      for (let i = 0; i < c.days; i++){ const v = mornVal(resDayAdd(E, -i), c.side); if (v == null || v < n) return null; }
+      return { cat: 2, why: '朝の'+SIDE[c.side]+'の血圧が'+c.days+'日続けて高めだったので' };
+    } else if (c.t === 'bp'){
+      const ns = lim('sys', c.lv), nd = lim('dia', c.lv);
+      for (const r of dayRows){ const s = resNum(r.sys), d = resNum(r.dia);
+        if ((c.side !== 'dia' && ns > 0 && s != null && s >= ns) || (c.side !== 'sys' && nd > 0 && d != null && d >= nd)) return { cat: 2, why: '血圧が高めの回があったので' }; }
+    } else if (c.t === 'wt'){
+      const E = mornEnd('wt'), w1 = mornVal(E, 'wt'), w0 = mornVal(resDayAdd(E, -c.days), 'wt');
+      if (w1 == null || w0 == null || !(w1 > 0) || !(w0 > 0)) return null;
+      const df = Math.round((w1 - w0) * 10) / 10;
+      if (c.d > 0 ? df >= c.d : df <= c.d) return { cat: 2, why: '朝の体重が'+c.days+'日前より少し'+(df > 0 ? '増えた' : '減った')+'ので（'+(df > 0 ? '+' : '−')+Math.abs(df).toFixed(1)+'kg）' };
+    } else if (c.t === 'ton'){
+      const n = dayRows.reduce((a, r)=> a + (resNum(r.ton) || 0), 0);
+      if (n >= c.n) return { cat: 2, why: '頓服を飲んだ回数が多めだったので（'+n+'回）' };
+    } else if (c.t === 'pain'){
+      if (dayRows.some(r=>{ const p = resNum(r.pain); return p != null && p >= c.n; })) return { cat: 2, why: '痛みが強めの回があったので' };
+    } else if (c.t === 'wday'){
+      if ((c.days||[]).includes(wd)) return { cat: 3, why: WD[wd]+'曜日なので', noDay: true };
+    } else if (c.t === 'same' && !depth){
+      const ref = items.find(x=> x.key === c.key);
+      const hit = ref && best(ref, 1);
+      if (hit) return { cat: hit.cat, why: '「'+c.key+'」のメモに合う日なので', noDay: hit.noDay };
+    }
+    return null;
+  }
+  function best(m, depth){
+    let b = null;
+    (m.conds||[]).forEach(c=>{ let x = null; try { x = test(c, depth); } catch(e){ x = null; } if (x && (!b || x.cat < b.cat)) b = x; });
+    return b;
+  }
+  const out = [];
+  items.forEach((m, i)=>{ if (!m.show) return; const b = best(m, 0); if (b) out.push({ m, i, cat: b.cat, why: b.why, fromY: D0 !== today && !b.noDay }); });
+  out.sort((a, b)=> a.cat - b.cat || a.i - b.i);
+  return out.slice(0, RES_MAX);
+}
+function renderHomeRes(){
+  const card = $('homeResCard'), box = $('homeRes');
+  if (!card || !box) return;
+  let list = [];
+  try { list = resPick(home); } catch(e){ console.warn('きょうのしらべたメモ', e); list = []; }
+  if (!list.length){ card.style.display = 'none'; box.innerHTML = ''; return; }
+  const open = new Set([...box.querySelectorAll('details[open]')].map(d=> d.dataset.k));   // 開いていたメモは、描き直しても開いたままにする
+  card.style.display = '';
+  box.innerHTML = list.map(x=>{
+    const m = x.m, k = String(m.key||'');
+    const hint = String(m.hint||'').trim() || String(m.title||'').trim();
+    return '<details class="dgItem" data-k="'+esc(k)+'"'+(open.has(k) ? ' open' : '')+'><summary>'+esc(hint).replace(/\n/g,'<br>')
+      + '<div class="resWhy">'+(x.fromY ? 'きのうの記録から：' : '')+esc(x.why)+'</div></summary>'
+      + rsDetail(m) + '</details>';
   }).join('');
 }
 let resAsked = false;
@@ -3021,6 +3143,7 @@ function renderHome(){
   try { renderHomeSched(); } catch(e){ console.error(e); }
   renderLenvimaInfo();
   renderTodayPlan();
+  try { renderHomeRes(); } catch(e){ console.error(e); }   // きょうのしらべたメモ（v235）
   try { renderHomeAlert(stock); } catch(e){}
   renderEmg(h.firstTell);
   const [y,m,d] = h.today.split('/').map(Number); const dt = new Date(y,m-1,d);
