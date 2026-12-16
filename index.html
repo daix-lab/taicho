@@ -310,6 +310,8 @@
   #view-home .card .dgItem>summary{font-size:15px;color:var(--accent);letter-spacing:0;background:none;border-radius:0;padding:4px 0}   /* ホームの共通の見出しの色を打ち消す(v207) */
   #view-home .card #homeDrugBox>summary{font-size:inherit;font-weight:inherit;color:inherit;letter-spacing:0;background:none;border-radius:0;padding:0}   /* 診察タブと同じ見出し(v208) */
   .dgItem>summary{font-size:15px;font-weight:700;color:var(--accent);cursor:pointer;padding:4px 0}
+  .rsHint{font-size:14px;line-height:1.7;color:var(--ink);margin:2px 0 4px}   /* しらべたメモ（v234） */
+  .rsSrc{font-size:11px;line-height:1.6;color:#999;margin-top:8px;overflow-wrap:anywhere}
   .dgUl{margin:3px 0 0;padding:0 0 0 1.3em;list-style:none}
   .dgUl li{position:relative;font-size:14px;line-height:1.75;color:var(--ink);margin:3px 0;overflow-wrap:anywhere}
   .dgUl li::before{content:"・";position:absolute;left:-1.1em;color:var(--accent)}
@@ -968,6 +970,12 @@
       <summary>飲んでいる薬の説明</summary>
       <div id="pkDrugs" style="margin-top:8px"></div>
     </details>
+  </section>
+
+  <section class="card" id="pkResCard" style="display:none">
+    <h2>しらべたメモ</h2>
+    <div class="note" style="margin:0 0 4px">論文などを調べて、日本語にまとめたものです。</div>
+    <div id="pkRes"></div>
   </section>
 
   <section class="card">
@@ -2125,6 +2133,41 @@ function renderDrugGuide(){
   ['pkDrugs','homeDrugs'].forEach(id=>{ const el = $(id); if (el) el.innerHTML = html; });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderDrugGuide); else renderDrugGuide();
+// 診察タブ：しらべたメモ（スプシの「しらべたメモ」タブの○の行。2026-12-16 v234）
+// 「・」で始まる行を箇条書きの1項目に、行頭が全角スペースの行は前の項目の続きに、それ以外は文章にする
+function rsBody(s){
+  const out = []; let ul = null;
+  String(s||'').split(/\r?\n/).forEach(line=>{
+    if (!line.trim()) return;
+    if (/^・/.test(line)){ if (!ul){ ul = []; out.push(ul); } ul.push(line.replace(/^・\s*/,'')); }
+    else if (/^[　\s]/.test(line) && ul && ul.length){ ul[ul.length-1] += line.trim(); }
+    else { ul = null; out.push(line.trim()); }
+  });
+  return out.map(x=> Array.isArray(x) ? dgList(x) : '<div class="rsHint">'+dgRich(x)+'</div>').join('');
+}
+function renderResearch(r){
+  const items = (r && r.items) || [], card = $('pkResCard'), box = $('pkRes');
+  if (!card || !box) return;
+  if (!items.length){ card.style.display = 'none'; return; }
+  card.style.display = '';
+  box.innerHTML = items.map(m=>{
+    const title = String(m.title||'').split(/\r?\n/).join('　');
+    const sec = (lbl, s)=> String(s||'').trim() ? '<div class="dgLbl">'+lbl+'</div>'+rsBody(s) : '';
+    const src = String(m.src||'').trim() || String(m.date||'').trim()
+      ? '<div class="rsSrc">'+(String(m.src||'').trim() ? '出どころ：<br>'+esc(m.src).replace(/\n/g,'<br>')+'<br>' : '')+(String(m.date||'').trim() ? '確かめた日：'+esc(m.date) : '')+'</div>' : '';
+    return '<details class="dgItem"><summary>'+esc(title)+'</summary>'
+      + (String(m.hint||'').trim() ? '<div class="rsHint">'+esc(m.hint).replace(/\n/g,'<br>')+'</div>' : '')
+      + sec('わかっていること', m.known) + sec('家でできること', m.home) + sec('日本との違い', m.diff) + src
+      + '</details>';
+  }).join('');
+}
+let resAsked = false;
+function loadResearch(){
+  call('tbGetResearch').then(r=>{ renderResearch(r); }).catch(e=>{
+    // スプシ側が未更新（呼び出しがまだない）のときは、何も出さない
+    if (!/使えない呼び出し/.test(String((e&&e.message)||e))) console.warn('しらべたメモ', e);
+  });
+}
 function renderStockView(s){
   if (!s.ready){
     $('stSub').textContent = '';
@@ -3124,6 +3167,7 @@ async function loadPocket(){
   busy(false);
   renderRestMeds();
   renderIntervals(); ivScroll();
+  if (!resAsked){ resAsked = true; loadResearch(); }   // しらべたメモ（診察タブを開いたとき1回。v234）
   renderPkStock(await ensureStock()); ivScroll();
   renderBrief(); ivScroll();
   loadMemos();
