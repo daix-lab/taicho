@@ -311,7 +311,16 @@
   #view-home .card #homeDrugBox>summary{font-size:inherit;font-weight:inherit;color:inherit;letter-spacing:0;background:none;border-radius:0;padding:0}   /* 診察タブと同じ見出し(v208) */
   .dgItem>summary{font-size:15px;font-weight:700;color:var(--accent);cursor:pointer;padding:4px 0}
   .rsHint{font-size:14px;line-height:1.7;color:var(--ink);margin:2px 0 4px}   /* しらべたメモ（v234） */
-  .resWhy{font-size:12px;font-weight:400;color:var(--sub);line-height:1.5;margin-top:3px}   /* きょうのしらべたメモ：出た理由（v235） */
+  /* きょうのしらべたメモ（v235。v236 で見やすく：1件ずつ枠で囲み、ひとことを大きく濃く、理由を1行の札に、「くわしく見る」を出す） */
+  #homeRes .dgItem{border:0;background:#f6f4ef;border-radius:14px;padding:12px 14px;margin-top:10px}
+  #homeRes .dgItem:first-child{margin-top:0}
+  #view-home .card #homeRes .dgItem>summary{list-style:none;display:block;padding:0;color:var(--ink)}
+  #homeRes .dgItem>summary::-webkit-details-marker{display:none}
+  .resHint{font-size:17px;font-weight:700;line-height:1.6;color:var(--ink)}
+  .resWhy{font-size:14px;font-weight:400;color:#5b5b5b;line-height:1.6;margin-top:8px;padding:5px 10px;background:#fff;border-radius:8px}
+  .resMore{font-size:14px;font-weight:700;color:var(--accent);text-align:right;margin-top:6px}
+  .resMore::after{content:'くわしく見る ▼'}
+  #homeRes .dgItem[open] .resMore::after{content:'とじる ▲'}
   .rsSrc{font-size:11px;line-height:1.6;color:#999;margin-top:8px;overflow-wrap:anywhere}
   .dgUl{margin:3px 0 0;padding:0 0 0 1.3em;list-style:none}
   .dgUl li{position:relative;font-size:14px;line-height:1.75;color:var(--ink);margin:3px 0;overflow-wrap:anywhere}
@@ -2276,10 +2285,10 @@ function renderHomeRes(){
   const open = new Set([...box.querySelectorAll('details[open]')].map(d=> d.dataset.k));   // 開いていたメモは、描き直しても開いたままにする
   card.style.display = '';
   box.innerHTML = list.map(x=>{
-    const m = x.m, k = String(m.key||'');
+    const m = x.m, k = String(m.title||m.key||'');
     const hint = String(m.hint||'').trim() || String(m.title||'').trim();
-    return '<details class="dgItem" data-k="'+esc(k)+'"'+(open.has(k) ? ' open' : '')+'><summary>'+esc(hint).replace(/\n/g,'<br>')
-      + '<div class="resWhy">'+(x.fromY ? 'きのうの記録から：' : '')+esc(x.why)+'</div></summary>'
+    return '<details class="dgItem" data-k="'+esc(k)+'"'+(open.has(k) ? ' open' : '')+'><summary><div class="resHint">'+esc(hint).replace(/\n/g,'<br>')+'</div>'
+      + '<div class="resWhy">'+(x.fromY ? 'きのうの記録から：' : '')+esc(x.why)+'</div><div class="resMore"></div></summary>'
       + rsDetail(m) + '</details>';
   }).join('');
 }
