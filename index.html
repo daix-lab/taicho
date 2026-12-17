@@ -640,6 +640,14 @@
   .okiTx small{font-size:13px;font-weight:400;color:var(--sub)}
   .schNote{font-size:15px;line-height:1.55;margin-top:6px}
   .schNote.warn{color:var(--warn);font-weight:700}
+  /* 服薬の通知（v239）：ホームの「オキシコドンを考える時間」と、飲み忘れの小さな1行。赤にしない落ち着いた色 */
+  .mdCard{background:#eef2f6;border:2px solid #b9c7d6;border-radius:16px;padding:12px 14px;margin:12px 0 0;font-size:17px;line-height:1.6;color:#2f3e4e}
+  .mdCard b{font-size:18px}
+  .mdCard small{display:block;font-size:14px;color:#55687a;line-height:1.5}
+  .mdLine{display:block;width:100%;text-align:left;background:#f4f6f8;border:1px solid #c9d3dd;border-radius:12px;padding:8px 12px;margin:8px 0 0;font-size:16px;color:#2f3e4e;line-height:1.5}
+  .mdLine small{display:block;font-size:13px;color:#55687a}
+  .mdLine .go{float:right;color:#55687a}
+  .mdRec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
   .tellRow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.5}
   .tellRow button{min-height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700;padding:4px 10px}
   .tellRow button:disabled{background:#eee;color:var(--sub)}
@@ -691,6 +699,7 @@
   <div class="homeAlert" id="homeAlert" style="display:none"></div>
   <div class="sign none" id="homeSign"><div class="big">読み込み中…</div></div>
   <button class="goBtn" id="homeGo">きょうの記録をつける</button>
+  <div id="homeMd"></div>
   <section class="card" id="homeResCard" style="display:none">
     <h2>きょうのしらべたメモ</h2>
     <div id="homeRes"></div>
@@ -777,6 +786,10 @@
       <div class="medBox"><button class="toggle" id="enalaBtn" data-k="enala">エナラプリル<small>—</small></button><div class="doseRow" id="enalaDose"></div><div class="medDay" id="enalaDay"></div><div class="medTm" id="enalaTm"></div></div>
     </div>
     <div class="note note1">※薬の下の「朝・昼・夜」は、きょう飲んだ量(mg)です。<br>※1日2回飲む日は、もう一度の時間帯に切りかえて押す。</div>
+    <div class="mdRec">
+      <button class="toggle" id="bpSkipBtn">降圧剤 見送り<small>血圧が低いとき</small></button>
+      <button class="toggle" id="thyBtn">夜の薬<small>チラーヂン・ウルソ</small></button>
+    </div>
 
     <div class="tonHead">
       <div class="lbl">頓服<small>押すとすぐ記録</small></div>
@@ -1286,6 +1299,8 @@ function buildStatic(){
   $('lenTimeBtn').onclick = editLenvimaTime;
   $('restBtn').onclick = restLenvima;
   $('amloBtn').onclick = ()=>toggleMed('amlo');
+  $('thyBtn').onclick = ()=>mdRecToggle('thy');        // 夜の薬（v239）
+  $('bpSkipBtn').onclick = ()=>mdRecToggle('skip');    // 降圧剤の見送り（v239）
   $('enalaBtn').onclick = ()=>toggleMed('enala');
   document.querySelectorAll('[data-ton]').forEach(b=> b.onclick = ()=>tonpuku(1, b.dataset.ton));
   $('tonMinus').onclick = ()=>tonpuku(-1);
@@ -1448,6 +1463,7 @@ function renderMeds(){
   });
   $('tonCount').textContent = Number(rowNow().tonpuku)||0;
   renderTonList();
+  mdRecRender();
   $('tonMinus').style.visibility = Number(rowNow().tonpuku)>0 ? 'visible' : 'hidden';
 }
 
@@ -1749,7 +1765,7 @@ function memoFmt(s){
   const rs = q[3] ? q[3].replace(/^[（(]/,'').replace(/[）)]$/,'') : '';
   return '<span class="mf"><span class="l1"><span class="tm">'+esc(m[1])+'</span><span class="nm">'+esc(q[1].trim())+'</span>'+(q[2] ? '<span class="ds">'+esc(q[2].replace(/\s+/g,''))+'</span>' : '')+'</span>'+(rs ? '<span class="rs">'+esc(rs)+'</span>' : '')+'</span>';
 }
-function tonEntries(){ return String(rowNow().memo||'').split('　').filter(s=>/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(s)); }
+function tonEntries(){ return String(rowNow().memo||'').split('　').filter(s=>/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(s) && !THY_RE.test(s) && !SKIP_RE.test(s)); }   // 夜の薬・降圧剤の見送りは、専用のボタンで出す（v239）
 function renderTonList(){
   const box = $('tonList'); if (!box) return;
   box.innerHTML = '';
@@ -2769,6 +2785,123 @@ async function schRestTake(){
   busy(false);
 }
 
+// ───── 服薬の通知（v239・2026-12-17）─────
+// メールは服薬の通知.gs（15分ごと）。ここはホームの表示と、記録タブの「夜の薬」「降圧剤 見送り」ボタン。決め方は gs と同じ
+// 備考に足す形：「23:05 チラーヂン・ウルソ」「10:05 降圧剤見送り（上108）」。Q列（頓服）・M・N列には書かない
+const THY_RE = /^(\d{1,2}:\d{2}) チラーヂン・ウルソ$/, SKIP_RE = /^(\d{1,2}:\d{2}) 降圧剤見送り/;
+const MD_DEF = { oxyH:20, oxyEarly:1320, oxySkipH:3, morning:660, night:1440, lenH:26, send:true, lo:110 };
+const mdToks = memo => String(memo||'').split('　').filter(Boolean);
+function mdRecFind(re, slots){
+  for (const s of slots){ const t = mdToks((((data && data.rows) || {})[s] || {}).memo).find(x=>re.test(x)); if (t) return { s, t }; }
+  return null;
+}
+function mdRecRender(){
+  const tb = $('thyBtn'), sb = $('bpSkipBtn'); if (!tb || !sb || !data) return;
+  const th = mdRecFind(THY_RE, SLOTS), sk = mdRecFind(SKIP_RE, [cur.slot]);
+  tb.className = 'toggle' + (th ? ' on' : '');
+  tb.innerHTML = (th ? '✓ ' : '') + '夜の薬<small>チラーヂン・ウルソ<br>' + (th ? esc(th.t.split(' ')[0]) + ' 飲んだ' : '押して記録') + '</small>';
+  sb.className = 'toggle' + (sk ? ' on' : '');
+  sb.innerHTML = (sk ? '✓ ' : '') + '降圧剤 見送り<small>' + (sk ? esc(sk.t.replace(/^(\S+) 降圧剤見送り/, '$1')) + '<br>押すと取り消し' : '血圧が低いとき<br>この時間帯に記録') + '</small>';
+}
+async function mdRecToggle(kind){
+  if (!data) return;
+  const isThy = kind === 'thy', D = cur.date, S0 = cur.slot;
+  const name = isThy ? '夜の薬（チラーヂン・ウルソ）' : '降圧剤の見送り';
+  const hit = isThy ? mdRecFind(THY_RE, SLOTS) : mdRecFind(SKIP_RE, [S0]);
+  const after = r=>{ if (cur.date === D){ const had = dirty(); data = r; if (!had) loadForm(); renderAll(); } home = null; };
+  if (hit){
+    if (!confirm(name + 'の記録（' + hit.t.split(' ')[0] + '）を取り消しますか？')) return;
+    busy(true);
+    try{ after(await call('tbTonpuku', D, hit.s, 0, '', hit.t)); toast(name + 'の記録を取り消しました'); }
+    catch(e){ showErr('取り消せませんでした：' + (e.message||e)); }
+    busy(false); return;
+  }
+  const n = nowSlot();
+  const t = (n.date === D && n.slot === S0) ? nowHHMM() : await promptTime(isThy ? '夜の薬を飲んだ時刻' : '降圧剤を見送った時刻', '', { sub:'時と分を選べます', noneLabel:'やめる', cancelVal:'' });
+  if (!t) return;
+  const sys = Number(rowNow().sys || form.sys) || 0;   // 上の数字は、その時間帯の血圧
+  const tok = isThy ? t + ' チラーヂン・ウルソ' : t + ' 降圧剤見送り' + (sys ? '（上' + sys + '）' : '');
+  busy(true);
+  try{
+    after(await call('tbTonpuku', D, S0, 0, tok, ''));
+    toast(tok + ' を記録しました', async ()=>{ busy(true);
+      try{ after(await call('tbTonpuku', D, S0, 0, '', tok)); }
+      catch(e){ showErr(e.message||e); } busy(false); });
+  }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
+  busy(false);
+}
+// 日付と時刻は「分」であつかう（1日=1440分。日の番号は 1970/1/1 からの日数）。夜の行の 0:00〜4:59 は次の日の時刻
+function mdDayN(ds){ const m = String(ds).match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/); return m ? Math.round(Date.UTC(+m[1], +m[2]-1, +m[3]) / 86400000) : null; }
+function mdDayStr(n){ const d = new Date(n * 86400000); return d.getUTCFullYear() + '/' + pad(d.getUTCMonth()+1) + '/' + pad(d.getUTCDate()); }
+function mdAt(day, slot, h, mi){ return (day + (slot === '夜' && h < 5 ? 1 : 0)) * 1440 + h * 60 + mi; }
+function mdDurTx(min){ const h = Math.floor(min/60), m = min % 60; return (h ? h + '時間' : '') + (m ? m + '分' : (h ? '' : '0分')); }
+function mdHomeState(now){
+  const md = home && home.sched && home.sched.md;
+  const S = Object.assign({}, MD_DEF, md || {});
+  if (!md && home && home.limits && home.limits.lo > 0) S.lo = home.limits.lo;
+  if (now === undefined){ const d = new Date(); now = mdDayN(fmtDate(d)) * 1440 + d.getHours() * 60 + d.getMinutes(); }
+  const rec = (home && home.rec3) || [], r10 = (home && home.rec10) || [];
+  const out = { oxy:null, lines:[] }, lens = [], oxy = [];
+  rec.forEach(r=>{
+    const d = mdDayN(r.date); if (d === null) return;
+    const tm = String(r.time||'').match(/^(\d{1,2}):(\d{2})/);
+    if (tm && String(r.lenvima||'').indexOf('休薬') !== 0) lens.push(mdAt(d, r.slot, +tm[1], +tm[2]));
+    const re = /(?:^|[\s　])(\d{1,2}):(\d{2}) オキシコドン(\d+(?:\.\d+)?)mg/g; let m;   // 「22:30」の中の「2:30」は読まない
+    while ((m = re.exec(String(r.memo||''))) !== null) oxy.push(mdAt(d, r.slot, +m[1], +m[2]));
+  });
+  lens.sort((a,b)=>a-b); oxy.sort((a,b)=>a-b);
+  // ① オキシコドンを考える時間：レンビマから20時間（0:00〜5:59 なら前の日の22:00）〜 レンビマから30時間。その間にオキシコドンが入れば消す
+  const L = lens.length ? lens[lens.length-1] : null;
+  if (L !== null){
+    const base = L + S.oxyH * 60, bd = Math.floor(base / 1440); let at = base, early = false;
+    if (base - bd * 1440 < 360){ const e = (bd - 1) * 1440 + S.oxyEarly; if (e > L){ at = e; early = true; } }
+    const from = Math.max(L, at - S.oxySkipH * 60);
+    if (now >= at && now < L + 30 * 60 && !oxy.some(t=> t > from && t <= now)){
+      const P = oxy.filter(t=> t <= now).pop();
+      out.oxy = { early, sinceL: now - L, sinceP: P === undefined ? null : now - P };
+    }
+  }
+  const row = (D, s)=> rec.find(r=> r.date === D && r.slot === s) || {};
+  const sysOf = (D, s)=>{ const r = r10.find(x=> x.date === D && x.slot === s); return r && typeof r.sys === 'number' ? r.sys : null; };
+  const hasBp = r=> String(r.amlo||'').trim() !== '' || String(r.enala||'').trim() !== '';
+  const skip = memo=> /(?:^|[\s　])\d{1,2}:\d{2} 降圧剤見送り/.test(String(memo||''));
+  const thy = memo=> /(?:^|[\s　])\d{1,2}:\d{2} チラーヂン・ウルソ/.test(String(memo||''));
+  const low = (D, s)=>{ const v = sysOf(D, s); return v !== null && S.lo > 0 && v <= S.lo; };
+  // ② 朝の降圧剤（11:00〜17:00。朝・昼の行を見る）
+  const day = Math.floor(now / 1440), tod = now - day * 1440, D = mdDayStr(day);
+  if (tod >= S.morning && tod < 17 * 60){
+    const a = row(D, '朝'), b = row(D, '昼');
+    if (a.date && !hasBp(a) && !hasBp(b) && !skip(a.memo) && !skip(b.memo) && !low(D, '朝'))
+      out.lines.push({ text:'朝の降圧剤の記録がまだです', sub:'', date:D, slot: tod >= 12 * 60 ? '昼' : '朝' });
+  }
+  // ③ 夜の薬（夜の時刻〜次の日の5:00。夜の行を見る）
+  const nd = Math.floor((now - S.night) / 1440), nOff = now - nd * 1440;
+  if (nOff >= S.night && nOff < 29 * 60){
+    const ND = mdDayStr(nd), n = row(ND, '夜'), m = row(ND, '昼'), miss = [];
+    if (n.date){
+      if (!hasBp(n) && !skip(n.memo) && !low(ND, '夜')) miss.push('降圧剤');
+      if (!thy(n.memo) && !thy(m.memo)) miss.push('チラーヂン・ウルソ');
+    }
+    if (miss.length) out.lines.push({ text:'夜の薬の記録がまだです', sub: miss.join('・'), date:ND, slot:'夜' });
+  }
+  return out;
+}
+function renderHomeMd(){
+  const el = $('homeMd'); if (!el) return;
+  const st = mdHomeState(), o = st.oxy, ph = s=> '<span class="ph">' + s + '</span>';
+  let h = '';
+  if (o){
+    h += '<div class="mdCard">' + ph('レンビマから' + mdDurTx(o.sinceL) + '。') + (o.early ? '<br>' + ph('夜中にかかるので、') + ph('早めの合図です。') : '')
+      + '<br><b>' + ph('オキシコドンを') + ph('考える時間です。') + '</b>'
+      + (o.sinceP !== null ? '<small>' + ph('（前回のオキシコドンから') + ph(mdDurTx(o.sinceP) + '）') + '</small>' : '')
+      + (o.sinceP !== null && o.sinceP < 480 ? '<small>' + ph('あと' + mdDurTx(480 - o.sinceP) + 'で8時間です') + '</small>' : '')
+      + '</div>';
+  }
+  h += st.lines.map((x, i)=> '<button type="button" class="mdLine" data-md="' + i + '"><span class="go">記録へ ›</span>' + esc(x.text) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</button>').join('');
+  el.innerHTML = h;
+  el.querySelectorAll('[data-md]').forEach(b=> b.onclick = ()=>{ const x = st.lines[+b.dataset.md]; showView('rec'); switchTo(x.date, x.slot); });
+}
+
 // ───── 案3 ほっとホーム ─────
 async function loadHome(){
   if (!home) busy(true, '読み込み中…');
@@ -2890,7 +3023,7 @@ function buildMedLines(rows, date){
     });
   });
   // レンビマ以外に飲んだ薬を全部（アプリで押した頓服の記録＋スプシの備考に手で書いた薬名）。「薬名／朝昼夜 時刻・量・理由」
-  const known = ['オキノーム','ロキソニン','プレガバリン','オキシコドン'];
+  const known = ['オキノーム','ロキソニン','プレガバリン','オキシコドン','チラーヂン'];
   ((stock && stock.items) || []).forEach(it=>{ const n = String(it.name||'').split(/[\s（(\d]/)[0]; if (n && !known.includes(n)) known.push(n); });
   userMedNames().forEach(n=>{ if (n && !known.includes(n)) known.push(n); });   // 「ほかの薬」で入れた名前（この端末だけ覚える）
   const isKnownMed = one => { const pn = medNorm(one); return known.some(n=> pn.indexOf(medNorm(n)) >= 0); };   // 薬の名前として知っているものだけ薬の行にする（「9:00 リンゴ1個完食」を薬にしない。2026-12-05）
@@ -3184,6 +3317,7 @@ function renderHome(){
   renderLenvimaInfo();
   renderTodayPlan();
   try { renderHomeRes(); } catch(e){ console.error(e); }   // きょうのしらべたメモ（v235）
+  try { renderHomeMd(); } catch(e){ console.error(e); }    // 服薬の通知（v239）
   try { renderHomeAlert(stock); } catch(e){}
   renderEmg(h.firstTell);
   const [y,m,d] = h.today.split('/').map(Number); const dt = new Date(y,m-1,d);
