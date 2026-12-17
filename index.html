@@ -2211,7 +2211,7 @@ function rsSrcHtml(src, date){
 // 条件はスプシ「しらべたメモ」タブの I列「出す場面」（gs が読んで home.resHome に入れる）。A列が○の行だけ出す。
 // 見るのは今日の朝・昼・夜。今日まだ何も入力がなければ、きのうの記録で見る（「きのうの記録から」と添える）。
 // 「○日続く」「○日前より」は朝の行だけ。朝の値がまだなければ、1日前までで数える。
-// 1日に最大2件。順番は ①備考・体調の言葉 ②数字 ③曜日。同じ順なら表の上の行が先。
+// 1日に最大2件（血圧が理由のメモは、そのうち1件まで）。順番は ①備考・体調の言葉 ②数字 ③曜日。同じ順なら表の上の行が先。
 const RES_MAX = 2;
 function resNum(x){
   if (typeof x === 'number') return x;
@@ -2270,11 +2270,11 @@ function resPick(h){
       const n = lim(c.side, c.lv); if (!(n > 0) || !(c.days > 0)) return null;
       const E = mornEnd(c.side);
       for (let i = 0; i < c.days; i++){ const v = mornVal(resDayAdd(E, -i), c.side); if (v == null || v < n) return null; }
-      return { cat: 2, why: '朝の'+SIDE[c.side]+'の血圧が'+c.days+'日続けて高めだったので' };
+      return { cat: 2, bp: true, why: '朝の'+SIDE[c.side]+'の血圧が'+c.days+'日続けて高めだったので' };
     } else if (c.t === 'bp'){
       const ns = lim('sys', c.lv), nd = lim('dia', c.lv);
       for (const r of dayRows){ const s = resNum(r.sys), d = resNum(r.dia);
-        if ((c.side !== 'dia' && ns > 0 && s != null && s >= ns) || (c.side !== 'sys' && nd > 0 && d != null && d >= nd)) return { cat: 2, why: '血圧が高めの回があったので' }; }
+        if ((c.side !== 'dia' && ns > 0 && s != null && s >= ns) || (c.side !== 'sys' && nd > 0 && d != null && d >= nd)) return { cat: 2, bp: true, why: '血圧が高めの回があったので' }; }
     } else if (c.t === 'wt'){
       const E = mornEnd('wt'), w1 = mornVal(E, 'wt'), w0 = mornVal(resDayAdd(E, -c.days), 'wt');
       if (w1 == null || w0 == null || !(w1 > 0) || !(w0 > 0)) return null;
@@ -2290,7 +2290,7 @@ function resPick(h){
     } else if (c.t === 'same' && !depth){
       const ref = items.find(x=> x.key === c.key);
       const hit = ref && best(ref, 1);
-      if (hit) return { cat: hit.cat, why: '「'+c.key+'」のメモに合う日なので', noDay: hit.noDay };
+      if (hit) return { cat: hit.cat, bp: hit.bp, why: '「'+c.key+'」のメモに合う日なので', noDay: hit.noDay };
     }
     return null;
   }
@@ -2300,9 +2300,12 @@ function resPick(h){
     return b;
   }
   const out = [];
-  items.forEach((m, i)=>{ if (!m.show) return; const b = best(m, 0); if (b) out.push({ m, i, cat: b.cat, why: b.why, fromY: D0 !== today && !b.noDay }); });
+  items.forEach((m, i)=>{ if (!m.show) return; const b = best(m, 0); if (b) out.push({ m, i, cat: b.cat, bp: !!b.bp, why: b.why, fromY: D0 !== today && !b.noDay }); });
   out.sort((a, b)=> a.cat - b.cat || a.i - b.i);
-  return out.slice(0, RES_MAX);
+  // 血圧が理由で出るメモは1日1件まで（枠がいつも血圧でうまらないように。2026-12-17 ユーザー決定）
+  const res = []; let bpN = 0;
+  for (const o of out){ if (res.length >= RES_MAX) break; if (o.bp){ if (bpN >= 1) continue; bpN++; } res.push(o); }
+  return res;
 }
 function renderHomeRes(){
   const card = $('homeResCard'), box = $('homeRes');
