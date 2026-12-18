@@ -3804,7 +3804,9 @@ function renderPocket(){
   const before = P.records.filter(r=>r.date>=prevFrom && r.date<days[0]);
   const bpOf = list => ({ s: avg(list.filter(r=>r.sys).map(r=>r.sys)), d: avg(list.filter(r=>r.dia).map(r=>r.dia)) });
   const a1 = bpOf(recent), a0 = bpOf(before);
+  const todayTx = ['朝','昼','夜'].map(s=>{ const r = P.records.find(x=>x.date===P.today && x.slot===s && x.sys && x.dia); return r ? s+' '+r.sys+'/'+r.dia : ''; }).filter(Boolean).join('　');   // きょうの血圧（v246）
   $('pkBp').innerHTML = '<div class="bigText">平均 <b style="font-size:24px">'+(a1.s||'—')+' / '+(a1.d||'—')+'</b></div>'
+    + '<div class="note" style="margin-top:6px;font-size:16px;color:inherit">きょう '+(todayTx ? '<b>'+esc(todayTx)+'</b>' : '<span style="opacity:.7">まだ記録がありません</span>')+'</div>'
     + '<div class="note" style="margin-top:2px">その前の2週間は '+(a0.s||'—')+' / '+(a0.d||'—')+'</div>';
   // グラフ（1日の平均）
   const pts = days.map(dk=>{ const l = recent.filter(r=>r.date===dk); return { dk, s: avg(l.filter(r=>r.sys).map(r=>r.sys)), d: avg(l.filter(r=>r.dia).map(r=>r.dia)) }; });
