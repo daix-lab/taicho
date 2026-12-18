@@ -3245,6 +3245,37 @@ function calLi(e){
 // 救急・初めての先生に伝えること（ホーム下部。畳める）
 let emgRows = null;
 try { emgRows = JSON.parse(localStorage.getItem('tbEmg') || 'null'); } catch(e){}   // 救急の内容は別に覚えておき、起動のたびにすぐ出せるようにする
+// 今いる場所を調べる（2026-12-18 v244・ユーザー指示「自宅からではない場合もある」）。スマホの位置情報→国土地理院の逆ジオコーダーで町名まで（番地は出ない）。送るのは緯度・経度だけ
+let locHtml = '', muniCache = null;
+async function locLookup(){
+  const out = $('locOut'), btn = $('locBtn');
+  const show = h=>{ locHtml = h; const o = $('locOut'); if (o) o.innerHTML = h; };
+  if (!navigator.geolocation){ show('<span class="emgSub">この端末では位置情報が使えません</span>'); return; }
+  if (btn) btn.disabled = true;
+  show('<span class="emgSub">調べています…（位置情報の許可を聞かれたら「許可」）</span>');
+  try{
+    const pos = await new Promise((ok, ng)=> navigator.geolocation.getCurrentPosition(ok, ng, { enableHighAccuracy:true, timeout:20000, maximumAge:0 }));
+    const lat = pos.coords.latitude, lon = pos.coords.longitude, acc = Math.round(pos.coords.accuracy || 0);
+    const ll = lat.toFixed(5)+', '+lon.toFixed(5);
+    const link = '<a href="https://www.google.com/maps?q='+lat.toFixed(6)+','+lon.toFixed(6)+'" target="_blank" rel="noopener" style="color:inherit">地図で開く ›</a>';
+    let addr = '';
+    try{
+      const r = await fetch('https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat='+lat+'&lon='+lon);
+      const j = await r.json(), res = j && j.results;
+      if (res && res.muniCd){
+        if (!muniCache){ const tx = await (await fetch('https://maps.gsi.go.jp/js/muni.js')).text(); muniCache = tx; }
+        const m = muniCache.match(new RegExp("MUNI_ARRAY\\[\"" + res.muniCd + "\"\\]\\s*=\\s*'[^,]*,([^,]*),[^,]*,([^']*)'"));
+        if (m) addr = m[1] + m[2] + (res.lv01Nm || '');
+      }
+    }catch(e){}
+    show((addr ? '<b>いまの場所（推定）：'+esc(addr)+' 付近</b><br><span class="emgSub">番地は出ません。近くの建物・目印も伝える</span>' : '<b>住所は調べられませんでした</b><br><span class="emgSub">下の位置と地図で伝える</span>')
+      + '<br><span class="emgSub">緯度・経度 '+ll+'（誤差 約'+acc+'m）　'+link+'</span>');
+  }catch(e){
+    show('<span class="emgSub">'+(e && e.code === 1 ? '位置情報が許可されていません（スマホの設定でこのアプリの位置情報を許可）' : '位置が取れませんでした。外や窓の近くでもう一度')+'</span>');
+  }
+  const b2 = $('locBtn'); if (b2) b2.disabled = false;
+}
+document.addEventListener('click', ev=>{ if (ev.target.closest && ev.target.closest('#locBtn')) locLookup(); });
 function renderEmg(rows){
   if (rows && rows.length){ emgRows = rows; try { localStorage.setItem('tbEmg', JSON.stringify(rows)); } catch(e){} }
   const el = $('homeFirstAll'); if (!el) return;
@@ -3303,7 +3334,7 @@ function renderEmg(rows){
   const bpTxt = lt && lt.sys ? '<span class="emgIn emgSub">最新の記録　'+esc(shortDate(lt.date))+' '+esc(lt.slot)+'</span><span class="emgIn"><b>'+esc(lt.sys)+' / '+esc(lt.dia)+'</b>'+(lt.pulse ? '　脈拍 '+esc(lt.pulse) : '')+'</span>' : '<span class="emgIn emgSub">血圧の記録なし</span>';
   const script = rowHtml('119番で話すこと', [
     '<b>① 最初の一言</b><span class="emgIn emgOne">「救急です。救急車をお願いします」</span>',
-    '<b>② 住所</b><span class="emgIn">自宅の住所と目印を伝える</span>',
+    '<b>② 住所</b><span class="emgIn">自宅の住所と目印を伝える</span><span class="emgIn"><button type="button" id="locBtn" style="min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid currentColor;background:#fff;color:inherit;font-weight:700;font-size:15px">自宅でないとき：今いる場所を調べる</button></span><span class="emgIn" id="locOut">'+(locHtml||'')+'</span>',
     '<b>③ 誰が・いつから・どうなった</b><span class="emgIn">本人（女性）が、いつから、どうなったか</span>',
     '<b>④ 意識・呼吸・血圧・脈</b><span class="emgIn">呼びかけに答えるか／息は普通か</span>'+bpTxt,
     '<b>⑤ 通報者の名前と電話</b><span class="emgIn">電話をかけている人の名前と電話番号を伝える</span>'+(famTel ? '<span class="emgIn">夫の電話：<b>'+esc(famTel)+'</b></span>' : '')
