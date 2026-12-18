@@ -3340,7 +3340,7 @@ function renderEmg(rows){
     '<b>⑤ 通報者の名前と電話</b><span class="emgIn">電話をかけている人の名前と電話番号を伝える</span>'+(famTel ? '<span class="emgIn">夫の電話：<b>'+esc(famTel)+'</b></span>' : '')
   ], 'alertRow');
   const hd = t=>'<tr class="emgHd"><th>'+esc(t)+'</th></tr>';
-  const bring = rowHtml('持ち物', ['□ 保険証','□ お薬手帳','□ 診察券','□ 薬そのもの<span class="emgIn emgSub">飲んでいる薬・オキノーム</span>']);
+  const bring = rowHtml('持ち物', ['□ 保険証','□ お薬手帳','□ 診察券','□ 薬そのもの<span class="emgIn emgSub">飲んでいる薬ぜんぶ（オキノームも忘れずに）</span>']);
   const autoRow = r=>{
     const lns = String(r[1]).split(/\r?\n/).map(x=>{ const k = x.indexOf('：'); return k > 0 ? '<b>'+esc(x.slice(0,k))+'</b><span class="emgIn">'+esc(x.slice(k+1))+'</span>' : esc(x); });
     return rowHtml(r[0], lns);
