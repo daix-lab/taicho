@@ -3267,6 +3267,18 @@ function renderEmg(rows){
     return best;
   };
   const lastTxt = (b)=> b ? (home && b.date === home.today ? '本日 ' : shortDate(b.date)+' ')+b.time : '直近3日の記録なし';
+  // 降圧剤：備考の「アムロジピン時刻h:mm」などから、直近3日＋きょうでいちばん新しい時刻（2026-12-18 v240）
+  const lastMed = (k)=>{
+    let best = null;
+    const scan = (date, memo)=>{ const t = medTimeOf(k, memo); if (!t) return;
+      const key = date + ' ' + String(schMinOf(t)).padStart(5,'0');
+      if (!best || key > best.key) best = { key, date, time: t }; };
+    ((home&&home.rec3)||[]).forEach(r=>scan(r.date, r.memo));
+    if (dd && home && dd.date === home.today) SLOTS.forEach(s=>scan(dd.date, (dd.rows[s]||{}).memo));
+    return best;
+  };
+  lines.push('アムロジピン：'+lastTxt(lastMed('amlo')));
+  lines.push('エナラプリル：'+lastTxt(lastMed('enala')));
   lines.push('オキシコドン：'+lastTxt(lastOf(t=>t.indexOf('オキシコドン')===0)));
   lines.push('ロキソニン（錠）：'+lastTxt(lastOf(t=>t.indexOf('ロキソニン')===0 && !/湿布|テープ|パップ/.test(t))));
   auto.push(['最後に飲んだ薬', lines.join('\n')]);
@@ -3304,11 +3316,18 @@ function renderEmg(rows){
   });
   const medRows = ((home && home.emgMeds) || []).filter(r=>r && r[0]);
   const medRow = medRows.length ? rowHtml('飲んでいる薬（スプシの表）', medRows.map(r=>'<b>'+esc(r[0])+'</b>'+String(r[1]||'').split(/\r?\n/).map(x=>'<span class="emgIn">'+esc(x)+'</span>').join('')+(r[2] ? '<span class="emgIn emgSub">（'+esc(r[2])+'）</span>' : ''))) : '';
+  // 病院で行うこと（参考。2026-12-18 v240）
+  const hospRow = rowHtml('血圧がとても高くて受診したとき', [
+    '着いたら：血圧を何回か測る・血液と尿の検査・心電図・胸のレントゲン。頭痛や手足の症状があれば頭のCTかMRI',
+    '体に傷みが無ければ、急には下げず飲み薬を足したり替えたりして、数時間で帰ることが多い',
+    'その日のレンビマは休むよう言われることが多い（推定）<span class="emgIn emgSub">高血圧治療ガイドライン2019の考え方をもとにした目安です</span>'
+  ]);
   el.innerHTML = hd('もしものとき（119番・持ち物）') + script + bring
     + hd('救急で最初に伝えること') + emgRows.map(rowTxt).join('')
     + hd('最後に飲んだ薬・体重（記録より）') + auto.map(autoRow).join('')
     + (pick.length ? hd('本人のこと') + pick.map(rowTxt).join('') : '')
-    + (medRow ? hd('飲んでいる薬') + medRow : '');
+    + (medRow ? hd('飲んでいる薬') + medRow : '')
+    + hd('病院で行うこと（参考）') + hospRow;
 }
 function renderHome(){
   const h = home, L = h.limits;
@@ -3376,6 +3395,20 @@ function renderHome(){
     const cmpBase = lvl ? '本来（レンビマ前）110/70前後 より 約'+sgn(r10(sysN-110))+' / '+sgn(r10(diaN-70)) : '';
     const av = h.avg28;
     const cmpAvg = (lvl && av) ? '（直近4週平均 '+av.sys+'/'+av.dia+' より '+sgn(sysN-av.sys)+' / '+sgn(diaN-av.dia)+'）' : '';
+    // 血圧の目標（スプシ「まとめとアラート」の「血圧の目標」行。読めなければホームの「高め」）。③④⑤の日は、きょうの最高の回から目標までの差も出す（2026-12-18 v240）
+    let goalHtml = '';
+    if (lvl){
+      const gS = Number(L.gs) > 0 ? Number(L.gs) : Number(L.th), gD = Number(L.gd) > 0 ? Number(L.gd) : Number(L.tl);
+      if (gS > 0 && gD > 0){
+        const idl = (Number(L.is) > 0 && Number(L.id) > 0) ? ph('（理想 '+Number(L.is)+'/'+Number(L.id)+'未満）') : '';
+        goalHtml = '<div class="cmp">'+ph('目標 '+gS+'/'+gD+'未満')+idl+'</div>';
+        const tp = topRow ? topRow.r : lt, tS = Number(tp.sys), tD = Number(tp.dia);
+        if (lvl >= 3 && tS > 0 && tD > 0){
+          const df = (n, g)=> n > g ? '−'+(n - g) : '±0';   // 目標の数字との差（185/116 → 上 −55 / 下 −31）。目標以下なら ±0
+          goalHtml += '<div class="cmp">'+ph('目標まで あと 上 '+df(tS, gS)+' / 下 '+df(tD, gD))+ph('（きょうの最高 '+tS+'/'+tD+' から）')+'</div>';
+        }
+      }
+    }
     sg.className = 'sign ' + lv;
     const face = lvl ? '<img src="cat/'+({1:'l1',2:'l2',3:'l3',4:'l4',5:'l5'}[lvl])+'.png" alt="">' : '';
     // v167：判定の下の1行は「きょうの最高 朝 161/103」だけ（「今は〇〇です」はやめた。ユーザー指示）
@@ -3387,7 +3420,7 @@ function renderHome(){
       + '<div class="advice">'+more+'</div>'
       + (pill ? '<div class="pillBox'+(/^きょうは飲んだ/.test(pill) ? ' col' : '')+'"><span class="pillTag">降圧剤</span><span>'+esc(pill).replace(/（([^）]*)）/g,'<span class="ph">（$1）</span>').replace(/\n/g,'<br>').replace('きょうは飲んだ記録があります','<span style="white-space:nowrap">きょうは飲んだ記録があります</span>')+'</span></div>' : '')
       + ((lvl > 0 && lvl < 5 && topRow && topRow.v === 5) ? '<div class="detail" style="font-size:14px">きょう「すぐ相談」の回がありました：<br>'+todayRows.filter(x=>x.v === 5).map(x=>{ const bt = measTimeOf('bp', x.r.memo); return esc(x.s)+(bt ? ' '+esc(bt) : '')+'　'+esc(x.r.sys)+' / '+esc(x.r.dia); }).join('<br>')+'<br><button type="button" id="signSos" style="margin-top:6px;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid #8a1f0e;background:#fff;color:#8a1f0e;font-weight:700;font-size:16px">困ったとき（救急サイン）を見る</button></div>' : '')
-      + '<div class="signFoot">'+(cmpBase ? '<div class="cmp">'+esc(cmpBase)+'</div>' : '')
+      + '<div class="signFoot">'+goalHtml+(cmpBase ? '<div class="cmp">'+esc(cmpBase)+'</div>' : '')
       + '<div style="text-align:right"><button class="linkBtn" id="bpToChart" style="margin-top:6px;font-size:13px;color:inherit;text-decoration:underline">最近2週間の血圧を見る ›</button></div></div>';
     const sb = $('signSos'); if (sb) sb.onclick = ()=>{ const t = $('homeSos'), c = t && t.closest('section'); if (c){ const go = ()=>{ const h = document.querySelector('header'), hh = (h && h.offsetParent !== null) ? h.offsetHeight : 0; window.scrollTo(0, Math.max(0, c.getBoundingClientRect().top + window.pageYOffset - hh - 8)); }; go(); setTimeout(go, 150); setTimeout(go, 500); } };   // 見出しの先頭へ。動きの途中で止まらないよう、すぐ動かし、画面の高さが変わったあとにもう一度合わせる（v211） // 「困ったとき」の見出しの先頭へ（v210。前は一覧の中ほどに止まった）
     $('homeGo').textContent = 'きょうの記録をつける';
@@ -3419,13 +3452,18 @@ function renderHome(){
   if (drinks.length) $('homeDrink').innerHTML = tipHtml('飲みもの', drinks[dayN % drinks.length]);
   // 困ったとき（目安は仮。主治医に確認して直す）
   const ph = s => '<span class="ph">'+s+'</span>';
+  // 180/110 は判定⑤の基準（L.vh・L.vl）。読めないときは 180/110（2026-12-18 v240）
+  const sVh = (L && Number(L.vh) > 0) ? Number(L.vh) : 180, sVl = (L && Number(L.vl) > 0) ? Number(L.vl) : 110;
   const sos = [
-    { t: ph('血圧が <b>180 / 110 以上</b>が続く') + ' ' + ph('（休んでも下がらない）') + '<br>' + ph('頭痛・吐き気・見えにくさがあるときは特に'),
-      do: '休んで30分後に測り直す。下がらなければ病院へ電話。',
-      why: '高い血圧が続くと、頭の血管や心臓に負担がかかります。レンビマは血圧を上げることがある薬です。<br>測り直すのは、動いた直後・緊張・寒さで一時的に高く出ることがあるためです。<br>30分休んでも下がらない、または頭痛・吐き気・目のかすみ・胸の痛みがあるときは、早めに病院へ。' },
-    { t: ph('<b>ひどい頭痛</b>・<b>胸の痛み</b>・<b>息苦しさ</b>') + ' ' + ph('（横になると苦しく、座らないと眠れない）など、これまでにない症状'),
+    { t: ph('血圧が <b>'+sVh+' / '+sVl+' 以上</b>が続く') + ' ' + ph('（休んでも下がらない）'),
+      do: ph('休んで30分後に測り直す。')+ph(sVh+'/'+sVl+' 未満に下がれば')+ph('救急は不要')+'<br>'+ph('休んでも 上200以上 か 下120以上 なら、')+ph('症状がなくても #7119 か 119'),
+      why: '高い血圧が続くと、頭の血管や心臓に負担がかかります。レンビマは血圧を上げることがある薬です。<br>測り直すのは、動いた直後・緊張・寒さで一時的に高く出ることがあるためです。<br>30分休んでも下がらない、または頭痛・吐き気・目のかすみ・胸の痛みがあるときは、早めに病院へ。<br>200/120 以上は、症状がなくても急いで下げる必要がある強さです（高血圧治療ガイドライン2019の考え方・推定）。' },
+    { t: ph('<b>唇・舌・のどが腫れる</b>') + '・' + ph('息がしにくい') + '・' + ph('声が急に出なくなった'),
+      do: 'すぐ119（救急車）。',
+      why: 'エナラプリル（降圧剤）のまれな重い副作用（血管性浮腫）のことがあります。<br>顔のむくみや声のかすれがある人は、急に強くなったときに特に注意します。<br>全身麻酔・挿管が難しい体質のため、早く動くことが大切です。' },
+    { t: ph('<b>ひどい頭痛</b>・<b>吐き気</b>・<b>見えにくさ</b>') + '・' + ph('<b>胸や背中の激しい痛み</b>') + '・' + ph('<b>息苦しさ</b>') + '・' + ph('ろれつが回らない') + ' ' + ph('（横になると苦しく、座らないと眠れない）など、これまでにない症状'),
       do: 'すぐ119（救急車）。ひとりで様子を見ない。',
-      why: '突然の強い頭痛やろれつの乱れは脳の出血や血管のつまり、胸の痛みや息苦しさは心臓や肺の問題のことがあります。<br>レンビマは出血や血のかたまりのリスクが上がることがあるため、様子を見て時間を使わず、救急車を呼びます。<br>「これまでにない症状」ほど急いでください。' },
+      why: '突然の強い頭痛やろれつの乱れは脳の出血や血管のつまり、胸の痛みや息苦しさは心臓や肺の問題のことがあります。<br>レンビマは出血や血のかたまりのリスクが上がることがあるため、様子を見て時間を使わず、救急車を呼びます。<br>「これまでにない症状」ほど急いでください。<br>血圧が高いときにこれらがあれば、血圧のせいで脳や心臓に負担が出ているサインのことがあります（レンビマの脳のむくみ＝PRES を含む）。' },
     { t: ph('<b>片方の足だけ急に</b>') + ' ' + ph('腫れる・痛む・赤い・熱い'),
       do: '歩かず休み、すぐ病院に電話。',
       why: '片方の足だけが急に腫れて、痛い・赤い・熱いのは、足の深い血管に血のかたまりができたときの形に似ています。<br>かたまりが肺に飛ぶと命にかかわるため、もんだり歩きまわったりせず、安静にして早く診てもらいます。' },
@@ -3448,7 +3486,7 @@ function renderHome(){
       do: 'まわりの人がすぐ119（救急車）。',
       why: '意識がぼんやりする、息がとてもゆっくりなのは、危険な状態のことがあります。<br>痛み止め（オキシコドンなど）が効きすぎたときにも起こることがあります。呼吸が1分に10回より少ないときは、すぐ119。（仮）' }
   ];
-  $('homeSos').innerHTML = sos.map(s=>'<li class="sosItem">'+s.t+'<span class="sosDo">👉 '+s.do+'</span><details><summary>理由を見る</summary>'+s.why+'</details></li>').join('') + '<li style="font-size:13px;color:var(--sub)">対処と理由は仮です（主治医に確認して直す）。こんなときは病院に電話で相談。</li>';
+  $('homeSos').innerHTML = sos.map(s=>'<li class="sosItem">'+s.t+'<span class="sosDo"'+(/<br>/.test(s.do) ? ' style="white-space:normal"' : '')+'>👉 '+s.do+'</span><details><summary>理由を見る</summary>'+s.why+'</details></li>').join('') + '<li style="font-size:13px;color:var(--sub)">対処と理由は仮です（主治医に確認して直す）。こんなときは病院に電話で相談。</li>';
   fitNote1();
   const tels = (h.tels||[]).filter(t=>!/7119|救急電話相談|救急車を呼ぶか/.test(t.name+t.sub)).map(t=>'<a class="telBtn" href="tel:'+t.tel.replace(/-/g,'')+'"><span class="ic">📞</span><span class="nm">'+esc(t.name.replace(/^埼玉医科大学(?=国際)/,''))+(t.sub?'<small>'+esc(t.sub)+'</small>':'')+'<span class="no">'+esc(t.tel)+'</span></span></a>').join('');
   $('homeTels').innerHTML = tels + '<div class="telBtn"><span class="ic">☎</span><span class="nm">救急電話相談<span class="no"><a href="tel:%237119">#7119</a> または <a href="tel:0488244199">048-824-4199</a></span></span></div>' + '<a class="telBtn red" href="tel:119"><span class="ic">🚑</span><span class="nm">救急車 119</span></a>';
