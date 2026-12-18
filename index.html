@@ -213,7 +213,7 @@
   .sign .pillTag{flex:0 0 auto;margin-top:2px;padding:1px 9px;border:1px solid currentColor;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5}
   .sign .signFoot{margin-top:6px;padding-top:8px;border-top:1px solid rgba(0,0,0,.12)}
   .sign .goalLine{font-size:15px;font-weight:600;margin-top:8px}
-  .sign .sosBanner{margin-top:10px;padding:9px 12px;border-radius:12px;background:#fbe9e4;color:#8a1f0e;font-size:15px;font-weight:700;line-height:1.6}
+  .sign .sosBanner{margin-top:10px;padding:9px 12px;border-radius:12px;background:#fbe9e4;color:#8a1f0e;font-size:15px;font-weight:700;line-height:1.6;white-space:nowrap}
   .sign .signMore{margin-top:12px}
   .sign .signMore summary{cursor:pointer;font-size:14px;padding:8px 0;min-height:36px;text-decoration:underline;list-style:none}
   .sign .signMore summary::-webkit-details-marker{display:none}
@@ -3433,7 +3433,7 @@ function renderHome(){
     const idlTx = (lvl && Number(L.is) > 0 && Number(L.id) > 0) ? '<div class="cmp">理想 '+Number(L.is)+'/'+Number(L.id)+'未満</div>' : '';
     const sosBtnHtml = '<button type="button" id="signSos" style="margin-top:6px;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid #8a1f0e;background:#fff;color:#8a1f0e;font-weight:700;font-size:16px">困ったとき（救急サイン）を見る</button>';
     const sosBanner = (lvl > 0 && lvl < 5 && topRow && topRow.v === 5)
-      ? '<div class="sosBanner">きょう「すぐ相談」の回がありました（'+todayRows.filter(x=>x.v === 5).map(x=>esc(x.s)).join('・')+'）<br>'+sosBtnHtml+'</div>' : '';
+      ? '<div class="sosBanner">きょう「すぐ相談」の回あり（'+todayRows.filter(x=>x.v === 5).map(x=>esc(x.s)).join('・')+'）<br>'+sosBtnHtml+'</div>' : '';
     const pillHtml = pill ? '<div class="pillBox'+(/^きょうは飲んだ/.test(pill) ? ' col' : '')+'"><span class="pillTag">降圧剤</span><span>'+esc(pill).replace(/（([^）]*)）/g,'<span class="ph">（$1）</span>').replace(/\n/g,'<br>').replace('きょうは飲んだ記録があります','<span style="white-space:nowrap">きょうは飲んだ記録があります</span>')+'</span></div>' : '';
     sg.innerHTML = '<div class="signTop"><div class="big">'+(lvl ? '判定：'+word : word)+'</div>'+(face ? '<div class="face">'+face+'</div>' : '')+'</div>'
       + '<div class="advice" style="margin-top:6px">'+more+'</div>'
