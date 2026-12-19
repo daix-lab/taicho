@@ -2184,9 +2184,10 @@ function rsBody(s){
     if (!line.trim()) return;
     if (/^・/.test(line)){ if (!ul){ ul = []; out.push(ul); } ul.push(line.replace(/^・\s*/,'')); }
     else if (/^[　\s]/.test(line) && ul && ul.length){ ul[ul.length-1] += line.trim(); }
+    else if (/^■/.test(line.trim())){ ul = null; out.push({ h: line.trim().replace(/^■\s*/,'') }); }   // 「■」の行は小見出し（v250）
     else { ul = null; out.push(line.trim()); }
   });
-  return out.map(x=> Array.isArray(x) ? dgList(x) : '<div class="rsHint">'+dgRich(x)+'</div>').join('');
+  return out.map(x=> Array.isArray(x) ? dgList(x) : (x && x.h !== undefined ? '<div class="rsHint" style="font-weight:700;margin-top:6px">'+dgRich(x.h)+'</div>' : '<div class="rsHint">'+dgRich(x)+'</div>')).join('');
 }
 function renderResearch(r){
   const items = (r && r.items) || [], card = $('pkResCard'), box = $('pkRes');
