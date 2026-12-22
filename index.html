@@ -998,6 +998,11 @@
     <div id="pkAmpm"></div>
   </section>
 
+  <section class="card" id="pkSumCard" style="display:none">
+    <h2>血圧の平均（30日・月ごと）</h2>
+    <div id="pkSum"></div>
+  </section>
+
   <section class="card">
     <h2>お薬</h2>
     <div class="bigText" id="pkLen"></div>
@@ -3804,6 +3809,26 @@ function renderAmPm(P, L){
   h += '<div class="note" style="display:flex;gap:4px"><span style="flex:none">※</span><span>一言は、平均の比べ方だけで決めた目安です。<br>診断ではありません。<br>気になるときは主治医に確認。</span></div>';
   el.innerHTML = h;
 }
+// ───── 血圧の平均：きょうまで30日と月ごと（診察タブ。2026-12-22 v252）─────
+function renderBpSum(P){
+  const card = $('pkSumCard'), el = $('pkSum'); if (!card || !el) return;
+  const S = P.bpSum; if (!S){ card.style.display = 'none'; return; }   // スプシ側が古いときは出さない
+  card.style.display = '';
+  const md = s => { const [,m,d] = s.split('/').map(Number); return m+'/'+d; };
+  const a = S.last30;
+  let h = '<div class="bigText">30日 <b style="font-size:24px">'+(a ? a.sys+' / '+a.dia : '— / —')+'</b></div>'
+    + '<div class="note" style="margin-top:2px">'+md(S.from30)+'〜'+md(P.today)+(a ? '（'+a.days+'日分・'+a.n+'回）' : '（記録がありません）')+'</div>';
+  if (S.months.length){
+    const thisYm = P.today.slice(0,7);
+    h += '<div class="tt" style="margin-top:12px;font-weight:700">月ごと</div>'
+      + S.months.map(m=>{ const [y,mo] = m.ym.split('/').map(Number);
+        return '<div style="display:flex;gap:8px;align-items:baseline;padding:6px 0;border-top:1px dashed var(--line)">'
+          + '<span style="flex:none;width:6.5em">'+(y !== Number(P.today.slice(0,4)) ? y+'年' : '')+mo+'月'+(m.ym === thisYm ? '<small>（途中）</small>' : '')+'</span>'
+          + '<b style="flex:none;font-size:18px">'+m.sys+' / '+m.dia+'</b>'
+          + '<span class="note" style="margin:0 0 0 auto">'+m.days+'日分・'+m.n+'回</span></div>'; }).join('');
+  }
+  el.innerHTML = h;
+}
 function avg(a){ return a.length ? Math.round(a.reduce((x,y)=>x+y,0)/a.length) : null; }
 function renderPocket(){
   const P = pocket, L = limOk(P.limits) ? P.limits : null;   // 読めないときは基準の点線を出さない
@@ -3890,6 +3915,7 @@ function renderPocket(){
   const shown = memoAll ? memos : memos.slice(0,6);
   $('pkMemos').innerHTML = shown.map(r=>'<li><span class="when">'+esc(shortDate(r.date))+' '+esc(r.slot)+(r.pain!=null?'　痛み'+r.pain:'')+'</span>'+pkMemoHtml(memoTxt(r))+'</li>').join('') || '<li>ありません</li>';
   $('pkMore').style.display = (!memoAll && memos.length>6) ? 'inline-block' : 'none';
+  try { renderBpSum(P); } catch(e){ const x = $('pkSumCard'); if (x) x.style.display = 'none'; }
   try { renderAmPm(P, L); } catch(e){ const x = $('pkAmpm'); if (x) x.innerHTML = '<div class="note">表示できませんでした</div>'; }
   // 伝えること
   renderEmg(P.firstTell);   // 救急欄はホーム下部へ移した（2026-12-01）
