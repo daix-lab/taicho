@@ -687,6 +687,29 @@
   .edemaWeek{font-size:14px;color:var(--sub);margin-top:6px}
   /* 服薬ボード（v255） */
   body.v-board .wrap{max-width:1240px}
+  @media (min-width:960px){   /* PCは1画面に収める */
+    body.v-board .wrap{max-width:1500px;padding-bottom:6px}
+    body.v-board nav.tabs{display:none}
+    body.v-board .bdHead{margin:2px 0 6px}
+    body.v-board .bdGrid{gap:8px}
+    body.v-board .bdCard{padding:6px 12px;gap:1px}
+    body.v-board .bdName{font-size:21px}
+    body.v-board .bdState{font-size:21px}
+    body.v-board .bdEl{margin:0}
+    body.v-board .bdEl b{font-size:30px}
+    body.v-board .bdRow{padding:1px 0 0}
+    body.v-board .bdRow b{font-size:17px}
+    body.v-board .bdRow span{font-size:15px}
+    body.v-board .bdBtns{padding-top:4px}
+    body.v-board .bdBtns button{min-height:46px;padding:2px 10px}
+    body.v-board .bdBtns button.bdMain small{display:inline;margin-left:.3em}
+    body.v-board .bdWarn{margin-top:8px;padding:4px 12px;font-size:15px;line-height:1.5;display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}
+    body.v-board .bdWarn br{display:none}
+    body.v-board .bdWarn b{display:inline;font-size:18px}
+    body.v-board .bdWarn p{margin:0;font-size:14px}
+    body.v-board .bdLegend{margin:4px 0;font-size:13px;justify-content:center}
+    body.v-board .bdSetBox{padding:5px 12px;font-size:15px}
+  }
   .bdHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:8px 0}
   .bdHead h2{font-size:20px}
   .bdHead button{width:auto;flex:0 0 auto;margin:0}
@@ -825,9 +848,10 @@
   <div class="bdGrid" id="bdGrid"></div>
   <div class="bdWarn"><b>すぐ119番</b>・呼びかけても起きにくい<br>・呼吸がゆっくり
     <p><span>オキシコドン・オキノームと</span><span>プレガバリンが重なると、</span><span>眠気や呼吸が弱くなることがあります</span></p></div>
-  <div class="bdLegend"><span><i style="border-color:#e07b00"></i>まだ空ける</span><span><i style="border-color:#2e8b4f"></i>時間は空いた</span><span><i style="border-color:#aaa"></i>きょうはここまで</span><span><i style="border-color:#999;border-style:dashed"></i>確かめて</span><span>「きょう」は朝5時から次の朝5時まで</span></div>
+  <div class="bdLegend"><span><i style="border-color:#e07b00"></i>まだ飲めない</span><span><i style="border-color:#2e8b4f"></i>飲める時間</span><span><i style="border-color:#aaa"></i>きょうはここまで</span><span><i style="border-color:#999;border-style:dashed"></i>確かめて</span><span>「きょう」は朝5時から次の朝5時まで</span></div>
   <details class="bdSetBox"><summary>⚙ 空ける時間と回数を入れる</summary>
-    <div class="setHelp">薬の袋・お薬手帳・先生の指示のとおりに入れてください。<br>空欄の薬は「未設定」と出ます。この端末だけに保存します。</div>
+    <div class="setHelp">薬の袋・お薬手帳・先生の指示のとおりに入れてください。<br>空欄の薬は「未設定」と出ます。</div>
+    <div class="setHelp" id="bdSetNote"></div>
     <div id="bdSetBody"></div>
     <button class="goBtn" id="bdSetSave">保存する</button>
   </details>

@@ -1,6 +1,6 @@
 // ───── 服薬ボード（v255）─────
 // 6つの薬の「前回・経過・次の時刻・きょうの回数」を1画面に出す。PCで開きっぱなしにする使い方（#board で直接開ける）。
-// 空ける時間・1日の回数は、先生の指示を画面の下で入れる（この端末だけに覚える）。アプリ側では決めない。
+// 空ける時間・1日の回数は、先生の指示を画面の下で入れる（家族の端末で共通。スプシ側に保存）。アプリ側では決めない。
 const BD_MEDS = ['オキノーム','オキシコドン','レンビマ','アムロジピン','エナラプリル','プレガバリン'];
 const BD_NOTE = { 'オキノーム':'頓服', 'アムロジピン':'血圧の薬', 'エナラプリル':'血圧の薬' };
 const BD_MEMO = ['オキノーム','オキシコドン','プレガバリン'];   // 備考の文字から読む薬
@@ -8,7 +8,8 @@ const BD_KEY = 'tbBoardSet';
 const BD_RELOAD = 60000, BD_STALE = 360000;   // 1分ごとに自動で読み直す。6分読めていなければ「確かめて」にする
 let bd = { rec3:[], sched:null, day:null, date:'', okAt:0, err:'', loading:null };
 
-function bdSet(){ try { return JSON.parse(localStorage.getItem(BD_KEY)||'{}') || {}; } catch(e){ return {}; } }
+// bd.shared：undefined＝スプシ側がまだ対応していない／null＝まだ保存がない（この端末の分を使う）
+function bdSet(){ if (bd.shared) return bd.shared; try { return JSON.parse(localStorage.getItem(BD_KEY)||'{}') || {}; } catch(e){ return {}; } }
 
 function bdLoad(){
   if (bd.loading) return bd.loading;
@@ -17,6 +18,7 @@ function bdLoad(){
       const D = nowSlot().date;
       const [h, day] = await Promise.all([call('tbGetHome', 'core'), call('tbGetDay', D)]);
       bd.rec3 = h.rec3 || []; bd.sched = h.sched || null; bd.day = day; bd.date = D; bd.okAt = Date.now(); bd.err = '';
+      bd.shared = h.board; if (!bd.typed) bdRenderSet();
     }catch(e){ bd.err = String((e && e.message) || e); }
     bd.loading = null;
     bdRender();
@@ -103,10 +105,10 @@ function bdState(name, list, set, now){
   if (timed.length > past.length) return put('none', '先の時刻の記録があります', '時刻を確かめて');
   if (untimed) return put('none', '時刻のない記録があります', '飲んだ時刻を確かめて');
   if (rest && !count) return put('done', 'きょうは休薬');
-  if (max && count >= max) return put('done', '✓ きょうの回数まで', '飲みました');
+  if (max && count >= max) return put('done', '✓ きょうの分は', '飲みました');
   if (!list.length) return put('none', '3日以内の記録が', 'ありません');
-  if (ivl && last && now - last.at < ivl) return put('wait', 'まだ空けます', bdWhen(last.at + ivl, now) + ' から');
-  if (ivl && last) return put('ok', '時間は', '空きました');
+  if (ivl && last && now - last.at < ivl) return put('wait', '✕ まだ飲めません', '（' + bdWhen(last.at + ivl, now) + ' から）');
+  if (ivl && last) return put('ok', '○ 飲める時間です');
   if (count && name !== 'オキノーム') return put('done', '✓ きょうは', '飲みました');
   return put('plain', '空ける時間は', '未設定です');
 }
@@ -137,11 +139,21 @@ function bdRender(){
       + '<div class="bdEl"><small>前回から</small><b>' + (s.last ? mdDurTx(Math.max(0, now - s.last.at)) : '―') + '</b></div>'
       + kv('前回', s.last ? bdWhen(s.last.at, now) + (s.last.dose ? ' <span style="display:inline-block;margin-left:.4em;color:var(--ink);font-size:inherit">' + esc(s.last.dose) + '</span>' : '') : '―')
       + kv('きょう', s.count + '回' + (s.max ? '（' + s.max + '回まで）' : ''))
-      + kv('空ける時間', ivl)
+      + kv('あける時間', ivl)
       + (isBp ? kv('きょうの血圧', bp ? esc(bp.sys) + ' / ' + esc(bp.dia) : '―') : '')
       + '<div class="bdBtns">' + btns + '<button data-fix="'+i+'">直す</button></div></div>';
   }).join('');
+  bdFit();
 }
+
+// PC（横に広い画面）では、スクロールしないで1画面に収まるように全体を縮める
+function bdFit(){
+  const v = $('view-board'); v.style.zoom = '';
+  if (view !== 'board' || window.innerWidth < 960 || v.querySelector('.bdSetBox').open) return;
+  const h = v.getBoundingClientRect().bottom + window.scrollY + 6;
+  if (h > window.innerHeight) v.style.zoom = Math.max(0.6, window.innerHeight / h);
+}
+window.addEventListener('resize', bdFit);
 
 // 量：ボタンの指定 → 画面の下の設定 → いちばん新しい記録
 function bdDoseFor(name, list){
@@ -214,12 +226,15 @@ async function bdTakeMain(i, btnDose){
 
 function bdRenderSet(){
   const SET = bdSet();
+  $('bdSetNote').innerHTML = bd.shared ? 'PCとスマホで<b>共通</b>です。'
+    : bd.shared === null ? '<b>まだ共通の保存がありません。</b><br>正しい内容が入っている端末で「保存する」を押すと、PCとスマホで共通になります。' : '今は、この端末だけに保存します。';
   $('bdSetBody').innerHTML = BD_MEDS.map((n,i)=>{ const v = SET[n] || {};
     const inp = (k, w)=>'<input data-i="'+i+'" data-k="'+k+'" value="'+esc(v[k]||'')+'" inputmode="decimal" style="width:'+w+'">';
     return '<div class="bdSetRow"><b>'+n+'</b><span>空ける '+inp('h','3em')+'時間 '+inp('m','3em')+'分</span><span>1日 '+inp('max','3em')+'回まで</span>'
       + (n === 'オキノーム' ? '' : '<span>1回の量 '+inp('dose','5em')+'</span>') + '</div>'; }).join('');
 }
-function bdSaveSet(){
+async function bdSaveSet(){
+  if (!bd.okAt){ alert('読み込み中です。少し待ってからもう一度押してください'); return; }
   const o = {};
   for (const el of $('bdSetBody').querySelectorAll('input')){
     const n = BD_MEDS[+el.dataset.i], k = el.dataset.k;
@@ -228,9 +243,15 @@ function bdSaveSet(){
     if (v && k === 'dose' && /^\d+(\.\d+)?$/.test(v)) v += 'mg';
     if (v) (o[n] || (o[n] = {}))[k] = v;
   }
-  try { localStorage.setItem(BD_KEY, JSON.stringify(o)); } catch(e){ alert('この端末に保存できませんでした'); return; }
-  bdRenderSet(); bdRender();
-  toast('この端末に保存しました');
+  try { localStorage.setItem(BD_KEY, JSON.stringify(o)); } catch(e){}
+  if (bd.shared !== undefined){
+    busy(true, '保存しています…');
+    try{ bd.shared = await call('tbBoardSave', o); }
+    catch(e){ busy(false); showErr('共通の保存ができませんでした：' + (e.message||e)); return; }
+    busy(false);
+  }
+  bd.typed = false; bdRenderSet(); bdRender();
+  toast(bd.shared ? '保存しました（PCとスマホで共通）' : 'この端末に保存しました');
 }
 
 function bdOpen(){
@@ -242,6 +263,8 @@ function bdOpen(){
 $('bdOpenBtn').onclick = bdOpen;
 $('bdBack').onclick = ()=>{ history.replaceState(null, '', location.pathname); showView('home'); };
 $('bdSetSave').onclick = bdSaveSet;
+document.querySelector('#view-board .bdSetBox').addEventListener('toggle', bdFit);
+$('bdSetBody').addEventListener('input', ()=>{ bd.typed = true; });   // 入力の途中は、読み直しで欄を書き換えない
 $('bdReload').onclick = ()=> bdLoad();
 $('bdGrid').addEventListener('click', ev=>{
   const b = ev.target.closest('button'); if (!b) return;
