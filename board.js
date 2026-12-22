@@ -1,0 +1,251 @@
+// ───── 服薬ボード（v255）─────
+// 6つの薬の「前回・経過・次の時刻・きょうの回数」を1画面に出す。PCで開きっぱなしにする使い方（#board で直接開ける）。
+// 空ける時間・1日の回数は、先生の指示を画面の下で入れる（この端末だけに覚える）。アプリ側では決めない。
+const BD_MEDS = ['オキノーム','オキシコドン','レンビマ','アムロジピン','エナラプリル','プレガバリン'];
+const BD_NOTE = { 'オキノーム':'頓服', 'アムロジピン':'血圧の薬', 'エナラプリル':'血圧の薬' };
+const BD_MEMO = ['オキノーム','オキシコドン','プレガバリン'];   // 備考の文字から読む薬
+const BD_KEY = 'tbBoardSet';
+const BD_RELOAD = 120000, BD_STALE = 360000;   // 2分ごとに読み直す。6分読めていなければ「確かめて」にする
+let bd = { rec3:[], sched:null, day:null, date:'', okAt:0, err:'', loading:null };
+
+function bdSet(){ try { return JSON.parse(localStorage.getItem(BD_KEY)||'{}') || {}; } catch(e){ return {}; } }
+
+function bdLoad(){
+  if (bd.loading) return bd.loading;
+  bd.loading = (async ()=>{
+    try{
+      const D = nowSlot().date;
+      const [h, day] = await Promise.all([call('tbGetHome', 'core'), call('tbGetDay', D)]);
+      bd.rec3 = h.rec3 || []; bd.sched = h.sched || null; bd.day = day; bd.date = D; bd.okAt = Date.now(); bd.err = '';
+    }catch(e){ bd.err = String((e && e.message) || e); }
+    bd.loading = null;
+    bdRender();
+  })();
+  return bd.loading;
+}
+
+// 記録の行：きょうは tbGetDay の内容、前の日はホームの直近3日分
+function bdRows(){
+  const today = (bd.day && bd.day.rows) || {};
+  return (bd.rec3||[]).filter(r=>r.date !== bd.date)
+    .concat(SLOTS.filter(s=>today[s]).map(s=>Object.assign({}, today[s], { date:bd.date, slot:s })));
+}
+
+const bdDose = s => { const m = String(s||'').normalize('NFKC').match(/\d+(?:\.\d+)?\s*(?:mg|μg)/); return m ? m[0].replace(/\s/g,'').replace(/\.0mg/,'mg') : ''; };
+
+// 薬ごとの飲んだ記録 { dn:記録の日（朝5時区切り）, slot, at:分（時刻がなければ null）, dose }
+function bdEntries(){
+  const out = {}; BD_MEDS.forEach(n=> out[n] = []);
+  const lenDays = {};
+  const add = (name, dn, slot, time, dose)=>{
+    const m = String(time||'').match(/^(\d{1,2})[:：](\d{2})/);
+    out[name].push({ dn, slot, at: m ? mdAt(dn, slot, +m[1], +m[2]) : null, dose: dose || '' });
+  };
+  bdRows().forEach(r=>{
+    const dn = mdDayN(r.date); if (dn === null) return;
+    const len = String(r.lenvima||'');
+    const ld = lenDays[dn] || (lenDays[dn] = { taken:'', timed:false });
+    if (len.indexOf('服用') === 0) ld.taken = len;
+    if (/^\d{1,2}:\d{2}/.test(String(r.time||'')) && len.indexOf('休薬') !== 0){ ld.timed = true; add('レンビマ', dn, r.slot, r.time, bdDose(len)); }
+    if (r.amlo) add('アムロジピン', dn, r.slot, medTimeOf('amlo', r.memo), bdDose(r.amlo));
+    if (r.enala) add('エナラプリル', dn, r.slot, medTimeOf('enala', r.memo), bdDose(r.enala));
+    const seen = new Set(); let oki = 0;
+    String(r.memo||'').split('　').map(s=>s.trim()).filter(Boolean).forEach(tk=>{
+      if (/^【体調】|^起床|ひとこと|降圧剤見送り/.test(tk) || /^[（(]\d{1,2}[:：]\d{2}[）)]/.test(tk)) return;
+      const app = tk.match(/^(\d{1,2}:\d{2}|朝|昼|夜) (.*)$/);
+      if (app){   // アプリで押した記録「15:30 オキノーム5mg」
+        const nm = app[2].split(/[（(]/)[0];
+        splitOutsideParen(nm).forEach(pc=> BD_MEMO.forEach(n=>{
+          if (medNorm(pc).indexOf(n) < 0) return;
+          add(n, dn, r.slot, app[1], bdDose(pc)); seen.add(n); if (n === 'オキノーム') oki++;
+        }));
+        return;
+      }
+      splitOutsideParen(tk).forEach(pc=>{   // スプシに手で書いた記録
+        if (/[。？！?!]/.test(pc)) return;
+        BD_MEMO.forEach(n=>{
+          if (medNorm(pc).indexOf(n) < 0 || seen.has(n)) return;
+          const t = pc.match(/\d{1,2}[:：]\d{2}/);
+          add(n, dn, r.slot, t ? t[0] : '', bdDose(pc)); seen.add(n); if (n === 'オキノーム') oki++;
+        });
+      });
+    });
+    // 回数（Q列）だけあって時刻の文字がないオキノーム
+    for (let i = oki; i < (Number(r.tonpuku)||0); i++) add('オキノーム', dn, r.slot, '', '');
+  });
+  Object.keys(lenDays).forEach(dn=>{ const d = lenDays[dn]; if (d.taken && !d.timed) add('レンビマ', +dn, '朝', '', bdDose(d.taken)); });
+  return out;
+}
+
+function bdNow(){ const d = new Date(); return mdDayN(fmtDate(d)) * 1440 + d.getHours()*60 + d.getMinutes(); }
+function bdWhen(at, now){
+  const day = Math.floor(at/1440), t0 = Math.floor(now/1440), m = at % 1440;
+  const hm = Math.floor(m/60) + ':' + pad(m%60);
+  if (day === t0) return hm;
+  if (day === t0 - 1) return 'きのう ' + hm;
+  if (day === t0 + 1) return 'あした ' + hm;
+  const d = new Date(day * 86400000); return (d.getUTCMonth()+1) + '/' + d.getUTCDate() + ' ' + hm;
+}
+
+// 1つの薬の状態を決める
+function bdState(name, list, set, now){
+  const today = mdDayN(nowSlot().date);
+  const ivl = (Number(set.h)||0)*60 + (Number(set.m)||0), max = Number(set.max)||0;
+  const timed = list.filter(e=>e.at !== null);
+  const past = timed.filter(e=>e.at <= now + 5).sort((a,b)=>a.at-b.at);
+  const last = past[past.length-1] || null;
+  const count = list.filter(e=>e.dn === today).length;
+  const untimed = list.some(e=>e.at === null && (e.dn === today || e.dn > (last ? last.dn : -1)));
+  const rest = name === 'レンビマ' && SLOTS.some(s=> String(((bd.day.rows||{})[s]||{}).lenvima||'').indexOf('休薬') === 0);
+  const s = { last, count, max, ivl, untimed };
+  const put = (cls, a, b)=>Object.assign(s, { cls, a, b: b||'' });
+  if (Date.now() - bd.okAt > BD_STALE) return put('none', '記録が古いです', '更新してから確かめて');
+  if (timed.length > past.length) return put('none', '先の時刻の記録があります', '時刻を確かめて');
+  if (untimed) return put('none', '時刻のない記録があります', '飲んだ時刻を確かめて');
+  if (rest && !count) return put('done', 'きょうは休薬');
+  if (max && count >= max) return put('done', '✓ きょうの回数まで', '飲みました');
+  if (!list.length) return put('none', '3日以内の記録が', 'ありません');
+  if (ivl && last && now - last.at < ivl) return put('wait', 'まだ空けます', bdWhen(last.at + ivl, now) + ' から');
+  if (ivl && last) return put('ok', '時間は', '空きました');
+  if (count && name !== 'オキノーム') return put('done', '✓ きょうは', '飲みました');
+  return put('plain', '空ける時間は', '未設定です');
+}
+
+function bdRender(){
+  if (view !== 'board') return;
+  const d = new Date();
+  $('bdClock').textContent = d.getHours() + ':' + pad(d.getMinutes());
+  const u = bd.okAt ? new Date(bd.okAt) : null;
+  const old = !u || Date.now() - bd.okAt > BD_STALE;
+  $('bdUpd').textContent = u ? '記録の更新 ' + u.getHours() + ':' + pad(u.getMinutes()) : '読み込み中…';
+  $('bdErr').style.display = bd.err ? '' : 'none';
+  $('bdErr').textContent = bd.err ? '記録を読み直せませんでした（' + bd.err + '）' + (old ? '。下の表示を信じないでください。' : '') : '';
+  if (!bd.day) return;
+  if (bd.date !== nowSlot().date){ bdLoad(); return; }   // 朝5時をまたいだら読み直す
+  const E = bdEntries(), SET = bdSet(), now = bdNow();
+  const bp = SLOTS.map(s=>(bd.day.rows||{})[s]||{}).filter(r=>r.sys && r.dia).pop();
+  $('bdGrid').innerHTML = BD_MEDS.map((n,i)=>{
+    const set = SET[n] || {}, s = bdState(n, E[n], set, now);
+    const ivl = s.ivl ? mdDurTx(s.ivl) : '未設定';
+    const isBp = BD_NOTE[n] === '血圧の薬';
+    const btns = n === 'オキノーム'
+      ? '<button class="bdMain" data-take="'+i+'" data-dose="2.5mg">2.5mg 飲んだ</button><button class="bdMain" data-take="'+i+'" data-dose="5mg">5mg 飲んだ</button>'
+      : '<button class="bdMain" data-take="'+i+'">飲んだ</button>';
+    return '<div class="bdCard ' + s.cls + '"><div class="bdName">' + n + '<small>' + (BD_NOTE[n]||'') + '</small></div>'
+      + '<div class="bdState"><span>' + esc(s.a) + '</span> <span>' + esc(s.b) + '</span></div>'
+      + '<div class="bdRow"><span>前回 ' + (s.last ? bdWhen(s.last.at, now) + (s.last.dose ? '<small>　' + esc(s.last.dose) + '</small>' : '') : '―') + '</span><span>経過 <b>' + (s.last ? mdDurTx(Math.max(0, now - s.last.at)) : '―') + '</b></span></div>'
+      + '<div class="bdRow"><span>空ける時間 ' + ivl + '</span><span>きょう <b>' + s.count + '回</b>' + (s.max ? '／' + s.max + '回まで' : '') + '</span></div>'
+      + (isBp ? '<div class="bdRow"><span>きょうの血圧</span><span><b>' + (bp ? esc(bp.sys) + ' / ' + esc(bp.dia) : '―') + '</b></span></div>' : '')
+      + '<div class="bdBtns">' + btns + '<button data-fix="'+i+'">直す</button></div></div>';
+  }).join('');
+}
+
+// 量：ボタンの指定 → 画面の下の設定 → いちばん新しい記録
+function bdDoseFor(name, list){
+  const set = bdSet()[name] || {};
+  if (set.dose) return bdDose(set.dose) || set.dose;
+  const e = list.filter(x=>x.dose).sort((a,b)=>(a.at===null?a.dn*1440:a.at)-(b.at===null?b.dn*1440:b.at)).pop();
+  if (e) return e.dose;
+  const L = (bd.day && bd.day.last) || {};
+  return bdDose(name === 'レンビマ' ? L.lenvimaDose : name === 'アムロジピン' ? L.amlo : name === 'エナラプリル' ? L.enala : '');
+}
+
+async function bdTake(i, btnDose){
+  const name = BD_MEDS[i];
+  busy(true, '記録を確かめています…');
+  await bdLoad();
+  busy(false);
+  if (bd.err){ alert('記録を読み直せないので、ここでは記録しませんでした。\n' + bd.err); return; }
+  const list = bdEntries()[name], dose = btnDose || bdDoseFor(name, list);
+  if (!dose && (name === 'レンビマ' || name === 'アムロジピン' || name === 'エナラプリル')){ alert(name + 'の量が分かりません。画面の下の設定で「量」を入れてください。'); return; }
+  const t = await promptTime(name + (dose ? ' ' + dose : '') + ' を飲んだ時刻', nowHHMM(), { sub:'今の時刻が入っています。違うときは直してください', noneLabel:'やめる', cancelVal:'' });
+  if (!t) return;
+  const [h, m] = t.split(':').map(Number), mins = h*60 + m + (h < 5 ? 1440 : 0);
+  if (mins > schNowMin() + 5){ alert('まだ来ていない時刻は記録できません。\nきのうの分は「記録」タブで入れてください。'); return; }
+  const D = bd.date, slot = h < 5 ? '夜' : (h < 12 ? '朝' : (h < 18 ? '昼' : '夜'));
+  const today = mdDayN(D), at = today*1440 + mins, set = bdSet()[name] || {};
+  const ivl = (Number(set.h)||0)*60 + (Number(set.m)||0), max = Number(set.max)||0;
+  const warn = [];
+  const near = ivl ? list.filter(e=>e.at !== null && Math.abs(at - e.at) < ivl).sort((a,b)=>a.at-b.at).pop() : null;
+  if (near) warn.push(bdWhen(near.at, bdNow()) + ' の記録から ' + mdDurTx(Math.abs(at - near.at)) + ' しか空いていません（指示は ' + mdDurTx(ivl) + '）。');
+  const count = list.filter(e=>e.dn === today).length;
+  if (max && count >= max) warn.push('きょうはもう ' + count + '回 記録があります（指示は ' + max + '回まで）。');
+  if (list.some(e=>e.at === null && e.dn === today)) warn.push('きょう、時刻のない記録があります。二度飲みでないか確かめてください。');
+  const row = ((bd.day.rows||{})[slot]) || {};
+  if (name === 'レンビマ' && list.some(e=>e.dn === today && e.at !== null)) warn.push('レンビマはきょうの記録があります。続けると、その時刻を書き直します。');
+  if ((name === 'アムロジピン' && row.amlo) || (name === 'エナラプリル' && row.enala)) warn.push(slot + 'の欄には、もう記録があります。');
+  if (name === 'レンビマ' && SLOTS.some(s=>String(((bd.day.rows||{})[s]||{}).lenvima||'').indexOf('休薬') === 0)) warn.push('きょうは「休薬」になっています。');
+  if (warn.length && !confirm(warn.join('\n\n') + '\n\nそれでも記録しますか？')) return;
+
+  const after = r=>{ if (cur.date === D){ const had = dirty(); data = r; if (!had) loadForm(); renderAll(); } home = null; };
+  busy(true);
+  try{
+    let undo;
+    if (name === 'レンビマ'){
+      const before = {}; SLOTS.forEach(s=>{ const r = bd.day.rows[s]; if (r) before[s] = { lenvima:r.lenvima, time:r.time }; });
+      after(await call('tbTakeLenvima', D, slot, '服用(' + dose + ')', t));
+      undo = ()=>call('tbUndoLenvima', D, before);
+    } else if (name === 'アムロジピン' || name === 'エナラプリル'){
+      const k = name === 'アムロジピン' ? 'amlo' : 'enala', prev = row[k] || '', tok = medTok(k, t);
+      const f = { memo: tok }; f[k] = '服用（' + (/\./.test(dose) ? dose : dose.replace('mg', '.0mg')) + '）';
+      after(await call('tbSave', D, slot, f));
+      undo = async ()=>{ const b = {}; b[k] = prev; await call('tbSave', D, slot, b); return call('tbTonpuku', D, slot, 0, '', tok); };
+    } else {
+      const d = name === 'オキノーム' ? 1 : 0, tok = t + ' ' + name + dose;
+      after(await call('tbTonpuku', D, slot, d, tok, ''));
+      undo = ()=>call('tbTonpuku', D, slot, -d, '', tok);
+    }
+    toast(name + ' ' + t + ' を記録しました', async ()=>{ busy(true);
+      try{ after(await undo()); }catch(e){ showErr('取り消せませんでした：' + (e.message||e)); }
+      await bdLoad(); busy(false); });
+  }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
+  if (bd.loading) await bd.loading;
+  await bdLoad();
+  busy(false);
+}
+
+function bdRenderSet(){
+  const SET = bdSet();
+  $('bdSetBody').innerHTML = BD_MEDS.map((n,i)=>{ const v = SET[n] || {};
+    const inp = (k, w)=>'<input data-i="'+i+'" data-k="'+k+'" value="'+esc(v[k]||'')+'" inputmode="decimal" style="width:'+w+'">';
+    return '<div class="bdSetRow"><b>'+n+'</b><span>空ける '+inp('h','3em')+'時間 '+inp('m','3em')+'分</span><span>1日 '+inp('max','3em')+'回まで</span>'
+      + (n === 'オキノーム' ? '' : '<span>量 '+inp('dose','5em')+'</span>') + '</div>'; }).join('');
+}
+function bdSaveSet(){
+  const o = {};
+  for (const el of $('bdSetBody').querySelectorAll('input')){
+    const n = BD_MEDS[+el.dataset.i], k = el.dataset.k;
+    let v = el.value.normalize('NFKC').trim();
+    if (v && k !== 'dose' && !/^\d+$/.test(v)){ alert(n + ' の時間・回数は、数字だけで入れてください'); return; }
+    if (v && k === 'dose' && /^\d+(\.\d+)?$/.test(v)) v += 'mg';
+    if (v) (o[n] || (o[n] = {}))[k] = v;
+  }
+  try { localStorage.setItem(BD_KEY, JSON.stringify(o)); } catch(e){ alert('この端末に保存できませんでした'); return; }
+  bdRenderSet(); bdRender();
+  toast('この端末に保存しました');
+}
+
+function bdOpen(){
+  showView('board', true);
+  history.replaceState(null, '', location.pathname + '#board');
+  bdRenderSet(); bdRender(); bdLoad();
+}
+
+$('bdOpenBtn').onclick = bdOpen;
+$('bdBack').onclick = ()=>{ history.replaceState(null, '', location.pathname); showView('home'); };
+$('bdSetSave').onclick = bdSaveSet;
+$('bdReload').onclick = ()=> bdLoad();
+$('bdGrid').addEventListener('click', ev=>{
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.take !== undefined) bdTake(+b.dataset.take, b.dataset.dose);
+  else if (b.dataset.fix !== undefined){
+    const list = bdEntries()[BD_MEDS[+b.dataset.fix]].filter(e=>e.at !== null).sort((a,b)=>a.at-b.at), e = list[list.length-1];
+    history.replaceState(null, '', location.pathname);
+    showView('rec');
+    if (e) switchTo(mdDayStr(e.dn), e.slot);
+  }
+});
+setInterval(()=>{ if (view === 'board') bdRender(); }, 15000);
+setInterval(()=>{ if (view === 'board' && document.visibilityState === 'visible') bdLoad(); }, BD_RELOAD);
+document.addEventListener('visibilitychange', ()=>{ if (view === 'board' && document.visibilityState === 'visible'){ bdRender(); bdLoad(); } });
+if (location.hash === '#board') bdOpen();
