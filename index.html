@@ -207,10 +207,9 @@
   .sign.crit{background:#f6d6cf;color:#8a1f0e;border-color:#b3261e}
   .sign.crit .big{display:inline-block;background:#fff6d6;border-radius:10px;padding:2px 12px}
   .sign .advice{font-size:17px;font-weight:600;line-height:1.65;margin-top:12px;text-wrap:pretty}
-  .sign .pillBox{display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding:9px 12px;background:rgba(255,255,255,.6);border-radius:12px;font-size:15px;line-height:1.55;font-weight:600;text-wrap:pretty}
-  .sign .pillBox.col{flex-direction:column;gap:3px}   /* 「降圧剤」の札の下の行に、記録の文を1行で出す（v213） */
-  .sign .pillBox.col>span:last-child{font-size:14px}   /* v229：飲んだ時刻が2つ以上で右にはみ出たので、折り返す（（ ）の中は1かたまり） */
-  .sign .pillTag{flex:0 0 auto;margin-top:2px;padding:1px 9px;border:1px solid currentColor;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5}
+  .sign .pillBox{display:flex;align-items:flex-start;gap:8px;margin-top:8px;padding:4px 10px;background:rgba(255,255,255,.6);border-radius:10px;font-size:14px;line-height:1.5;font-weight:600;text-wrap:pretty}   /* v254：札と文を1行にして小さく */
+  .sign .pillBox>span:last-child{min-width:0}   /* 飲んだ時刻が2つ以上でも右にはみ出さず、折り返す */
+  .sign .pillTag{flex:0 0 auto;margin-top:1px;padding:1px 9px;border:1px solid currentColor;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5}
   .sign .signFoot{margin-top:6px;padding-top:8px;border-top:1px solid rgba(0,0,0,.12)}
   .sign .goalLine{font-size:15px;font-weight:600;margin-top:8px}
   .sign .sosBanner{margin-top:10px;padding:9px 12px;border-radius:12px;background:#fbe9e4;color:#8a1f0e;font-size:15px;font-weight:700;line-height:1.6;white-space:nowrap}
@@ -244,6 +243,8 @@
   .calMsg{font-size:13px;margin-top:4px}
   #view-home .card summary{font-size:17px;color:var(--sub);font-weight:700;letter-spacing:.05em;background:#eaf4fb;border-radius:10px;padding:6px 10px;cursor:pointer}
   #view-home .card h2.oneLine{font-size:14px;letter-spacing:0;white-space:nowrap}
+  #view-home .card #homeFoodBox>summary{font-size:14px;letter-spacing:0;white-space:nowrap}   /* v254：おすすめの食べもの・飲みものは畳んでおく */
+  #homeFoodBox[open]>summary{margin-bottom:12px}
   #homeEmg[open] summary{margin-bottom:8px}
   #view-home #homeEmg summary{font-size:17px;font-weight:700;color:var(--warn);letter-spacing:0;white-space:nowrap;padding:6px 10px;background:#fff3c4!important}
   .card:has(#homeEmg){background:var(--warn-soft);border:2px solid var(--warn)}
@@ -753,10 +754,12 @@
   </section>
 
   <section class="card">
-    <h2 class="oneLine">きょうのおすすめの食べもの・飲みもの</h2>
-    <div class="tip" id="homeTip">—</div>
-    <div class="tip" id="homeDrink" style="display:none;margin-top:8px">—</div>
-    <div class="note"><span class="ph">※一般的な目安（仮）。</span><br><span class="ph">　一覧はスプシの資料_食事・運動タブ。</span><br><span class="ph">　迷ったら主治医・薬剤師に確認。</span></div>
+    <details id="homeFoodBox">
+      <summary>きょうのおすすめの食べもの・飲みもの</summary>
+      <div class="tip" id="homeTip">—</div>
+      <div class="tip" id="homeDrink" style="display:none;margin-top:8px">—</div>
+      <div class="note"><span class="ph">※一般的な目安（仮）。</span><br><span class="ph">　一覧はスプシの資料_食事・運動タブ。</span><br><span class="ph">　迷ったら主治医・薬剤師に確認。</span></div>
+    </details>
   </section>
 
   <section class="card">
@@ -3446,7 +3449,7 @@ function renderHome(){
     }catch(e){}
     // 降圧剤の目安（色とは別の1行。上の血圧で見る）
     // 2026-12-07 v162：先頭に「降圧剤」の札を付け、文は札のあとに続ける（札＋文の2つに分けて表示）
-    const pill = (L.lo && lvl) ? (sysN <= L.lo ? '見送りの目安（今の上の血圧 '+sysN+'）' : sysN < L.th ? '迷う帯（今の上の血圧 '+sysN+'）\n少したって測り直し' : (tkn ? 'きょうは飲んだ記録があります（'+tkn+'）' : '飲む目安（今の上の血圧 '+sysN+'）')) : '';
+    const pill = (L.lo && lvl) ? (sysN <= L.lo ? '見送りの目安（今の上の血圧 '+sysN+'）' : sysN < L.th ? '迷う帯（今の上の血圧 '+sysN+'）\n少したって測り直し' : (tkn ? 'きょう飲んだ（'+tkn+'）' : '飲む目安（今の上の血圧 '+sysN+'）')) : '';
     // 比べる2行：本来（レンビマ前）110/70前後（決め打ち。差は10きざみ）／ふだん（直近4週の平均。差は1きざみ）
     const sgn = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
     const r10 = n => Math.round(n/10)*10;
@@ -3487,7 +3490,7 @@ function renderHome(){
     const sosBtnHtml = '<button type="button" id="signSos" style="margin-top:6px;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid #8a1f0e;background:#fff;color:#8a1f0e;font-weight:700;font-size:16px">困ったとき（救急サイン）を見る</button>';
     const sosBanner = (lvl > 0 && lvl < 5 && topRow && topRow.v === 5)
       ? '<div class="sosBanner">きょう「すぐ相談」の回あり（'+todayRows.filter(x=>x.v === 5).map(x=>esc(x.s)).join('・')+'）<br>'+sosBtnHtml+'</div>' : '';
-    const pillHtml = pill ? '<div class="pillBox'+(/^きょうは飲んだ/.test(pill) ? ' col' : '')+'"><span class="pillTag">降圧剤</span><span>'+esc(pill).replace(/（([^）]*)）/g,'<span class="ph">（$1）</span>').replace(/\n/g,'<br>').replace('きょうは飲んだ記録があります','<span style="white-space:nowrap">きょうは飲んだ記録があります</span>')+'</span></div>' : '';
+    const pillHtml = pill ? '<div class="pillBox"><span class="pillTag">降圧剤</span><span>'+esc(pill).replace(/（([^）]*)）/g,'<span class="ph">（$1）</span>').replace(/\n/g,'<br>')+'</span></div>' : '';
     sg.innerHTML = '<div class="signTop"><div class="big">'+(lvl ? '判定：'+word : word)+'</div>'+(face ? '<div class="face">'+face+'</div>' : '')+'</div>'
       + '<div class="advice" style="margin-top:6px">'+more+'</div>'
       + sosBanner
