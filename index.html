@@ -695,23 +695,31 @@
   .bdGrid{display:grid;grid-template-columns:1fr;gap:10px}
   @media (min-width:640px){ .bdGrid{grid-template-columns:repeat(2,1fr)} }
   @media (min-width:960px){ .bdGrid{grid-template-columns:repeat(3,1fr)} }
-  .bdCard{background:var(--card);border:4px solid var(--line);border-radius:16px;padding:8px 12px;display:flex;flex-direction:column;gap:3px}
+  .bdCard{background:var(--card);border:4px solid var(--line);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
   .bdCard.wait{border-color:#e07b00;background:#fff6ea}
   .bdCard.ok{border-color:#2e8b4f;background:#f0faf3}
   .bdCard.done{border-color:#aaa;background:#f2f2f2}
   .bdCard.none{border-style:dashed;border-color:#999}
-  .bdName{display:flex;justify-content:space-between;align-items:center;font-size:21px;font-weight:700}
-  .bdName small{font-size:12px;font-weight:400;color:var(--sub)}
-  .bdState{font-size:23px;font-weight:700;line-height:1.3;min-height:2.6em;display:flex;flex-direction:column}
+  .bdName{display:flex;justify-content:space-between;align-items:center;font-size:24px;font-weight:700}
+  .bdName small{font-size:14px;font-weight:400;color:var(--sub)}
+  .bdState{display:flex;flex-wrap:wrap;column-gap:.4em;font-size:22px;font-weight:700;line-height:1.35}
   .bdCard.wait .bdState{color:#a85a00} .bdCard.ok .bdState{color:#1f6b3a} .bdCard.done .bdState,.bdCard.none .bdState{color:#555}
-  .bdRow{display:flex;justify-content:space-between;gap:8px;font-size:15px;border-top:1px solid var(--line);padding-top:2px}
-  .bdRow b{font-size:18px}
-  .bdBtns{display:flex;gap:8px;margin-top:auto;padding-top:4px}
-  .bdBtns button{font:inherit;font-size:16px;border:2px solid #888;border-radius:10px;background:#fff;color:#222;padding:8px 10px}
-  .bdBtns button.bdMain{flex:1;font-weight:700}
-  .bdWarn{margin-top:10px;background:#fdecec;border:2px solid #c0392b;border-radius:12px;padding:6px 12px;font-size:14px}
-  .bdLegend{margin:6px 0;font-size:12px;color:var(--sub);text-align:center}
-  .bdSetBox{background:var(--card);border-radius:12px;padding:10px 12px}
+  .bdEl{display:flex;align-items:baseline;gap:10px;margin:2px 0 4px}
+  .bdEl small{font-size:16px;color:var(--sub)} .bdEl b{font-size:34px;line-height:1.2}
+  .bdRow{display:grid;grid-template-columns:104px 1fr;align-items:baseline;gap:4px;border-top:1px solid var(--line);padding:5px 0 1px}
+  .bdRow span{font-size:16px;color:var(--sub)} .bdRow b{font-size:19px}
+  .bdBtns{display:flex;gap:8px;margin-top:auto;padding-top:6px}
+  .bdBtns button{font:inherit;font-size:18px;line-height:1.25;white-space:nowrap;min-height:58px;border:2px solid #888;border-radius:12px;background:#fff;color:#222;padding:6px 14px}
+  .bdBtns button.bdMain{flex:1;font-weight:700;padding:6px 4px}
+  .bdBtns button.bdMain small{display:block;font-size:14px;font-weight:400}
+  .bdWarn{margin-top:12px;background:#fdecec;border:2px solid #c0392b;border-radius:12px;padding:10px 14px;font-size:17px;line-height:1.7}
+  .bdWarn b{display:block;font-size:21px;color:#a02a1e}
+  .bdWarn span,.bdLegend span{display:inline-block}
+  .bdWarn p{margin:8px 0 0;font-size:15px;line-height:1.6}
+  .bdLegend{margin:10px 0;font-size:15px;display:flex;flex-wrap:wrap;gap:6px 14px}
+  .bdLegend i{display:inline-block;width:16px;height:16px;border:3px solid;border-radius:5px;margin-right:5px;vertical-align:-3px}
+  .bdSetBox{background:var(--card);border-radius:12px;padding:14px 12px;font-size:17px;font-weight:700}
+  .bdSetBox[open]{font-weight:400}
   .bdSetRow{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
   .bdSetRow b{min-width:8em} .bdSetRow input{font:inherit;padding:4px;border:1px solid var(--line);border-radius:8px}
 </style>
@@ -815,9 +823,10 @@
   <div class="bdHead"><button class="pillBtn" id="bdBack">‹ ホーム</button><h2>💊 服薬ボード</h2><div><span id="bdClock"></span><small id="bdUpd"></small> <button class="pillBtn" id="bdReload">更新</button></div></div>
   <div class="bdErr" id="bdErr" style="display:none"></div>
   <div class="bdGrid" id="bdGrid"></div>
-  <div class="bdWarn"><b>すぐ119番：</b>呼びかけても起きにくい・呼吸がゆっくり<br>（オキシコドン・オキノームとプレガバリンは、重なると眠気や呼吸が弱くなることがあります）</div>
-  <div class="bdLegend">オレンジ＝まだ空ける／緑＝時間は空いた／灰色＝きょうはここまで／点線＝確かめて<br>「きょう」は朝5時から次の朝5時まで</div>
-  <details class="bdSetBox"><summary>⚙ 空ける時間・1日の回数（先生の指示を入れる）</summary>
+  <div class="bdWarn"><b>すぐ119番</b>・呼びかけても起きにくい<br>・呼吸がゆっくり
+    <p><span>オキシコドン・オキノームと</span><span>プレガバリンが重なると、</span><span>眠気や呼吸が弱くなることがあります</span></p></div>
+  <div class="bdLegend"><span><i style="border-color:#e07b00"></i>まだ空ける</span><span><i style="border-color:#2e8b4f"></i>時間は空いた</span><span><i style="border-color:#aaa"></i>きょうはここまで</span><span><i style="border-color:#999;border-style:dashed"></i>確かめて</span><span>「きょう」は朝5時から次の朝5時まで</span></div>
+  <details class="bdSetBox"><summary>⚙ 空ける時間と回数を入れる</summary>
     <div class="setHelp">薬の袋・お薬手帳・先生の指示のとおりに入れてください。<br>空欄の薬は「未設定」と出ます。この端末だけに保存します。</div>
     <div id="bdSetBody"></div>
     <button class="goBtn" id="bdSetSave">保存する</button>

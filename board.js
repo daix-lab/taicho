@@ -129,13 +129,16 @@ function bdRender(){
     const ivl = s.ivl ? mdDurTx(s.ivl) : '未設定';
     const isBp = BD_NOTE[n] === '血圧の薬';
     const btns = n === 'オキノーム'
-      ? '<button class="bdMain" data-take="'+i+'" data-dose="2.5mg">2.5mg 飲んだ</button><button class="bdMain" data-take="'+i+'" data-dose="5mg">5mg 飲んだ</button>'
+      ? '<button class="bdMain" data-take="'+i+'" data-dose="2.5mg">2.5mg<small>飲んだ</small></button><button class="bdMain" data-take="'+i+'" data-dose="5mg">5mg<small>飲んだ</small></button>'
       : '<button class="bdMain" data-take="'+i+'">飲んだ</button>';
+    const kv = (k, v)=>'<div class="bdRow"><span>' + k + '</span><b>' + v + '</b></div>';
     return '<div class="bdCard ' + s.cls + '"><div class="bdName">' + n + '<small>' + (BD_NOTE[n]||'') + '</small></div>'
-      + '<div class="bdState"><span>' + esc(s.a) + '</span> <span>' + esc(s.b) + '</span></div>'
-      + '<div class="bdRow"><span>前回 ' + (s.last ? bdWhen(s.last.at, now) + (s.last.dose ? '<small>　' + esc(s.last.dose) + '</small>' : '') : '―') + '</span><span>経過 <b>' + (s.last ? mdDurTx(Math.max(0, now - s.last.at)) : '―') + '</b></span></div>'
-      + '<div class="bdRow"><span>空ける時間 ' + ivl + '</span><span>きょう <b>' + s.count + '回</b>' + (s.max ? '／' + s.max + '回まで' : '') + '</span></div>'
-      + (isBp ? '<div class="bdRow"><span>きょうの血圧</span><span><b>' + (bp ? esc(bp.sys) + ' / ' + esc(bp.dia) : '―') + '</b></span></div>' : '')
+      + (s.cls === 'plain' ? '' : '<div class="bdState"><span>' + esc(s.a) + '</span><span>' + esc(s.b) + '</span></div>')
+      + '<div class="bdEl"><small>前回から</small><b>' + (s.last ? mdDurTx(Math.max(0, now - s.last.at)) : '―') + '</b></div>'
+      + kv('前回', s.last ? bdWhen(s.last.at, now) + (s.last.dose ? ' <span style="display:inline-block;margin-left:.4em;color:var(--ink);font-size:inherit">' + esc(s.last.dose) + '</span>' : '') : '―')
+      + kv('きょう', s.count + '回' + (s.max ? '（' + s.max + '回まで）' : ''))
+      + kv('空ける時間', ivl)
+      + (isBp ? kv('きょうの血圧', bp ? esc(bp.sys) + ' / ' + esc(bp.dia) : '―') : '')
       + '<div class="bdBtns">' + btns + '<button data-fix="'+i+'">直す</button></div></div>';
   }).join('');
 }
