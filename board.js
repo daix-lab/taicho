@@ -157,7 +157,7 @@ async function bdTake(i, btnDose){
   busy(false);
   if (bd.err){ alert('記録を読み直せないので、ここでは記録しませんでした。\n' + bd.err); return; }
   const list = bdEntries()[name], dose = btnDose || bdDoseFor(name, list);
-  if (!dose && (name === 'レンビマ' || name === 'アムロジピン' || name === 'エナラプリル')){ alert(name + 'の量が分かりません。画面の下の設定で「量」を入れてください。'); return; }
+  if (!dose && (name === 'レンビマ' || name === 'アムロジピン' || name === 'エナラプリル')){ alert(name + 'の量が分かりません。画面の下の設定で「1回の量」を入れてください。'); return; }
   const t = await promptTime(name + (dose ? ' ' + dose : '') + ' を飲んだ時刻', nowHHMM(), { sub:'今の時刻が入っています。違うときは直してください', noneLabel:'やめる', cancelVal:'' });
   if (!t) return;
   const [h, m] = t.split(':').map(Number), mins = h*60 + m + (h < 5 ? 1440 : 0);
@@ -209,7 +209,7 @@ function bdRenderSet(){
   $('bdSetBody').innerHTML = BD_MEDS.map((n,i)=>{ const v = SET[n] || {};
     const inp = (k, w)=>'<input data-i="'+i+'" data-k="'+k+'" value="'+esc(v[k]||'')+'" inputmode="decimal" style="width:'+w+'">';
     return '<div class="bdSetRow"><b>'+n+'</b><span>空ける '+inp('h','3em')+'時間 '+inp('m','3em')+'分</span><span>1日 '+inp('max','3em')+'回まで</span>'
-      + (n === 'オキノーム' ? '' : '<span>量 '+inp('dose','5em')+'</span>') + '</div>'; }).join('');
+      + (n === 'オキノーム' ? '' : '<span>1回の量 '+inp('dose','5em')+'</span>') + '</div>'; }).join('');
 }
 function bdSaveSet(){
   const o = {};
