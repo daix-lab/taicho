@@ -477,7 +477,11 @@
   .briefSub{font-size:15px;font-weight:700;margin:16px 0 4px;color:var(--ink)}
   .briefSub small{font-size:12px;font-weight:400;color:var(--sub);margin-left:4px}
   .mmList li{display:block}
-  .mmHosp{background:#eaf4fb;border-radius:10px;padding:8px 12px;font-size:15px;font-weight:700;color:#24527a;margin:4px 0 6px}
+  .mmHosp{background:#eaf4fb;border-left:5px solid #24527a;border-radius:10px;padding:10px 14px;margin:6px 0 8px;color:#1f1f1f;line-height:1.6}
+  .mmHosp .hl{font-size:13px;color:#24527a;font-weight:700}
+  .mmHosp .hn{font-size:18px;font-weight:700}
+  .mmHosp .hn span{display:inline-block}
+  .mmHosp .hd{display:inline-block;margin-top:4px;background:#24527a;color:#fff;border-radius:999px;padding:1px 12px;font-size:14px;font-weight:700}
   .mmList li.mmItem{background:#fff;border:1.5px solid #f0d9c8;border-radius:14px;padding:12px 12px 10px;margin-top:10px}
   .mmList li.mmItem.star{border-left:6px solid var(--warn)}
   .mmItem .mmNo{display:inline-block;min-width:1.7em;height:1.7em;line-height:1.7em;text-align:center;border-radius:50%;background:var(--warn);color:#fff;font-size:14px;font-weight:800;margin-right:8px;vertical-align:1px}
@@ -964,7 +968,7 @@
 
   <section class="card brief" id="brief">
     <h2>ドクターに必ず伝えること</h2>
-    <div class="mmHosp">🏥 かかりつけ病院：埼玉医科大学国際医療センター　主治医</div>
+    <div class="mmHosp"><div class="hl">🏥 かかりつけ病院</div><div class="hn"><span>埼玉医科大学</span><span>国際医療センター</span></div><div class="hd">主治医</div></div>
     <ul class="list mmList" id="mmList"><li>読み込み中…</li></ul>
 
     <div class="briefSub">処方をお願いしたい薬<small>（お薬の残りから自動）</small></div>
