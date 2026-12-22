@@ -5,7 +5,7 @@ const BD_MEDS = ['オキノーム','オキシコドン','レンビマ','アム�
 const BD_NOTE = { 'オキノーム':'頓服', 'アムロジピン':'血圧の薬', 'エナラプリル':'血圧の薬' };
 const BD_MEMO = ['オキノーム','オキシコドン','プレガバリン'];   // 備考の文字から読む薬
 const BD_KEY = 'tbBoardSet';
-const BD_RELOAD = 120000, BD_STALE = 360000;   // 2分ごとに読み直す。6分読めていなければ「確かめて」にする
+const BD_RELOAD = 60000, BD_STALE = 360000;   // 1分ごとに自動で読み直す。6分読めていなければ「確かめて」にする
 let bd = { rec3:[], sched:null, day:null, date:'', okAt:0, err:'', loading:null };
 
 function bdSet(){ try { return JSON.parse(localStorage.getItem(BD_KEY)||'{}') || {}; } catch(e){ return {}; } }
@@ -117,7 +117,7 @@ function bdRender(){
   $('bdClock').textContent = d.getHours() + ':' + pad(d.getMinutes());
   const u = bd.okAt ? new Date(bd.okAt) : null;
   const old = !u || Date.now() - bd.okAt > BD_STALE;
-  $('bdUpd').textContent = u ? '記録の更新 ' + u.getHours() + ':' + pad(u.getMinutes()) : '読み込み中…';
+  $('bdUpd').textContent = u ? '自動で更新 ' + u.getHours() + ':' + pad(u.getMinutes()) : '読み込み中…';
   $('bdErr').style.display = bd.err ? '' : 'none';
   $('bdErr').textContent = bd.err ? '記録を読み直せませんでした（' + bd.err + '）' + (old ? '。下の表示を信じないでください。' : '') : '';
   if (!bd.day) return;
@@ -154,6 +154,11 @@ function bdDoseFor(name, list){
 }
 
 async function bdTake(i, btnDose){
+  if (bd.taking) return;
+  bd.taking = true;
+  try{ await bdTakeMain(i, btnDose); } finally { bd.taking = false; }
+}
+async function bdTakeMain(i, btnDose){
   const name = BD_MEDS[i];
   busy(true, '記録を確かめています…');
   await bdLoad();
@@ -249,6 +254,22 @@ $('bdGrid').addEventListener('click', ev=>{
   }
 });
 setInterval(()=>{ if (view === 'board') bdRender(); }, 15000);
-setInterval(()=>{ if (view === 'board' && document.visibilityState === 'visible') bdLoad(); }, BD_RELOAD);
+setInterval(()=>{ if (view === 'board') bdLoad(); }, BD_RELOAD);   // 後ろに隠れていても読み直す
+window.addEventListener('focus', ()=>{ if (view === 'board') bdLoad(); });
+window.addEventListener('online', ()=>{ if (view === 'board') bdLoad(); });
+
+// アプリが新しくなったら、開きっぱなしのボードは自分で開き直す（10分ごとに sw.js の版を見る）
+let bdVer = '';
+async function bdCheckVer(){
+  try{
+    const m = (await (await fetch('./sw.js', { cache:'no-store' })).text()).match(/taicho-v\d+/); if (!m) return;
+    if (!bdVer){ bdVer = m[0]; return; }
+    if (m[0] === bdVer || view !== 'board' || bd.taking || dirty() || document.querySelector('.bdSetBox').open) return;
+    await Promise.all(['./', './index.html', './board.js'].map(f=>fetch(f, { cache:'reload' })));
+    location.reload();
+  }catch(e){}   // ネットがないときは、次の回にまた見る
+}
+bdCheckVer();
+setInterval(bdCheckVer, 600000);
 document.addEventListener('visibilitychange', ()=>{ if (view === 'board' && document.visibilityState === 'visible'){ bdRender(); bdLoad(); } });
 if (location.hash === '#board') bdOpen();
