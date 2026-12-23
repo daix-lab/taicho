@@ -3004,7 +3004,7 @@ function renderHomeMd(){
     h += '<div class="mdCard">' + ph('レンビマから' + mdDurTx(o.sinceL) + '。') + (o.early ? '<br>' + ph('夜中にかかるので、') + ph('早めの合図です。') : '')
       + '<br><b>' + ph('オキシコドンを') + ph('考える時間です。') + '</b>'
       + (o.sinceP !== null ? '<small>' + ph('（前回のオキシコドンから') + ph(mdDurTx(o.sinceP) + '）') + '</small>' : '')
-      + (o.sinceP !== null && o.sinceP < 480 ? '<small>' + ph('あと' + mdDurTx(480 - o.sinceP) + 'で8時間です') + '</small>' : '')
+      + (o.sinceP !== null && o.sinceP < 720 ? '<small>' + ph('あと' + mdDurTx(720 - o.sinceP) + 'で12時間です') + '</small>' : '')
       + '</div>';
   }
   h += st.lines.map((x, i)=> '<button type="button" class="mdLine" data-md="' + i + '"><span class="go">記録へ ›</span>' + esc(x.text) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</button>').join('');
