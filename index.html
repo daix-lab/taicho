@@ -664,6 +664,10 @@
   #view-home{position:relative}
   .gearBtn{position:absolute;right:0;top:-6px;width:46px;height:46px;padding:0;background:transparent;border:0;display:flex;align-items:center;justify-content:center;z-index:2}
   .gearBtn svg{display:block}
+  /* 見出しの右の小さい絵。押すと大きく出る（v262）。scale は絵のまわりのベージュの余白を切るため */
+  #homeDate{margin-right:96px;white-space:nowrap;font-size:min(24px,calc((100vw - 134px) / 10.4))}   /* 右の絵と ⚙ に重ならないように */
+  .picBtn{position:absolute;right:50px;top:-3px;width:40px;height:40px;padding:0;border:1px solid var(--line);border-radius:50%;overflow:hidden;background:#fff;z-index:2}
+  .picBtn img{display:block;width:100%;height:100%;transform:scale(1.19)}
   .setGrp{font-size:13px;font-weight:700;color:var(--sub);margin:20px 4px 0;letter-spacing:.04em}
   #view-settings .card{margin-top:8px}
   .setHelp{font-size:14px;color:var(--sub);line-height:1.5;margin:-4px 0 8px}
@@ -765,6 +769,7 @@
 <!-- ===== ホーム（案3 ほっとホーム） ===== -->
 <div class="view" id="view-home">
   <button class="gearBtn" id="gearBtn" aria-label="設定"><svg viewBox="-12 -12 24 24" width="32" height="32" aria-hidden="true"><g fill="#66848f"><circle r="8.2"/><rect x="-2.3" y="-11.4" width="4.6" height="6" rx="1.1"/><rect x="-2.3" y="-11.4" width="4.6" height="6" rx="1.1" transform="rotate(60)"/><rect x="-2.3" y="-11.4" width="4.6" height="6" rx="1.1" transform="rotate(120)"/><rect x="-2.3" y="-11.4" width="4.6" height="6" rx="1.1" transform="rotate(180)"/><rect x="-2.3" y="-11.4" width="4.6" height="6" rx="1.1" transform="rotate(240)"/><rect x="-2.3" y="-11.4" width="4.6" height="6" rx="1.1" transform="rotate(300)"/></g><path d="M0 0L2.54 -5.44A6 6 0 0 1 6 0Z" fill="#a8fbea"/><path d="M0 0L6 0A6 6 0 0 1 -2.05 5.64Z" fill="#94a6af"/><path d="M0 0L-2.05 5.64A6 6 0 1 1 2.54 -5.44Z" fill="#d3dadd"/><circle r="4" fill="#546a76"/><circle r="2.5" fill="#a8fbea"/></svg></button>
+  <button class="picBtn" id="picBtn" aria-label="絵を大きく見る"><img src="icon-192.png" alt=""></button>
   <div class="pageTitle" id="homeDate">きょう</div>
   <div class="homeAlert" id="homeAlert" style="display:none"></div>
   <div class="sign none" id="homeSign"><div class="big">読み込み中…</div></div>
@@ -2770,6 +2775,13 @@ function renderHomeSched(){
 // ── 設定（薬・量・時刻。スプシ「まとめとアラート」に保存。表示のオン・オフも同じスプシに保存・家族で共有）──
 let schDraft = null;
 $('gearBtn').onclick = async ()=>{ showView('settings', true); if (!home) await loadHome(); renderSchSet(); };
+$('picBtn').onclick = ()=>{
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:10px';
+  ov.innerHTML = '<img src="icon-512.png" alt="アプリの絵" style="width:100%;max-width:min(100%,85vh);height:auto;border-radius:12px"><div style="color:#fff;font-size:15px">どこを押しても閉じます</div>';
+  ov.onclick = ()=> ov.remove();
+  document.body.appendChild(ov);
+};
 $('setBack').onclick = ()=> showView('home');
 $('numSave').onclick = schNumsSave;
 function renderSchSet(reset){
