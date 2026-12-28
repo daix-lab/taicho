@@ -1315,6 +1315,7 @@ function call(fn, ...args){
         .then(tx=>{ let j; try{ j = JSON.parse(tx); }catch(pe){ throw new Error('スプシの答えが読めません（' + st + '・先頭：' + String(tx).replace(/\s+/g,' ').slice(0,60) + '）'); } return j; })
         .then(j=>{
           if (j.ok && STOCK_STALE.indexOf(fn) >= 0) stockStale = true;   // 次に見るとき計算し直す（それまでは前の内容を出しておく）
+          if (j.ok) dayPut(j.data);   // 1日分の記録が返ってきたら、ホーム用に控えておく（v269）
           j.ok ? res(j.data) : rej(new Error(j.error));
         }).catch(e=>{
           // 通信が途切れたときは、何の問い合わせで・何秒後に・ネットの状態はどうかを添える
@@ -1331,6 +1332,32 @@ function call(fn, ...args){
     }
   });
 }
+
+// ───── ホーム用の「1日分の記録」の控え（v269）─────
+// 記録タブで別の日を開いていても、ホームは「きょう」「きのう」を出せるようにする。
+// 前は、記録タブの日付がきょうでないと、ホームの「きょう飲んだ薬」や「きょうの血圧」が消えていた
+const dayCache = {}, dayBusy = {}, dayErr = {};   // 日付 → { d:記録, at:読んだ時刻 }
+function dayLive(){ return data || (bootCache && bootCache.day) || null; }   // 記録タブで開いている日（立ち上げ直後は前回の内容）
+function dayPut(d, at){
+  if (!d || !d.date || !d.rows) return;
+  const old = dayCache[d.date], changed = !old || JSON.stringify(old.d.rows) !== JSON.stringify(d.rows);
+  dayCache[d.date] = { d, at: at === undefined ? Date.now() : at };
+  delete dayErr[d.date];
+  if (at !== undefined || !changed) return;
+  setTimeout(()=>{ if (home && view === 'home' && (d.date === home.today || d.date === prevDate(home.today)) && !(data && data.date === d.date)) renderHome(); }, 0);
+}
+function prevDate(s){ const a = String(s).split('/').map(Number); return fmtDate(new Date(a[0], a[1]-1, a[2]-1)); }
+// その日の記録。開いている日ならそれを、違えば控えを返す（控えがない・20秒より古いときは、裏で読み直して描き直す）
+function dayOf(date){
+  const dd = dayLive(); if (dd && dd.date === date) return dd;
+  const c = dayCache[date];
+  if ((!c || Date.now() - c.at > 20000) && !dayBusy[date]){
+    dayBusy[date] = true;
+    call('tbGetDay', date).catch(()=>{ if (!dayCache[date] && !dayErr[date]){ dayErr[date] = true; if (home && view === 'home') renderHomeMedList(); } }).finally(()=>{ delete dayBusy[date]; });
+  }
+  return c ? c.d : null;
+}
+function homeDay(){ return home ? dayOf(home.today) : null; }   // きょうの記録
 
 // ───── 状態 ─────
 let cur = { date: null, slot: null };
@@ -1466,6 +1493,7 @@ async function switchTo(date, slot){
   cur = { date, slot };
   if (needLoad){
     busy(true, '読み込み中…');
+    dayPut(data, 0);
     try { data = await call('tbGetDay', date); showErr(''); }
     catch(e){ showErr(e.message || String(e)); busy(false); return; }
     busy(false);
@@ -2386,7 +2414,7 @@ function resPick(h){
   const map = {};
   (h.rec10||[]).forEach(r=>{ if (r.date) map[r.date+'|'+r.slot] = Object.assign({}, r); });
   try{
-    const dd = data || (bootCache && bootCache.day);
+    const dd = home === h ? homeDay() : dayLive();
     if (dd && dd.date === h.today) SLOTS.forEach(s=>{
       const r = (dd.rows||{})[s]; if (!r) return;
       const o = map[h.today+'|'+s] || (map[h.today+'|'+s] = { date: h.today, slot: s });
@@ -3085,49 +3113,33 @@ function homeMedKey(h){
   const hh = Number(m[2]);
   return (hh < 5 && m[1] === '夜' ? hh + 24 : hh) * 60 + Number(m[3]);   // 24時すぎは「夜」の枠のときだけ夜の続き。「朝 3:00」は朝の最初（v173）
 }
-// ホームのお薬カード：きょう飲んだ薬を1行ずつ（きょうの記録を開いているときだけ出す）
+// ホームのお薬カード：きょう飲んだ薬を1行ずつ（記録タブで開いている日に関係なく出す。v269）
 function renderHomeMedList(){
   const el = $('homeMedList'); if (!el || !home) return;
-  const dd = data || (bootCache && bootCache.day);   // 立ち上げ直後は前回の内容
-  if (!dd){ el.innerHTML = ''; return; }
-  // 0:00〜4:59 は、記録の画面が前の日の「夜」を開いている（nowSlot）。このときは、開いている記録を「きのう」、暦のきょうの分を別に読んで「きょう」にする（v266。前は一覧が丸ごと消えていた）
-  const [ty,tm,td] = String(home.today).split('/').map(Number);
-  const pdate = fmtDate(new Date(ty, tm-1, td-1));
-  const early = dd.date === pdate && nowSlot().date === pdate;
-  if (dd.date !== home.today && !early){ el.innerHTML = ''; return; }
-  const odate = early ? home.today : pdate;   // 開いていないほうの日（別に読む）
-  const lines = early ? (homePrevMed && homePrevMed.date === odate ? buildMedLines(homePrevMed.rows || {}, odate) : []) : buildMedLines(dd.rows || {}, dd.date);
-  // 前の日の「夜」の枠に書いた 0:00〜4:59 の分は、暦ではきょうの朝方なので、先頭に足す（v179。前の日のデータは別に読んで使い回す）
+  const T = home.today, pdate = prevDate(T);
+  const td = dayOf(T), pd = dayOf(pdate);   // きょう・きのうの記録。記録タブでどの日を開いていても出す（v269。0:00〜4:59 も同じ）
+  const lines = td ? buildMedLines(td.rows || {}, T) : [];
+  // 前の日の「夜」の枠に書いた 0:00〜4:59 の分は、暦ではきょうの朝方なので、先頭に足す（v179）
   let pre = [], yes = [];
-  try {
-    const pc = homePrevMed, pr = early ? dd : pc;   // pr：前の日の記録
-    if (pr && pr.date === pdate){
-      pre = buildMedLines(pr.rows || {}, pdate).filter(x=> homeMedKey(x.h) >= 1440).map(x=>({x, t:homeMedKey(x.h)-1440}));
-      yes = buildMedLines(pr.rows || {}, pdate).filter(x=> homeMedKey(x.h) < 1440).map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h);   // きのう飲んだ薬（夜0〜4:59分は、きょうの朝方に出しているので除く。v201）
-    }
-    if (!pc || pc.date !== odate || Date.now() - pc.at > 20000){
-      if (!homePrevBusy){
-        homePrevBusy = true;
-        call('tbGetDay', odate).then(r=>{
-          const same = pc && pc.date === odate && JSON.stringify(pc.rows) === JSON.stringify(r.rows||{});
-          homePrevMed = {date:odate, rows:r.rows||{}, at:Date.now()};
-          if (!same) renderHomeMedList();
-        }).catch(()=>{}).finally(()=>{ homePrevBusy = false; });
-      }
-    }
-  } catch(e){}
+  if (pd){
+    const pl = buildMedLines(pd.rows || {}, pdate);
+    pre = pl.filter(x=> homeMedKey(x.h) >= 1440).map(x=>({x, t:homeMedKey(x.h)-1440}));
+    yes = pl.filter(x=> homeMedKey(x.h) < 1440).map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h);   // きのう飲んだ薬（夜0〜4:59分は、きょうの朝方に出しているので除く。v201）
+  }
   const todayHtml = lines.map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h);
   const preHtml = pre.sort((a,b)=> a.t-b.t).map(o=>o.x.h);
   const all = preHtml.concat(todayHtml);
   // きのう飲んだ薬：ふだんは畳んでおく。読むだけ（時刻・量は直せない）。開き具合は描き直しても保つ（v201）
   const yHtml = yes.length ? '<details class="medYes" id="homeMedYes"'+(homeYesOpen ? ' open' : '')+'><summary>きのう飲んだ薬（'+yes.length+'）</summary>'
     + yes.join('').replace(/class="mchip ted"/g,'class="mchip"').replace(/class="mdose (?:ed|miss)"/g,'class="mdose"').replace(/<span class="pen">✎<\/span>/g,'<span class="pen"></span>') + '</details>' : '';
-  el.innerHTML = (all.length ? '<div class="medHd">きょう飲んだ薬</div>' + all.join('') : '') + yHtml;
+  // 記録がないのか、まだ読めていないのかが分かるように、一言出す（v269）
+  const none = td && pd ? 'まだ記録がありません' : (dayErr[T] || dayErr[pdate]) ? '読めませんでした。ホームを開き直してください' : '読み込み中…';
+  el.innerHTML = '<div class="medHd">きょう飲んだ薬</div>' + all.join('') + (all.length && td && pd ? '' : '<div class="note" style="margin:4px 0">'+none+'</div>') + yHtml;
   foldMedComments(el);
   const dy = $('homeMedYes');
   if (dy) dy.addEventListener('toggle', ()=>{ homeYesOpen = dy.open; if (dy.open) foldMedComments(dy); });
 }
-let homePrevMed = null, homePrevBusy = false; let homeYesOpen = false;
+let homeYesOpen = false;
 // 長いコメントは1行で「…」にして、押すと全文が開く（もう一度押すと畳む）
 function foldMedComments(el){
   el.querySelectorAll('.mc').forEach(c=>{
@@ -3262,7 +3274,7 @@ setInterval(()=>{ const l = lastLen(), e = $('lenElapsed'); if (l && e) e.textCo
 document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible' && view==='home') renderLenvimaInfo(); });
 // 判定の下：きょう測った血圧（朝・昼・夜ごと）。記録タブの内容（data）から出す
 function todayBpHtml(DOT, lv5, note){
-  const dd = data || (bootCache && bootCache.day);
+  const dd = homeDay();
   if (!dd || !home || dd.date !== home.today) return '';
   // 朝・昼・夜をすべて並べる（測っていない回は ―）。段階の色の●をつける（v147）
   let any = false;
@@ -3299,7 +3311,7 @@ function todayBpHtml(DOT, lv5, note){
 // ホームの血圧の行から、測った時刻を直す（v184）
 document.addEventListener('click', async ev=>{
   const b = ev.target.closest && ev.target.closest('.bpTmBtn'); if (!b) return;
-  const slot = b.dataset.slot, dd = data || (bootCache && bootCache.day);
+  const slot = b.dataset.slot, dd = homeDay();
   if (!dd || !home || dd.date !== home.today) return;
   const old = measTimeOf('bp', ((dd.rows||{})[slot]||{}).memo);
   const t = await promptTime(slot+'の血圧を測った時刻', old, {sub:'時と分を選べます', noneLabel:'時刻を消す', cancelVal:old});
@@ -3307,8 +3319,7 @@ document.addEventListener('click', async ev=>{
   busy(true);
   try{
     const res = await call('tbTonpuku', dd.date, slot, 0, t ? measTok('bp', t) : '', old ? measTok('bp', old) : '');
-    data = res;
-    home = null; renderAll();
+    if (!data || data.date === dd.date){ data = res; home = null; renderAll(); }   // 記録タブで別の日を開いているときは、その日の画面を変えない（v269）
     toast(t ? slot+'の血圧の時刻を '+t+' にしました' : slot+'の血圧の時刻を消しました');
   }catch(e){ showErr('直せませんでした：' + (e.message||e)); }
   busy(false);
@@ -3463,8 +3474,9 @@ function renderEmg(rows){
   lines.push('オキシコドン：'+lastTxt(lastOf(t=>t.indexOf('オキシコドン')===0)));
   lines.push('ロキソニン（錠）：'+lastTxt(lastOf(t=>t.indexOf('ロキソニン')===0 && !/湿布|テープ|パップ/.test(t))));
   auto.push(['最後に飲んだ薬', lines.join('\n')]);
-  const w = dd && (dd.date === (home&&home.today) || dd.date === nowSlot().date) ? SLOTS.map(s=>(dd.rows[s]||{}).weight).filter(Boolean).pop() : null;
-  const w2 = w || (dd && dd.last && dd.last.weight);
+  const wd = dd && dd.date === nowSlot().date ? dd : homeDay();   // 記録タブで前の日を開いていても、古い体重を出さない（v269）
+  const w = wd ? SLOTS.map(s=>((wd.rows||{})[s]||{}).weight).filter(Boolean).pop() : null;
+  const w2 = w || (wd && wd.last && wd.last.weight);
   auto.push(['最新の体重（記録より）', w2 ? String(w2).replace(/kg$/,'')+' kg' : '記録なし']);
   const rowHtml = (th, divs, cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><th>'+esc(th)+'</th><td>'+divs.map(x=>'<div class="emgLn">'+x+'</div>').join('')+'</td></tr>';
   const rowTxt = r=>rowHtml(r[0], String(r[1]).split(/\r?\n/).map(rich), /⚠/.test(r[0])?'alertRow':'');
@@ -3538,7 +3550,7 @@ function renderHome(){
     let lvl = lv5(Number(lt.sys), Number(lt.dia)), topNote = '', topRow = null;
     const todayRows = [];
     try {
-      const dd = data || (bootCache && bootCache.day);
+      const dd = homeDay();
       if (dd && dd.date === h.today){
         SLOTS.forEach(s=>{ const r=(dd.rows||{})[s]||{}; if (!r.sys || !r.dia) return;
           const v = lv5(Number(r.sys), Number(r.dia)); todayRows.push({s, r, v});
@@ -3560,7 +3572,7 @@ function renderHome(){
     // きょう降圧剤（アムロジピン・エナラプリル）を飲んだ記録があれば、「飲む目安」でなく飲んだ記録を出す（二度飲みの誤解を防ぐ。v157）
     let tkn = '';
     try{
-      const dd = data || (bootCache && bootCache.day);
+      const dd = homeDay();
       if (dd && dd.date === h.today){
         const tl = [];   // 朝・昼・夜の全部を出す（v170。今までは最初の1回だけだった）
         SLOTS.forEach(s=>{ const r=(dd.rows||{})[s]||{}; ['amlo','enala'].forEach(k=>{ if (r[k]){ const t = medTimeOf(k, r.memo); const x = s + (t ? ' '+t : ''); if (!tl.includes(x)) tl.push(x); } }); });
@@ -3569,7 +3581,7 @@ function renderHome(){
     }catch(e){}
     // 降圧剤の目安（色とは別の1行。上の血圧で見る）
     // 2026-12-07 v162：先頭に「降圧剤」の札を付け、文は札のあとに続ける（札＋文の2つに分けて表示）
-    const pill = (L.lo && lvl) ? (sysN <= L.lo ? '見送りの目安（今の上の血圧 '+sysN+'）' : sysN < L.th ? '迷う帯（今の上の血圧 '+sysN+'）\n少したって測り直し' : (tkn ? 'きょう飲んだ（'+tkn+'）' : '飲む目安（今の上の血圧 '+sysN+'）')) : '';
+    const pill = (L.lo && lvl) ? (sysN <= L.lo ? '見送りの目安（今の上の血圧 '+sysN+'）' : sysN < L.th ? '迷う帯（今の上の血圧 '+sysN+'）\n少したって測り直し' : (tkn ? 'きょう飲んだ（'+tkn+'）' : !homeDay() ? 'きょう飲んだかを確認中です' : '飲む目安（今の上の血圧 '+sysN+'）')) : '';
     // 比べる2行：本来（レンビマ前）110/70前後（決め打ち。差は10きざみ）／ふだん（直近4週の平均。差は1きざみ）
     const sgn = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
     const r10 = n => Math.round(n/10)*10;
@@ -4194,7 +4206,7 @@ function buildFamily(){
   const h = home; if (!h) return null;
   const [y,m,d] = h.today.split('/').map(Number);
   const WDs = ['日','月','火','水','木','金','土'];
-  const dd = data || (bootCache && bootCache.day);
+  const dd = homeDay();
   const rows = (dd && dd.date === h.today) ? SLOTS.map(s=>({ s, r:(dd.rows||{})[s]||{} })) : [];
   const S = [];
   const bp = rows.filter(x=>x.r.sys && x.r.dia).map(x=>x.s+' '+x.r.sys+'/'+x.r.dia+(x.r.pulse?'（脈拍'+x.r.pulse+'）':''));
@@ -4821,7 +4833,7 @@ function showErr(m){ $('err').textContent = m; $('err').style.display = m ? 'blo
 // 開いたまま時間がたったら、次に触ったときに今の時間帯へ
 document.addEventListener('visibilitychange', ()=>{
   if (document.visibilityState!=='visible') return;
-  if (!dirty()){ const n = nowSlot(); data=null; switchTo(n.date, n.slot); }
+  if (!dirty()){ const n = nowSlot(); dayPut(data, 0); data=null; switchTo(n.date, n.slot); }
   if (view==='home') loadHome();
   if (view==='pocket') loadPocket();
   stockStale = true;                   // ほかの人が記録したかもしれないので計算し直す（前の内容は出したまま）
