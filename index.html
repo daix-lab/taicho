@@ -3089,24 +3089,28 @@ function homeMedKey(h){
 function renderHomeMedList(){
   const el = $('homeMedList'); if (!el || !home) return;
   const dd = data || (bootCache && bootCache.day);   // 立ち上げ直後は前回の内容
-  if (!dd || dd.date !== home.today){ el.innerHTML = ''; return; }
-  const lines = buildMedLines(dd.rows || {}, dd.date);
+  if (!dd){ el.innerHTML = ''; return; }
+  // 0:00〜4:59 は、記録の画面が前の日の「夜」を開いている（nowSlot）。このときは、開いている記録を「きのう」、暦のきょうの分を別に読んで「きょう」にする（v266。前は一覧が丸ごと消えていた）
+  const [ty,tm,td] = String(home.today).split('/').map(Number);
+  const pdate = fmtDate(new Date(ty, tm-1, td-1));
+  const early = dd.date === pdate && nowSlot().date === pdate;
+  if (dd.date !== home.today && !early){ el.innerHTML = ''; return; }
+  const odate = early ? home.today : pdate;   // 開いていないほうの日（別に読む）
+  const lines = early ? (homePrevMed && homePrevMed.date === odate ? buildMedLines(homePrevMed.rows || {}, odate) : []) : buildMedLines(dd.rows || {}, dd.date);
   // 前の日の「夜」の枠に書いた 0:00〜4:59 の分は、暦ではきょうの朝方なので、先頭に足す（v179。前の日のデータは別に読んで使い回す）
   let pre = [], yes = [];
   try {
-    const [py,pm,pd] = dd.date.split('/').map(Number); const pv = new Date(py,pm-1,pd-1);
-    const pdate = pv.getFullYear()+'/'+String(pv.getMonth()+1).padStart(2,'0')+'/'+String(pv.getDate()).padStart(2,'0');
-    const pc = homePrevMed;
-    if (pc && pc.date === pdate){
-      pre = buildMedLines(pc.rows || {}, pdate).filter(x=> homeMedKey(x.h) >= 1440).map(x=>({x, t:homeMedKey(x.h)-1440}));
-      yes = buildMedLines(pc.rows || {}, pdate).filter(x=> homeMedKey(x.h) < 1440).map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h);   // きのう飲んだ薬（夜0〜4:59分は、きょうの朝方に出しているので除く。v201）
+    const pc = homePrevMed, pr = early ? dd : pc;   // pr：前の日の記録
+    if (pr && pr.date === pdate){
+      pre = buildMedLines(pr.rows || {}, pdate).filter(x=> homeMedKey(x.h) >= 1440).map(x=>({x, t:homeMedKey(x.h)-1440}));
+      yes = buildMedLines(pr.rows || {}, pdate).filter(x=> homeMedKey(x.h) < 1440).map((x,i)=>({x,i,t:homeMedKey(x.h)})).sort((a,b)=> a.t-b.t || a.x.k-b.x.k || a.i-b.i).map(o=>o.x.h);   // きのう飲んだ薬（夜0〜4:59分は、きょうの朝方に出しているので除く。v201）
     }
-    if (!pc || pc.date !== pdate || Date.now() - pc.at > 20000){
+    if (!pc || pc.date !== odate || Date.now() - pc.at > 20000){
       if (!homePrevBusy){
         homePrevBusy = true;
-        call('tbGetDay', pdate).then(r=>{
-          const same = pc && pc.date === pdate && JSON.stringify(pc.rows) === JSON.stringify(r.rows||{});
-          homePrevMed = {date:pdate, rows:r.rows||{}, at:Date.now()};
+        call('tbGetDay', odate).then(r=>{
+          const same = pc && pc.date === odate && JSON.stringify(pc.rows) === JSON.stringify(r.rows||{});
+          homePrevMed = {date:odate, rows:r.rows||{}, at:Date.now()};
           if (!same) renderHomeMedList();
         }).catch(()=>{}).finally(()=>{ homePrevBusy = false; });
       }
