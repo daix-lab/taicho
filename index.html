@@ -3726,8 +3726,20 @@ async function loadPocket(){
 // レンビマの服用間隔の履歴（スプシ R列=服用時刻・S列=前回から。直近28日・新しい順）。
 // 行をタップすると、前回の服用〜その服用の間に飲んだ薬を開く。休薬をはさんだ行には「休薬」の印（2026-12-06 v119）
 let ivDoses = [], ivOpen = new Set();
-// 「2日0時間」→「48時間00分」（「21時間10分」の形にそろえる）
-function sinceTxt(s){ s = String(s||'').trim(); if (!s) return '—'; const m = s.match(/^(\d+)日\s*(\d+)時間\s*(?:(\d+)分)?$/); if (!m) return s; return (Number(m[1])*24 + Number(m[2])) + '時間' + String(m[3]||0).padStart(2,'0') + '分'; }
+// 前回からの時間。24時間をこえたら、下に日数も出す（v271。例「48時間33分」の下に「（2日と0時間33分）」）
+// スプシは48時間以上だと「2日0時間」と分を省くので、前後の服用時刻から分を出す（前は「48時間00分」と出ていた）
+function doseAt(r){   // 服用した時刻。「夜」の枠の 0:00〜4:59 は暦では次の日
+  const a = r.date.split('/').map(Number), b = r.time.split(':').map(Number);
+  return new Date(a[0], a[1]-1, a[2] + (r.slot === '夜' && b[0] < 5 ? 1 : 0), b[0], b[1]).getTime();
+}
+function sinceHtml(r, prev){
+  const s = String(r.since||'').trim(); if (!s) return '—';
+  const g = s.match(/^(?:(\d+)日)?\s*(\d+)時間\s*(?:(\d+)分)?$/); if (!g) return esc(s);
+  const h = Number(g[1]||0)*24 + Number(g[2]); let mi = g[3];
+  if (mi === undefined && prev){ const df = Math.round((doseAt(r) - doseAt(prev))/60000); if (Math.floor(df/60) === h) mi = df % 60; }
+  const tail = '時間' + (mi === undefined ? '' : String(mi).padStart(2,'0') + '分');
+  return h + tail + (h < 24 ? '' : '<br>（' + Math.floor(h/24) + '日と' + (h%24) + tail + '）');
+}
 function renderIntervals(){
   const box = $('pkInterval'); if (!box || !pocket) return;
   const recs = pocket.records||[];
@@ -3744,7 +3756,7 @@ function renderIntervals(){
       + '<span style="display:inline-block;width:1.5em;font-size:18px;color:var(--accent,#2f7d6b)" class="ivArw">'+(prev?'▶':'')+'</span>'
       + '<b style="font-size:18px">'+m+'/'+d+'（'+wd+'）'+esc(r.slot)+' '+esc(r.time)+'</b>'
       + (rest?' <span style="font-size:13px;font-weight:700;color:#fff;background:var(--accent,#2f7d6b);border-radius:9px;padding:2px 9px;margin-left:6px">休薬</span>':'')
-      + '<div style="display:block;margin:2px 0 0;font-size:16px;color:var(--sub,#666);text-align:right">前回から <b style="color:var(--ink)">'+esc(sinceTxt(r.since))+'</b></div></div>'
+      + '<div style="display:block;margin:2px 0 0;font-size:16px;color:var(--sub,#666);text-align:right">前回から <b style="color:var(--ink)">'+sinceHtml(r, prev)+'</b></div></div>'
       + '<div class="ivBody" style="display:none;margin:0 0 10px;padding:8px 10px;background:var(--bg);border-radius:10px"></div></div>';
   }).reverse().join('') + '</div>';
   ivOpen.forEach(k=>{ const el = box.querySelector('.ivItem[data-i="'+k+'"]'); if (el) openIvItem(el); });
