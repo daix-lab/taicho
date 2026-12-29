@@ -5035,7 +5035,7 @@ function renderLabs(){
       const prev = s[s.length-2] || null, c = labCmp(it, cur, prev), o = labOut(it, cur);
       const run = labRun(it, s);
       const trend = (run.k >= 3 || (nm==='サイログロブリン' && run.k >= 2)) ? fmtD(run.from.date)+'から'+run.k+'回続けて'+(LAB_HIGH_GOOD.includes(it.name)?'下がっている':'上がっている')+'（'+run.from.v+' → '+cur.v+'）' : '';
-      if (c.worse || (trend && o)){ worse.push(labLbl(it)); if (prev) worseItems.push({ it, cur: cur.v, prev: prev.v }); } else if (c.better) better.push(labLbl(it));
+      if (c.worse || (trend && o)){ worse.push(labLbl(it)); if (prev) worseItems.push({ it, cur: cur.v, prev: prev.v, o }); } else if (c.better) better.push(labLbl(it));
       rows.push('<div class="lbLine"><span class="ph">'+esc(labLbl(it))+' <b>'+esc(cur.v)+'</b> '+outTxt(o)+'</span>'
         + (prev ? '　<span class="ph"><small>前回 '+esc(prev.v)+'（'+fmtD(prev.date)+'）</small> '+(c.dir?'<b>'+c.dir+'</b>':'')
           + (c.worse ? ' <span class="lbWorse">悪くなった</span>' : c.better ? ' <span class="lbBetter">良くなった</span>' : c.note ? ' <small>'+esc(c.note)+'</small>' : '') + '</span>' : '　<small>前回なし</small>')
@@ -5118,7 +5118,8 @@ const LAB_CARE = {
  'eGFR(女性)':{ cause:'脱水・血圧の薬や痛み止めの影響・高血圧による腎臓への負担・レンバチニブの影響など。一時的な上下のこともあります', risk:'下がり続けると老廃物がたまり、むくみ・だるさが出ます。薬が体に残りやすくもなります。さらに進むと腎不全になります', todo:'水分をこまめにとる（制限がなければ）／痛み止め（ロキソニンなど）を自己判断で使わない／血圧を毎日記録する。尿がとても少ない・強いむくみ・息苦しさがあれば、早めに受診してください' },
  'クレアチニン':{ cause:'脱水・腎臓の働きの低下（血圧の薬・痛み止め・高血圧の影響）・肉類の食べすぎや激しい運動の直後など', risk:'腎臓の働きが落ちているサインです。続くと老廃物がたまり、むくみ・だるさが出ます', todo:'水分をこまめにとる／痛み止めを自己判断で使わない／eGFR と合わせて推移を見る。強いむくみ・尿が出ない・息苦しさがあれば早めに受診してください' },
  '蛋白':{ cause:'高血圧・レンバチニブの副作用（尿にたんぱくが出やすい）・発熱や運動のあとの一時的なものなど', risk:'続くと腎臓に負担がかかり、むくみや血圧の上昇につながります。多いときは薬の量を主治医が調整することがあります', todo:'血圧を毎日記録する／塩分を控えめにする／次の尿検査で続いているか見る。薬の量は自己判断で変えず、主治医に伝えてください' },
- '尿素窒素':{ cause:'脱水・たんぱく質のとりすぎ・腎臓の働きの低下など', risk:'腎臓の働きが落ちているサインのことがあります。続くとだるさ・食欲低下が出ます', todo:'水分をこまめにとる／食事のたんぱく質をとりすぎない。クレアチニン・eGFR と合わせて主治医に伝えてください' },
+ '尿素窒素':{ cause:'脱水・たんぱく質のとりすぎ・腎臓の働きの低下など', risk:'腎臓の働きが落ちているサインのことがあります。続くとだるさ・食欲低下が出ます', todo:'水分をこまめにとる／食事のたんぱく質をとりすぎない。クレアチニン・eGFR と合わせて主治医に伝えてください',
+  low:{ cause:'食事の量やたんぱく質が少ない・水分が多い・肝臓の不調など', risk:'この値だけで症状が出ることは少ないですが、栄養が足りていないサインのことがあります', todo:'食事の量が減っていないか確かめる／食べられる物を少しずつとる。たんぱく質の量は自己判断で大きく変えず、アルブミンと合わせて主治医に伝えてください' } },
  'カリウム':{ cause:'高い：腎臓の働きの低下・エナラプリルなど血圧の薬・野菜や果物のとりすぎ／低い：下痢・嘔吐・利尿薬・食事が少ない', risk:'高くても低くても、脈の乱れ（不整脈）・力が入らない・だるさにつながります。ひどいと危険です', todo:'食事を極端に変えず、薬も自己判断で変えない。動悸・脈の乱れ・手足に力が入らない・強い吐き気があれば、早めに受診してください' },
  '尿酸':{ cause:'お酒・内臓や魚卵などプリン体の多い食事・脱水・腎臓の働きの低下', risk:'痛風発作（足の親指の激しい痛み・腫れ）や、腎臓への負担につながります', todo:'水分をこまめにとる／お酒を控える／プリン体の多い食事を減らす。関節が赤く腫れて痛むときは受診してください' },
  'AST(GOT)':{ cause:'薬（レンバチニブなど）の影響・脂肪肝・お酒・風邪・筋肉の疲れや激しい運動のあと', risk:'肝臓に負担がかかっている状態が続くと、肝臓の炎症が進みます。強いときは薬を休む・減らすことがあります（主治医が判断）', todo:'お酒を控える／検査の前日は激しい運動を避ける／市販薬やサプリを増やさない。白目や皮膚が黄色い・強いだるさ・食欲がない・尿が濃いときは早めに受診してください' },
@@ -5132,11 +5133,17 @@ const LAB_CARE = {
  'サイログロブリン':{ cause:'甲状腺がんが残っている・大きくなっている可能性、治療の効き具合の変化など（主治医が経過で判断します）', risk:'腫瘍が増えているサインのことがあります。画像検査などで確かめる必要があります', todo:'推移（これまでの数字）を次の診察で見せ、画像検査や治療の方針を主治医に聞く。薬は自己判断でやめない・減らさないでください' }
 };
 const LAB_CARE_N = {}; Object.keys(LAB_CARE).forEach(k=>{ LAB_CARE_N[nk(k).replace(/[()（）_]/g,'')] = LAB_CARE[k]; });
-function labCare(name){ return LAB_CARE_N[nk(name).replace(/[()（）_]/g,'')] || null; }
+function labCare(name, o){   // o='L'：低すぎるとき。LAB_CARE の文は悪い向き（多くは高いとき）の解説なので、低いときは low か、一般的な説明を出す（v273）
+  const c = LAB_CARE_N[nk(name).replace(/[()（）_]/g,'')] || null;
+  if (!c || o !== 'L' || LAB_HIGH_GOOD.map(nk).includes(nk(name)) || nk(name) === nk('カリウム')) return c;
+  if (c.low) return c.low;
+  const f = labInfo(name);
+  return { cause: (f && f[2]) || '食事・水分・体調の影響など', risk:'低いことの意味は、この値だけでは決められません', todo:'ほかの検査と合わせて見るため、次の診察で主治医に伝えてください' };
+}
 // 「悪くなった」項目ごとの 原因・そのままだと・対処
 function labWorseHtml(list){
   const h = list.map(w=>{
-    const cr = labCare(w.it.name); if (!cr) return '';
+    const cr = labCare(w.it.name, w.o); if (!cr) return '';
     return '<details class="lbCare"><summary class="t">'+esc(labLbl(w.it))+'（'+esc(w.cur)+'・前回 '+esc(w.prev)+'）</summary>'
       + '<div><b>考えられる原因：</b>'+esc(cr.cause)+'</div><div><b>そのままだと：</b>'+esc(cr.risk)+'</div><div><b>対処：</b>'+esc(cr.todo)+'</div></details>';
   }).join('');
