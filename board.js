@@ -22,6 +22,7 @@ function bdLoad(){
     }catch(e){ bd.err = String((e && e.message) || e); }
     bd.loading = null;
     bdRender();
+    bdOldLoad();
   })();
   return bd.loading;
 }
@@ -36,14 +37,14 @@ function bdRows(){
 const bdDose = s => { const m = String(s||'').normalize('NFKC').match(/\d+(?:\.\d+)?\s*(?:mg|μg)/); return m ? m[0].replace(/\s/g,'').replace(/\.0mg/,'mg') : ''; };
 
 // 薬ごとの飲んだ記録 { dn:記録の日（朝5時区切り）, slot, at:分（時刻がなければ null）, dose }
-function bdEntries(){
+function bdEntries(rows){
   const out = {}; BD_MEDS.forEach(n=> out[n] = []);
   const lenDays = {};
   const add = (name, dn, slot, time, dose)=>{
     const m = String(time||'').match(/^(\d{1,2})[:：](\d{2})/);
     out[name].push({ dn, slot, at: m ? mdAt(dn, slot, +m[1], +m[2]) : null, dose: dose || '' });
   };
-  bdRows().forEach(r=>{
+  (rows || bdRows()).forEach(r=>{
     const dn = mdDayN(r.date); if (dn === null) return;
     const len = String(r.lenvima||'');
     const ld = lenDays[dn] || (lenDays[dn] = { taken:'', timed:false });
@@ -79,6 +80,69 @@ function bdEntries(){
   return out;
 }
 
+// ── 直近3日に記録がない薬の「前回」（v272）──
+// ホームの読み込みは直近3日分だけなので、それより前は 28日分の記録（tbGetPocket）から探す。
+// 28日分には降圧剤の欄（量・時刻なしの記録）が入っていないので、降圧剤は新しい日から順に1日分ずつ読んで確かめる。
+// 「飲めるか」の判定には使わない。前回の日時と、たった時間を出すためだけに使う。
+const BD_COL = { 'アムロジピン':'amlo', 'エナラプリル':'enala' };
+function bdFrom(){ return (bd.rec3||[]).map(r=>r.date).filter(Boolean).sort()[0] || ''; }   // 直近の記録の、いちばん古い日
+async function bdOldLoad(){
+  const from = bdFrom(), E = bd.day ? bdEntries() : null;
+  if (bd.err || !E || !from || bd.oldBusy) return;
+  const names = BD_MEDS.filter(n=>!E[n].length); if (!names.length) return;
+  const o = bd.old, age = o ? Date.now() - o.at : 0;
+  if (o && o.from === from && names.every(n=>n in o.last) && age < (o.err ? 300000 : 3600000)) return;   // 1時間に1回（失敗したら5分後）
+  bd.oldBusy = true;
+  const res = { from, last:{}, at:0, err:'' };
+  try{
+    const recs = ((await call('tbGetPocket')).records||[]).filter(r=>r.date && r.date < from)
+      .map(r=>Object.assign({}, r, { amlo: medTimeOf('amlo', r.memo) ? '服用' : '', enala: medTimeOf('enala', r.memo) ? '服用' : '' }));
+    const days = Array.from(new Set(recs.map(r=>r.date))).sort().reverse(), got = {};
+    for (const n of names){
+      const k = BD_COL[n];
+      if (!k){ res.last[n] = bdNewest(bdEntries(recs)[n]); continue; }
+      res.last[n] = null;
+      if (!recs.some(r=>r[k])){ if (((bd.day.last||{})[k])) res.last[n] = { unknown:true }; continue; }   // 量の記録だけがあり、時刻が分からない
+      for (const d of days){
+        const g = got[d] || (got[d] = await call('tbGetDay', d));
+        const l = bdEntries(SLOTS.filter(s=>(g.rows||{})[s]).map(s=>Object.assign({}, g.rows[s], { date:d, slot:s })))[n];
+        if (l.length){ res.last[n] = bdNewest(l); break; }
+      }
+    }
+  }catch(e){ res.err = String((e && e.message) || e); }
+  if (res.err && o && o.from === from) res.last = Object.assign({}, o.last, res.last);   // 読み直しに失敗したら、前に読めた内容を残す
+  res.at = Date.now(); bd.old = res; bd.oldBusy = false;
+  bdRender();
+}
+// いちばん新しい記録。時刻のない記録のほうが新しければ、それを返す（at は null）
+function bdNewest(list){
+  const key = e=> e.dn * 3 + SLOTS.indexOf(e.slot);
+  const timed = list.filter(e=>e.at !== null).sort((a,b)=>a.at-b.at).pop() || null;
+  const un = list.filter(e=>e.at === null).sort((a,b)=>key(a)-key(b)).pop() || null;
+  return un && (!timed || key(un) > key(timed)) ? un : timed;
+}
+// たった時間。24時間をこえたら日数も出す（ホームの「最後に飲んでから」と同じ形）
+function bdElapsed(min){
+  const h = Math.floor(min/60), m = min % 60;
+  return '<b>' + (h < 24 ? mdDurTx(min) : h + '時間' + m + '分') + '</b>'
+    + (h < 24 ? '' : '<span class="bdDays">（' + Math.floor(h/24) + '日と' + (h%24) + '時間' + m + '分）</span>');
+}
+// 「前回から」と「前回」の中身
+function bdPrev(name, list, s, now){
+  const dose = e=> e.dose ? ' <span style="display:inline-block;margin-left:.4em;color:var(--ink);font-size:inherit">' + esc(e.dose) + '</span>' : '';
+  const show = e=>({ el: bdElapsed(Math.max(0, now - e.at)), when: bdWhen(e.at, now) + dose(e) });
+  if (s.last) return show(s.last);
+  const no = t=>({ el:'<b>―</b>', when:t });
+  if (list.length) return no('―');
+  const o = bd.old && bd.old.from === bdFrom() && (name in bd.old.last) ? bd.old : null;
+  if (!o) return no(bd.old && bd.old.err && !bd.oldBusy ? '前の記録を読めませんでした' : '調べています…');
+  const e = o.last[name];
+  if (!e) return no(o.err ? '前の記録を読めませんでした' : '28日以内の記録なし');
+  if (e.unknown) return no('時刻の記録がありません');
+  if (e.at === null){ const d = mdDayStr(e.dn).split('/'); return no(+d[1] + '/' + +d[2] + ' ' + e.slot + '（時刻の記録なし）'); }
+  return show(e);
+}
+
 function bdNow(){ const d = new Date(); return mdDayN(fmtDate(d)) * 1440 + d.getHours()*60 + d.getMinutes(); }
 function bdWhen(at, now){
   const day = Math.floor(at/1440), t0 = Math.floor(now/1440), m = at % 1440;
@@ -106,7 +170,7 @@ function bdState(name, list, set, now){
   if (untimed) return put('none', '時刻のない記録があります', '飲んだ時刻を確かめて');
   if (rest && !count) return put('done', 'きょうは休薬');
   if (max && count >= max) return put('done', '✓ きょうの分は', '飲みました');
-  if (!list.length) return put('none', '3日以内の記録が', 'ありません');
+  if (!list.length){ const f = bdFrom().split('/'); return put('none', f.length === 3 ? +f[1] + '/' + +f[2] + 'からの記録が' : '最近の記録が', 'ありません'); }
   if (ivl && last && now - last.at < ivl) return put('wait', '✕ まだ飲めません', '（' + bdWhen(last.at + ivl, now) + ' から）');
   if (ivl && last) return put('ok', '○ 飲める時間です');
   if (count && name !== 'オキノーム') return put('done', '✓ きょうは', '飲みました');
@@ -127,7 +191,7 @@ function bdRender(){
   const E = bdEntries(), SET = bdSet(), now = bdNow();
   const bp = SLOTS.map(s=>(bd.day.rows||{})[s]||{}).filter(r=>r.sys && r.dia).pop();
   $('bdGrid').innerHTML = BD_MEDS.map((n,i)=>{
-    const set = SET[n] || {}, s = bdState(n, E[n], set, now);
+    const set = SET[n] || {}, s = bdState(n, E[n], set, now), pv = bdPrev(n, E[n], s, now);
     const ivl = s.ivl ? mdDurTx(s.ivl) : '未設定';
     const isBp = BD_NOTE[n] === '血圧の薬';
     const btns = n === 'オキノーム'
@@ -136,8 +200,8 @@ function bdRender(){
     const kv = (k, v)=>'<div class="bdRow"><span>' + k + '</span><b>' + v + '</b></div>';
     return '<div class="bdCard ' + s.cls + '"><div class="bdName">' + n + '<small>' + (BD_NOTE[n]||'') + '</small></div>'
       + (s.cls === 'plain' ? '' : '<div class="bdState"><span>' + esc(s.a) + '</span><span>' + esc(s.b) + '</span></div>')
-      + '<div class="bdEl"><small>前回から</small><b>' + (s.last ? mdDurTx(Math.max(0, now - s.last.at)) : '―') + '</b></div>'
-      + kv('前回', s.last ? bdWhen(s.last.at, now) + (s.last.dose ? ' <span style="display:inline-block;margin-left:.4em;color:var(--ink);font-size:inherit">' + esc(s.last.dose) + '</span>' : '') : '―')
+      + '<div class="bdEl"><small>前回から</small><div>' + pv.el + '</div></div>'
+      + kv('前回', pv.when)
       + kv('きょう', s.count + '回' + (s.max ? '（' + s.max + '回まで）' : ''))
       + kv('あける時間', ivl)
       + (isBp ? kv('きょうの血圧', bp ? esc(bp.sys) + ' / ' + esc(bp.dia) : '―') : '')
@@ -265,7 +329,7 @@ $('bdBack').onclick = ()=>{ history.replaceState(null, '', location.pathname); s
 $('bdSetSave').onclick = bdSaveSet;
 document.querySelector('#view-board .bdSetBox').addEventListener('toggle', bdFit);
 $('bdSetBody').addEventListener('input', ()=>{ bd.typed = true; });   // 入力の途中は、読み直しで欄を書き換えない
-$('bdReload').onclick = ()=> bdLoad();
+$('bdReload').onclick = ()=>{ if (bd.old) bd.old.at = 0; bdLoad(); };   // 前の記録も読み直す
 $('bdGrid').addEventListener('click', ev=>{
   const b = ev.target.closest('button'); if (!b) return;
   if (b.dataset.take !== undefined) bdTake(+b.dataset.take, b.dataset.dose);
