@@ -981,7 +981,7 @@
 <div class="view" id="view-settings">
   <button class="linkBtn" id="setBack" style="margin-top:14px">← ホームにもどる</button>
   <div class="pageTitle" style="margin-top:6px">設定</div>
-  <div class="mdCard" id="setHosp" style="display:none"><b>🏥 入院中の表示にしています</b><small>退院して薬を家で管理するようになったら、<br>スプシ「まとめとアラート」タブの一番下、<br>「服薬の通知 送る」を「はい」に戻してください。<br>薬の表示と通知メールが、元に戻ります。</small></div>
+  <div class="mdCard" id="setHosp" style="display:none"><b>🏥 入院中の表示にしています</b><small>退院して薬を家で管理するようになったら、<br>スプシ「まとめとアラート」タブの「■ 10」、<br>「アプリの入院中の表示」を<br>「いいえ」にしてください。</small></div>
 
   <div class="setGrp">家族と同じ内容（スプレッドシートに保存）</div>
   <section class="card">
@@ -2803,8 +2803,8 @@ const schHidden = () => {
   if (S && typeof S.showHome === 'boolean') return !S.showHome;
   try { return localStorage.getItem('tbSchHide') === '1'; } catch(e){ return false; }
 };
-// 入院中（v274）：スプシ「まとめとアラート」の「服薬の通知 送る」が「いいえ」の間。通知メールと同じスイッチで、薬の判定・すすめる文を出さない
-function inHosp(S){ S = S || (home && home.sched); return !!(S && S.md && S.md.send === false); }
+// 入院中（v274）：薬の判定・すすめる文を出さない。v278 から、通知の「送る」とは切り離し、スプシ「まとめとアラート」の「アプリの入院中の表示」が「はい」のときだけ（退院 2026-12-30）
+function inHosp(S){ S = S || (home && home.sched); return !!(S && S.md && S.md.hosp === true); }
 function renderHomeSched(){
   const card = $('homeSched'); if (!card) return;
   const hosp = inHosp();
