@@ -186,6 +186,9 @@ function bdRender(){
   $('bdUpd').textContent = u ? '自動で更新 ' + u.getHours() + ':' + pad(u.getMinutes()) : '読み込み中…';
   $('bdErr').style.display = bd.err ? '' : 'none';
   $('bdErr').textContent = bd.err ? '記録を読み直せませんでした（' + bd.err + '）' + (old ? '。下の表示を信じないでください。' : '') : '';
+  const hosp = inHosp(bd.sched);   // 入院中は「飲める・飲めない」もボタンも出さない（v274）
+  $('view-board').classList.toggle('hosp', hosp);
+  if (hosp){ $('bdGrid').innerHTML = '<div class="mdCard" style="font-size:22px;padding:22px"><b style="font-size:28px">🏥 入院中</b><br>薬は病院が管理しています。<small style="font-size:18px">飲む時間・飲んでよいかは、看護師さんに聞いてください。</small></div>'; bdFit(); return; }
   if (!bd.day) return;
   if (bd.date !== nowSlot().date){ bdLoad(); return; }   // 朝5時をまたいだら読み直す
   const E = bdEntries(), SET = bdSet(), now = bdNow();
@@ -240,6 +243,7 @@ async function bdTakeMain(i, btnDose){
   await bdLoad();
   busy(false);
   if (bd.err){ alert('記録を読み直せないので、ここでは記録しませんでした。\n' + bd.err); return; }
+  if (inHosp(bd.sched)) return;
   const list = bdEntries()[name], dose = btnDose || bdDoseFor(name, list);
   if (!dose && (name === 'レンビマ' || name === 'アムロジピン' || name === 'エナラプリル')){ alert(name + 'の量が分かりません。画面の下の設定で「1回の量」を入れてください。'); return; }
   const t = await promptTime(name + (dose ? ' ' + dose : '') + ' を飲んだ時刻', nowHHMM(), { sub:'今の時刻が入っています。違うときは直してください', noneLabel:'やめる', cancelVal:'' });

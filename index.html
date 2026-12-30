@@ -724,6 +724,8 @@
   .bdHead h2{font-size:20px}
   .bdHead button{width:auto;flex:0 0 auto;margin:0}
   #bdClock{font-size:28px;font-weight:700;margin-right:8px} #bdUpd{color:var(--sub);font-size:12px}
+  #view-board.hosp .bdWarn,#view-board.hosp .bdLegend,#view-board.hosp .bdSetBox{display:none !important}
+  #view-board.hosp .bdGrid{display:block}
   .bdErr{background:#fdecec;border:2px solid #c0392b;border-radius:10px;padding:6px 10px;margin-bottom:8px;font-weight:700}
   .bdGrid{display:grid;grid-template-columns:1fr;gap:10px}
   @media (min-width:640px){ .bdGrid{grid-template-columns:repeat(2,1fr)} }
@@ -874,6 +876,7 @@
   <!-- お薬 -->
   <section class="card">
     <h2>お薬</h2>
+    <div class="mdCard" id="recHosp" style="display:none;margin:0 0 12px"><b>🏥 入院中</b><small><span class="ph">病院で飲んだ薬は、</span><span class="ph">ここに入れなくて大丈夫です。</span></small></div>
     <div class="lenGroup">
     <button class="bigBtn" id="lenBtn">💊 レンビマ 飲んだ</button>
     <div class="subRow">
@@ -978,6 +981,7 @@
 <div class="view" id="view-settings">
   <button class="linkBtn" id="setBack" style="margin-top:14px">← ホームにもどる</button>
   <div class="pageTitle" style="margin-top:6px">設定</div>
+  <div class="mdCard" id="setHosp" style="display:none"><b>🏥 入院中の表示にしています</b><small>退院して薬を家で管理するようになったら、<br>スプシ「まとめとアラート」タブの一番下、<br>「服薬の通知 送る」を「はい」に戻してください。<br>薬の表示と通知メールが、元に戻ります。</small></div>
 
   <div class="setGrp">家族と同じ内容（スプレッドシートに保存）</div>
   <section class="card">
@@ -2639,6 +2643,7 @@ async function addNewDrug(){
 function renderHomeStock(s){
   try { renderHomeAlert(s); } catch(e){}
   const el = $('homeStock');
+  if (inHosp()){ el.innerHTML = '<div class="note"><span class="ph">入院中は、残りの数が合いません。</span><br><span class="ph">退院したら数え直してください。</span></div>'; return; }
   if (!s.ready){ el.innerHTML = '<div class="note">' + esc(s.err || 'スプシの準備がまだです') + '</div>'; return; }
   const warn = s.items.filter(it=>it.level === 'out' || it.level === 'low');
   const none = s.items.filter(it=>it.now === null);
@@ -2692,7 +2697,7 @@ function stockAlerts(s){
 function renderHomeAlert(s){
   const box = $('homeAlert'); if (!box) return;
   const tab = document.querySelector('nav.tabs button[data-v="stock"]');
-  const A = stockAlerts(s);
+  const A = inHosp() ? null : stockAlerts(s);   // 入院中は、家の薬の数が合わないので出さない（v274）
   const n = A ? A.short.length + A.low.length : 0;
   if (tab) tab.classList.toggle('hasDot', n > 0);
   if (!A || !n){ box.style.display = 'none'; box.innerHTML = ''; return; }
@@ -2769,8 +2774,14 @@ const schHidden = () => {
   if (S && typeof S.showHome === 'boolean') return !S.showHome;
   try { return localStorage.getItem('tbSchHide') === '1'; } catch(e){ return false; }
 };
+// 入院中（v274）：スプシ「まとめとアラート」の「服薬の通知 送る」が「いいえ」の間。通知メールと同じスイッチで、薬の判定・すすめる文を出さない
+function inHosp(S){ S = S || (home && home.sched); return !!(S && S.md && S.md.send === false); }
 function renderHomeSched(){
   const card = $('homeSched'); if (!card) return;
+  const hosp = inHosp();
+  ['recHosp','setHosp'].forEach(id=>{ $(id).style.display = hosp ? '' : 'none'; });
+  $('bdOpenBtn').style.display = hosp ? 'none' : '';
+  if (hosp){ card.style.display = 'none'; $('homeOki').style.display = 'none'; if (view !== 'settings') renderSchSet(); return; }
   const S = home && home.sched;
   if (!S || S.err){ card.style.display = 'none'; $('homeOki').style.display = 'none'; return; }
   card.style.display = '';
@@ -3057,6 +3068,7 @@ function mdHomeState(now){
 }
 function renderHomeMd(){
   const el = $('homeMd'); if (!el) return;
+  if (inHosp()){ el.innerHTML = '<div class="mdCard"><b>🏥 入院中</b><br><span class="ph">薬は病院が</span><span class="ph">管理しています。</span><small><span class="ph">飲む時間・飲んでよいかは、</span><span class="ph">看護師さんに聞いてください。</span></small></div>'; return; }
   const st = mdHomeState(), o = st.oxy, ph = s=> '<span class="ph">' + s + '</span>';
   let h = '';
   if (o){
@@ -3583,6 +3595,7 @@ function renderHome(){
     // 降圧剤の目安（色とは別の1行。上の血圧で見る）
     // 2026-12-07 v162：先頭に「降圧剤」の札を付け、文は札のあとに続ける（札＋文の2つに分けて表示）
     const pill = (L.lo && lvl) ? (sysN <= L.lo ? '見送りの目安（今の上の血圧 '+sysN+'）' : sysN < L.th ? '迷う帯（今の上の血圧 '+sysN+'）\n少したって測り直し' : (tkn ? 'きょう飲んだ（'+tkn+'）' : !homeDay() ? 'きょう飲んだかを確認中です' : '飲む目安（今の上の血圧 '+sysN+'）')) : '';
+    const hosp = inHosp();   // 入院中は、薬と受診の案内を出さない（v274）
     // 比べる2行：本来（レンビマ前）110/70前後（決め打ち。差は10きざみ）／ふだん（直近4週の平均。差は1きざみ）
     const sgn = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
     const r10 = n => Math.round(n/10)*10;
@@ -3623,9 +3636,9 @@ function renderHome(){
     const sosBtnHtml = '<button type="button" id="signSos" style="margin-top:6px;min-height:44px;padding:6px 14px;border-radius:10px;border:2px solid #8a1f0e;background:#fff;color:#8a1f0e;font-weight:700;font-size:16px">困ったとき（救急サイン）を見る</button>';
     const sosBanner = (lvl > 0 && lvl < 5 && topRow && topRow.v === 5)
       ? '<div class="sosBanner">きょう「すぐ相談」の回あり（'+todayRows.filter(x=>x.v === 5).map(x=>esc(x.s)).join('・')+'）<br>'+sosBtnHtml+'</div>' : '';
-    const pillHtml = pill ? '<div class="pillBox"><span class="pillTag">降圧剤</span><span>'+esc(pill).replace(/（([^）]*)）/g,'<span class="ph">（$1）</span>').replace(/\n/g,'<br>')+'</span></div>' : '';
+    const pillHtml = pill && !hosp ? '<div class="pillBox"><span class="pillTag">降圧剤</span><span>'+esc(pill).replace(/（([^）]*)）/g,'<span class="ph">（$1）</span>').replace(/\n/g,'<br>')+'</span></div>' : '';
     sg.innerHTML = '<div class="signTop"><div class="big">'+(lvl ? '判定：'+word : word)+'</div>'+(face ? '<div class="face">'+face+'</div>' : '')+'</div>'
-      + '<div class="advice" style="margin-top:6px">'+more+'</div>'
+      + '<div class="advice" style="margin-top:6px">'+(hosp ? ph('入院中です。')+ph('気になることは')+ph('看護師さんに伝えてください') : more)+'</div>'
       + sosBanner
       + goalLine
       + ((lvl && (!limGaps(L).vh || !limGaps(L).vl)) ? '<div class="detail" style="font-size:13px">「すぐ相談」の基準が読めていません（高めまでの判定です）</div>' : '')
@@ -3639,7 +3652,7 @@ function renderHome(){
   let tr = h.todayRec;
   // 0:00〜4:59 に飲んで前の日の「夜」の枠に書いた分も、暦ではきょう飲んでいる。「記録がありません」と出さない（v268）
   { const l0 = lastLen(); if (!tr.time && tr.lenvima !== '休薬' && l0 && l0.date === h.today) tr = Object.assign({}, tr, { time:l0.time, days:l0.days }); }
-  $('homeMed').innerHTML = tr.time ? '✓ レンビマ '+tr.time+'に服用しました' + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : '')
+  $('homeMed').innerHTML = inHosp() && !tr.time ? '入院中（薬は病院が管理）' : tr.time ? '✓ レンビマ '+tr.time+'に服用しました' + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : '')
     : (tr.lenvima==='休薬' ? 'きょうは休薬日です' : 'レンビマ：きょうはまだ記録がありません' + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : ''));
   const nn = s=>{ const m = String(s).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? Number(m[1])*10000+Number(m[2])*100+Number(m[3]) : 0; };
   const calFut = ((h.cal||{}).events||[]).filter(e=> nn(e.date) > nn(h.today));
