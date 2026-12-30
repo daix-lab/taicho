@@ -1160,8 +1160,6 @@
 <div class="view" id="view-labs">
   <div class="pageTitle">血液検査</div>
   <div class="pageSub" id="lbSub">読み込み中…</div>
-  <button class="camBtn" id="lbCam" style="display:block">📷 紙を撮って読む</button>
-  <button class="camBtn" id="lbPickImg" style="display:block">🖼️ 画像から選んで読む</button>
   <div class="lbHalf">
     <div class="t">左右に分けて読む</div>
     <div class="note" style="margin:0 0 6px">字が大きく写るので、読める項目が増えます。紙の半分だけを画面いっぱいに写してください。</div>
@@ -5618,8 +5616,6 @@ function labChoose(part, src){
   if (labReading){ toast('前の写真を読み取り中です。終わってから押してください'); return; }
   labPart = part; $(src === 'cam' ? 'lbFile' : 'lbImgFile').click();
 }
-$('lbCam').onclick = ()=> labChoose('', 'cam');
-$('lbPickImg').onclick = ()=> labChoose('', 'img');
 document.querySelectorAll('.lbHalf button').forEach(b=> b.onclick = ()=> labChoose(b.dataset.part, b.dataset.src));
 $('lbFile').onchange = $('lbImgFile').onchange = e=>{ const f = e.target.files[0]; e.target.value = ''; if (f) readLabShot(f, labPart); };
 $('lbHand').onclick = openLabHand;
