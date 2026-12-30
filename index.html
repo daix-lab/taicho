@@ -663,6 +663,11 @@
   .mdLine{display:block;width:100%;text-align:left;background:#f4f6f8;border:1px solid #c9d3dd;border-radius:12px;padding:8px 12px;margin:8px 0 0;font-size:16px;color:#2f3e4e;line-height:1.5}
   .mdLine small{display:block;font-size:13px;color:#55687a}
   .mdLine .go{float:right;color:#55687a}
+  .plDex{background:#fff7e0;border:1px solid #e6cf8f;border-radius:12px;padding:8px 12px;font-size:16px;line-height:1.6}
+  .plDex b{font-size:18px}
+  .plLater{display:flex;gap:10px;padding:7px 12px;font-size:15px;line-height:1.5;color:var(--sub);border-bottom:1px dotted var(--line)}
+  .plLater b{flex:none;min-width:48px;color:var(--ink)}
+  .plNote{font-size:15px;line-height:1.6;margin-top:6px;color:#2f3e4e}
   .mdRec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
   .tellRow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.5}
   .tellRow button{min-height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700;padding:4px 10px}
@@ -793,7 +798,7 @@
   </details>
 
   <section class="card" id="homeSched" style="display:none">
-    <h2>きょうの定時の薬</h2>
+    <h2 id="schTitle">きょうの定時の薬</h2>
     <div id="schNext"></div>
     <div id="schRest"></div>
   </section>
@@ -894,6 +899,10 @@
       <button class="toggle" id="bpSkipBtn">降圧剤 見送り<small>血圧が低いとき</small></button>
       <button class="toggle" id="thyBtn">夜の薬<small>チラーヂン・ウルソ</small></button>
     </div>
+    <div class="mdRec" id="plRec" style="display:none">
+      <button class="toggle" id="dexBtn">デカドロン<small>—</small></button>
+      <button class="toggle" id="lanBtn">ランソプラゾール<small>—</small></button>
+    </div>
 
     <div class="tonHead">
       <div class="lbl">頓服<small>押すとすぐ記録</small></div>
@@ -987,6 +996,7 @@
   <section class="card">
     <h2>💊 定時の薬</h2>
     <div class="setHelp">決まった時刻に飲む薬です。<br>ホームの「きょうの定時の薬」に出ます。</div>
+    <div class="mdCard" id="setPlan" style="display:none;margin:0 0 12px"><b>いまは使っていません</b><small><span class="ph">退院後の飲み方が</span><span class="ph">動いているためです。</span><br><span class="ph">時刻や量は、スプシの</span><br><span class="ph">「まとめとアラート」タブ</span><br><span class="ph">「■ 10」で直します。</span></small></div>
     <div id="schSetBody"></div>
   </section>
 
@@ -1449,6 +1459,8 @@ function buildStatic(){
   $('amloBtn').onclick = ()=>toggleMed('amlo');
   $('thyBtn').onclick = ()=>mdRecToggle('thy');        // 夜の薬（v239）
   $('bpSkipBtn').onclick = ()=>mdRecToggle('skip');    // 降圧剤の見送り（v239）
+  $('dexBtn').onclick = ()=>mdRecToggle('dex');        // 退院後の飲み方（v279）
+  $('lanBtn').onclick = ()=>mdRecToggle('lan');
   $('enalaBtn').onclick = ()=>toggleMed('enala');
   document.querySelectorAll('[data-ton]').forEach(b=> b.onclick = ()=>tonpuku(1, b.dataset.ton));
   $('tonMinus').onclick = ()=>tonpuku(-1);
@@ -1945,7 +1957,7 @@ function memoFmt(s){
   const rs = q[3] ? q[3].replace(/^[（(]/,'').replace(/[）)]$/,'') : '';
   return '<span class="mf"><span class="l1"><span class="tm">'+esc(m[1])+'</span><span class="nm">'+esc(q[1].trim())+'</span>'+(q[2] ? '<span class="ds">'+esc(q[2].replace(/\s+/g,''))+'</span>' : '')+'</span>'+(rs ? '<span class="rs">'+esc(rs)+'</span>' : '')+'</span>';
 }
-function tonEntries(){ return String(rowNow().memo||'').split('　').filter(s=>/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(s) && !THY_RE.test(s) && !SKIP_RE.test(s)); }   // 夜の薬・降圧剤の見送りは、専用のボタンで出す（v239）
+function tonEntries(){ return String(rowNow().memo||'').split('　').filter(s=>/^(\d{1,2}:\d{2}|朝|昼|夜) /.test(s) && !THY_RE.test(s) && !SKIP_RE.test(s) && !DEX_RE.test(s) && !LAN_RE.test(s)); }   // 夜の薬・降圧剤の見送りは、専用のボタンで出す（v239）
 function renderTonList(){
   const box = $('tonList'); if (!box) return;
   box.innerHTML = '';
@@ -2814,6 +2826,9 @@ function renderHomeSched(){
   const S = home && home.sched;
   if (!S || S.err){ card.style.display = 'none'; $('homeOki').style.display = 'none'; return; }
   card.style.display = '';
+  const plan = plGet();
+  $('schTitle').textContent = plan ? '次に飲む薬' : 'きょうの定時の薬';
+  if (plan){ plRenderHome(plan); if (view !== 'settings') renderSchSet(); return; }
   const now = schNowMin(), D = nowSlot().date;
   // ① 定時の薬
   const slots = schSlotList();
@@ -2875,7 +2890,7 @@ function renderSchSet(reset){
   if (reset !== false || !schDraft){
     schDraft = { doses: schDoses().map(d=>({ time: String(d.time).replace(/^(\d):/,'0$1:'), items: schParse(d.items).map(i=>({ name:i.name, dose:i.dose })) })) };
   }
-  const box = $('schSetBody');
+  const box = $('schSetBody'); $('setPlan').style.display = plGet() ? '' : 'none';
   let h = '<datalist id="schNames">'+SCH_NAMES.map(n=>'<option value="'+n+'">').join('')+'</datalist>';
   h += schDraft.doses.map((d,i)=>'<div class="setDose" data-i="'+i+'"><div class="tm"><span style="white-space:nowrap">'+(i+1)+'回目</span>'+schTimeSel(d.time)+'<button class="setSmall" data-act="delDose" style="margin:0 0 0 auto">この回を消す</button></div>'
     + '<div class="setHd"><span>薬の名前</span><span>量</span><span></span></div>' + d.items.map((it,j)=>'<div class="setItem" data-j="'+j+'"><input class="nmIn" list="schNames" placeholder="薬の名前" value="'+esc(it.name)+'"><input class="dsIn" placeholder="量 例 5mg" value="'+esc(it.dose)+'"><button data-act="delItem">✕</button></div>').join('')
@@ -2951,9 +2966,10 @@ async function schSave(){
   busy(false);
 }
 async function schAfter(){ home = null; pocket = null; await loadHome(); }
-async function schTake(time){
-  const S = home.sched, D = nowSlot().date, t = nowHHMM();
-  const sl = schSlotList().find(x=>x.time === time); if (!sl) return;
+async function schTake(time){ await schTakeSl(schSlotList().find(x=>x.time === time)); }
+async function schTakeSl(sl){
+  if (!sl) return;
+  const D = nowSlot().date, t = nowHHMM(), time = sl.time;
   const slot = sl.slot, todo = sl.items.filter(i=>!i.done); if (!todo.length) return;
   const f = {}, toks = [];
   todo.forEach(i=>{
@@ -2998,6 +3014,7 @@ async function schRestTake(){
 // メールは服薬の通知.gs（15分ごと）。ここはホームの表示と、記録タブの「夜の薬」「降圧剤 見送り」ボタン。決め方は gs と同じ
 // 備考に足す形：「23:05 チラーヂン・ウルソ」「10:05 降圧剤見送り（上108）」。Q列（頓服）・M・N列には書かない
 const THY_RE = /^(\d{1,2}:\d{2}) チラーヂン・ウルソ$/, SKIP_RE = /^(\d{1,2}:\d{2}) 降圧剤見送り/;
+const DEX_RE = /^(\d{1,2}:\d{2}) デカドロン/, LAN_RE = /^(\d{1,2}:\d{2}) ランソプラゾール/;
 const MD_DEF = { oxyH:20, oxyEarly:1320, oxySkipH:3, morning:660, night:1440, lenH:26, send:true, lo:110 };
 const mdToks = memo => String(memo||'').split('　').filter(Boolean);
 function mdRecFind(re, slots){
@@ -3011,12 +3028,20 @@ function mdRecRender(){
   tb.innerHTML = (th ? '✓ ' : '') + '夜の薬<small>チラーヂン・ウルソ<br>' + (th ? esc(th.t.split(' ')[0]) + ' 飲んだ' : '押して記録') + '</small>';
   sb.className = 'toggle' + (sk ? ' on' : '');
   sb.innerHTML = (sk ? '✓ ' : '') + '降圧剤 見送り<small>' + (sk ? esc(sk.t.replace(/^(\S+) 降圧剤見送り/, '$1')) + '<br>押すと取り消し' : '血圧が低いとき<br>この時間帯に記録') + '</small>';
+  // デカドロン・ランソプラゾール（退院後の飲み方。スプシの表にある日だけ出す。記録があれば、いつでも出す）
+  const dx = plDex(cur.date), dh = mdRecFind(DEX_RE, SLOTS), lh = mdRecFind(LAN_RE, SLOTS), lo = plLansoOn(cur.date);
+  const pb = (el, on, hit, name, sub)=>{ el.style.display = on || hit ? '' : 'none'; el.className = 'toggle' + (hit ? ' on' : '');
+    el.innerHTML = (hit ? '✓ ' : '') + name + '<small>' + (hit ? esc(hit.t.split(' ')[0]) + ' 飲んだ' : sub) + '</small>'; };
+  pb($('dexBtn'), !!dx, dh, 'デカドロン', dx ? esc(dx.dose) + (dx.tab ? '（' + esc(dx.tab) + '）' : '') + '<br>押して記録' : '');
+  pb($('lanBtn'), lo, lh, 'ランソプラゾール', '夕食後<br>押して記録');
+  $('plRec').style.display = dx || lo || dh || lh ? '' : 'none';
 }
 async function mdRecToggle(kind){
   if (!data) return;
-  const isThy = kind === 'thy', D = cur.date, S0 = cur.slot;
-  const name = isThy ? '夜の薬（チラーヂン・ウルソ）' : '降圧剤の見送り';
-  const hit = isThy ? mdRecFind(THY_RE, SLOTS) : mdRecFind(SKIP_RE, [S0]);
+  const isSkip = kind === 'skip', D = cur.date, S0 = cur.slot, dx = kind === 'dex' ? plDex(D) : null;
+  const name = { thy:'夜の薬（チラーヂン・ウルソ）', skip:'降圧剤の見送り', dex:'デカドロン', lan:'ランソプラゾール' }[kind];
+  const hit = isSkip ? mdRecFind(SKIP_RE, [S0]) : mdRecFind({ thy:THY_RE, dex:DEX_RE, lan:LAN_RE }[kind], SLOTS);
+  if (kind === 'dex' && !hit && !dx) return;
   const after = r=>{ if (cur.date === D){ const had = dirty(); data = r; if (!had) loadForm(); renderAll(); } home = null; };
   if (hit){
     if (!confirm(name + 'の記録（' + hit.t.split(' ')[0] + '）を取り消しますか？')) return;
@@ -3026,10 +3051,10 @@ async function mdRecToggle(kind){
     busy(false); return;
   }
   const n = nowSlot();
-  const t = (n.date === D && n.slot === S0) ? nowHHMM() : await promptTime(isThy ? '夜の薬を飲んだ時刻' : '降圧剤を見送った時刻', '', { sub:'時と分を選べます', noneLabel:'やめる', cancelVal:'' });
+  const t = (n.date === D && n.slot === S0) ? nowHHMM() : await promptTime(isSkip ? '降圧剤を見送った時刻' : (kind === 'thy' ? '夜の薬' : name) + 'を飲んだ時刻', '', { sub:'時と分を選べます', noneLabel:'やめる', cancelVal:'' });
   if (!t) return;
   const sys = Number(rowNow().sys || form.sys) || 0;   // 上の数字は、その時間帯の血圧
-  const tok = isThy ? t + ' チラーヂン・ウルソ' : t + ' 降圧剤見送り' + (sys ? '（上' + sys + '）' : '');
+  const tok = t + ' ' + { thy:'チラーヂン・ウルソ', lan:'ランソプラゾール', dex:'デカドロン' + (dx ? dx.dose : ''), skip:'降圧剤見送り' + (sys ? '（上' + sys + '）' : '') }[kind];
   busy(true);
   try{
     after(await call('tbTonpuku', D, S0, 0, tok, ''));
@@ -3098,6 +3123,7 @@ function mdHomeState(now){
 function renderHomeMd(){
   const el = $('homeMd'); if (!el) return;
   if (inHosp()){ el.innerHTML = '<div class="mdCard"><b>🏥 入院中</b><br><span class="ph">薬は病院が</span><span class="ph">管理しています。</span><small><span class="ph">飲む時間・飲んでよいかは、</span><span class="ph">看護師さんに聞いてください。</span></small></div>'; return; }
+  if (plGet()){ el.innerHTML = ''; return; }   // 退院後の飲み方の間は「次に飲む薬」のカードにまとめて出す（v279）
   const st = mdHomeState(), o = st.oxy, ph = s=> '<span class="ph">' + s + '</span>';
   let h = '';
   if (o){
@@ -3110,6 +3136,115 @@ function renderHomeMd(){
   h += st.lines.map((x, i)=> '<button type="button" class="mdLine" data-md="' + i + '"><span class="go">記録へ ›</span>' + esc(x.text) + (x.sub ? '<small>' + esc(x.sub) + '</small>' : '') + '</button>').join('');
   el.innerHTML = h;
   el.querySelectorAll('[data-md]').forEach(b=> b.onclick = ()=>{ const x = st.lines[+b.dataset.md]; showView('rec'); switchTo(x.date, x.slot); });
+}
+
+// ───── 退院後の飲み方（レンビマ休薬中。v279・2026-12-30）─────
+// 時刻・量・日付・血圧の境目は、すべてスプシ「まとめとアラート」■10 から読む（home.sched.md.plan）。ここには書かない。決め方は服薬の通知.gs の mdJudgePlan_ と同じ
+let plKeep = null;   // 記録のあと home が空になる間も、記録タブのボタンを出しておくために覚える
+function plGet(){ const S = home && home.sched; if (S && !S.err) plKeep = (S.md && S.md.plan) || null; return plKeep && plKeep.on ? plKeep : null; }
+function plDex(D){ const P = plGet(); return (P && P.dexa.find(x=>x.d === D)) || null; }
+function plLansoOn(D){ const P = plGet(); return !!P && !!P.lansoEnd && D <= P.lansoEnd && (!P.dexa.length || D >= P.dexa[0].d); }
+const plHM = m => Math.floor(m/60)%24 + ':' + pad(m%60);
+// きょう（5:00〜次の5:00）の記録と血圧
+function plDay(D){
+  const R = {}, S = {}, dn = mdDayN(D)*1440, oxy = [];
+  SLOTS.forEach(s=>{ R[s] = schRow(D, s); const x = ((home && home.rec10) || []).find(r=>r.date === D && r.slot === s); S[s] = x && Number(x.sys) > 0 ? Number(x.sys) : null;
+    mdToks(R[s].memo).forEach(k=>{ const m = k.match(/^(\d{1,2}):(\d{2}) オキシコドン/); if (m) oxy.push({ at: mdAt(mdDayN(D), s, +m[1], +m[2]) - dn, t: m[1]+':'+m[2] }); }); });
+  const tok = re=>{ for (const s of SLOTS){ const k = mdToks(R[s].memo).find(x=>re.test(x)); if (k) return k.split(' ')[0]; } return ''; };
+  const skip = ss=>{ for (const s of ss){ const k = mdToks(R[s].memo).find(x=>SKIP_RE.test(x)); if (k) return k.split(' ')[0]; } return ''; };
+  const oxyIn = (a, b)=> oxy.find(o=>o.at >= a && o.at < b);
+  return { R, S, tok, skip, oxyIn };
+}
+function plSlots(P){
+  const D = nowSlot().date, d = plDay(D), now = schNowMin(), md = home.sched.md, lo = Number(md.lo) || 0;
+  const it = (name, dose, t, kind)=>({ name, dose: dose || '', done: !!t, time: t || '', kind: kind || 'tok' });
+  const bp = (k, ss)=>{ const s = ss.find(x=>d.R[x][k]); return s ? it(MEDNAME[k], P.bp, medTimeOf(k, d.R[s].memo) || s, k) : null; };
+  const out = [], add = (key, slot, at, al, items, notes, o)=> out.push(Object.assign({ key, slot, at, al, time: plHM(at), items: items.filter(Boolean), notes }, o));
+  // 朝：デカドロン・オキシコドン・降圧剤（上が境目以上のときだけ）
+  { const dx = plDex(D), notes = [], items = []; let need = false, canSkip = false;
+    if (dx) items.push(it('デカドロン', dx.dose, d.tok(DEX_RE)));
+    const o = d.oxyIn(300, 1020);
+    if (o || now < 1020) items.push(it('オキシコドン', P.oxy, o && o.t)); else notes.push('オキシコドン：朝の記録なし');
+    const ta = bp('amlo', ['朝','昼']), te = bp('enala', ['朝','昼']), sk = d.skip(['朝','昼']), s = d.S['朝'] || d.S['昼'];
+    if (ta || te) items.push(ta, te);
+    else if (sk) notes.push('降圧剤：'+sk+' 見送り');
+    else if (!s){ if (now < 1020){ notes.push('降圧剤：血圧を測ってから'); need = true; } else notes.push('降圧剤：朝の血圧の記録なし'); }
+    else if (s >= P.amlo){ items.push(it(MEDNAME.amlo, P.bp, '', 'amlo')); canSkip = true; }
+    else notes.push('降圧剤：見送りの目安（上 '+s+'）');
+    add('am', '朝', P.t.am, P.al.am, items, notes, { need, canSkip, sys:s, noBtn: now >= 1440 }); }
+  // 夕：ランソプラゾール
+  if (plLansoOn(D)) add('eve', '夜', P.t.eve, P.al.eve, [it('ランソプラゾール', '', d.tok(LAN_RE))], [], {});
+  // 夜：オキシコドン
+  { const o = d.oxyIn(1020, 1740); add('night', '夜', P.t.night, P.al.night, [it('オキシコドン', P.oxy, o && o.t)], ['体温・血圧・両手の力を確かめる'], {}); }
+  // 夜の降圧剤：エナラプリルは毎晩が基本。上が低め以下なら両方見送り、境目以上ならアムロジピンも
+  { const notes = [], items = []; let canSkip = false, restNote = false;
+    const ta = bp('amlo', ['夜']), te = bp('enala', ['夜']), sk = d.skip(['夜']), s = d.S['夜'];
+    if (ta || te) items.push(te, ta);
+    else if (sk) notes.push('降圧剤：'+sk+' 見送り');
+    else if (s && s <= lo){ notes.push('降圧剤：両方見送りの目安（上 '+s+'）'); }
+    else { items.push(it(MEDNAME.enala, P.bp, '', 'enala')); if (s >= P.both) items.push(it(MEDNAME.amlo, P.bp, '', 'amlo'));
+      notes.push(s ? '今の上の血圧 '+s : '血圧を測ってから決める'); canSkip = true; restNote = true; }
+    items.push(it('チラーヂン・ウルソ', '', d.tok(THY_RE)));
+    add('bp', '夜', P.t.bp, Number(md.night) || 1440, items, notes, { canSkip, restNote, sys:s, lo }); }
+  out.forEach(s=>{ s.all = !s.need && s.items.every(i=>i.done); s.over = !s.all && now >= s.al; });
+  return out.filter(s=>s.items.length || s.need);
+}
+function plDexHtml(P){
+  const D = nowSlot().date, ph = s=>'<span class="ph">'+s+'</span>', i = P.dexa.findIndex(x=>x.d === D), n = P.dexa.length;
+  if (i >= 0){
+    const x = P.dexa[i], down = i > 0 && parseFloat(x.dose) < parseFloat(P.dexa[i-1].dose);
+    return '<div class="plDex"><b>'+ph('きょうのデカドロン：'+esc(x.dose))+'</b>'+(x.tab ? '<br>'+ph('（'+esc(x.tab)+'）') : '')
+      + (down ? '<br>'+ph('きょうから量が減ります。')+'<br>'+ph('痛みの戻りに気をつける日') : '')+'</div>';
+  }
+  if (n && mdDayN(D) === mdDayN(P.dexa[n-1].d) + 1) return '<div class="plDex">'+ph('デカドロンは、きのうで終わり。')+'<br>'+ph('痛みの戻りに気をつける日')+'</div>';
+  return '';
+}
+function plRenderHome(P){
+  $('schRest').innerHTML = ''; $('homeOki').style.display = 'none';
+  const box = $('schNext');
+  if (schHidden()){ box.innerHTML = plDexHtml(P) + '<div class="schNote"><b>表示をオフにしています</b><br><span style="color:var(--sub)">右上の歯車(設定)でオンにできます</span></div>'; return; }
+  const list = plSlots(P), now = schNowMin(), nx = list.find(s=>!s.all && !s.over);
+  let h = plDexHtml(P);
+  if (list.every(s=>s.all)) h += '<div class="schNote" style="font-weight:700">✓ きょうの分は、ぜんぶ記録しました</div>';
+  h += list.map(s=>{
+    const names = s.items.map(i=>i.name+i.dose);
+    if (s.all) return '<div class="schBlk done"><div class="schHd"><span>'+s.time+'</span><small>✓ 記録しました</small></div><ul>'
+      + s.items.map(i=>'<li class="ok">'+esc(i.name+i.dose)+'　<small>'+esc(i.time)+'</small></li>').join('')+'</ul>'+s.notes.filter(x=>/^降圧剤|記録なし/.test(x)).map(x=>'<div class="plNote">'+esc(x)+'</div>').join('')+'</div>';
+    if (!s.over && s !== nx) return '<div class="plLater"><b>'+s.time+'</b><span>'+names.map(x=>'<span class="ph">'+esc(x)+'</span>').join('<br>')+'</span></div>';
+    const todo = s.items.filter(i=>!i.done);
+    return '<div class="schBlk '+(s.over ? 'over' : 'next')+'"><div class="schHd"><span>'+s.time+'</span><small>'+(s.over ? 'まだ記録がありません' : now >= s.at ? 'いまの時間です' : (s.at - now <= 60 ? 'もうすぐ' : 'つぎ'))+'</small></div><ul>'
+      + s.items.map(i=>'<li class="'+(i.done ? 'ok' : 'no')+'">'+esc(i.name+i.dose)+(i.done ? '　<small style="color:var(--sub)">'+esc(i.time)+'</small>' : '')+'</li>').join('')+'</ul>'
+      + s.notes.map(x=>'<div class="plNote">'+esc(x)+'</div>').join('')
+      + (s.restNote ? '<div class="plNote"><b>休む晩</b>：'+['上が'+s.lo+'以下、','立つとふらつく、','下痢が続く、','吐く、','食事や水分がとれない、','尿が減った'].map(x=>'<span class="ph">'+x+'</span>').join('')+'</div>' : '')
+      + (todo.length && !s.noBtn ? '<button class="goBtn" data-pl="'+s.key+'">'+(todo.length < s.items.length ? '残りを飲んだ' : '飲んだ')+'</button>' : '')
+      + (s.canSkip && !s.noBtn ? '<button class="goBtn light" data-plskip="'+s.key+'">降圧剤は見送り</button>' : '')+'</div>';
+  }).join('');
+  box.innerHTML = h;
+  box.querySelectorAll('[data-pl]').forEach(b=> b.onclick = ()=> schTakeSl(plSlots(P).find(s=>s.key === b.dataset.pl)));
+  box.querySelectorAll('[data-plskip]').forEach(b=> b.onclick = ()=> plSkip(plSlots(P).find(s=>s.key === b.dataset.plskip)));
+}
+async function plSkip(sl){
+  if (!sl) return;
+  const D = nowSlot().date, tok = nowHHMM()+' 降圧剤見送り'+(sl.sys ? '（上'+sl.sys+'）' : '');
+  const put = async (add, del)=>{ const r = await call('tbTonpuku', D, sl.slot, 0, add, del); if (cur.date === D){ const had = dirty(); data = r; if (!had) loadForm(); renderAll(); } await schAfter(); };
+  busy(true);
+  try{
+    await put(tok, '');
+    toast('降圧剤の見送りを記録しました', async ()=>{ busy(true); try{ await put('', tok); }catch(e){ showErr(e.message||e); } busy(false); });
+  }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
+  busy(false);
+}
+// ホームの判定カードの「降圧剤」の1行。朝と夜で決まりがちがう
+function plPill(lt){
+  const P = plGet(), D = nowSlot().date, d = plDay(D), lo = Number(home.sched.md.lo) || 0, night = lt.slot === '夜';
+  if (lt.date !== D) return '血圧を測ってから決めます';
+  const ss = night ? ['夜'] : ['朝','昼'], w = night ? '夜' : '朝', tk = [];
+  ss.forEach(s=>['enala','amlo'].forEach(k=>{ if (d.R[s][k]) tk.push(MEDNAME[k]+' '+(medTimeOf(k, d.R[s].memo) || s)); }));
+  if (tk.length) return w+'の分は飲んだ\n'+tk.join('\n');
+  const sk = d.skip(ss); if (sk) return w+'の分は見送り（'+sk+'）';
+  const s = night ? Number(lt.sys) : (d.S['朝'] || Number(lt.sys)), up = '（'+w+'の上の血圧 '+s+'）';
+  if (!night) return s >= P.amlo ? 'アムロジピン'+P.bp+'の目安\n'+up : '見送りの目安\n'+up;
+  return s <= lo ? '両方見送りの目安\n'+up : s >= P.both ? 'エナラプリル'+P.bp+'と\nアムロジピン'+P.bp+'の目安\n'+up : 'エナラプリル'+P.bp+'だけの目安\n'+up;
 }
 
 // ───── 案3 ほっとホーム ─────
@@ -3223,7 +3358,7 @@ function buildMedLines(rows, date){
     });
   });
   // レンビマ以外に飲んだ薬を全部（アプリで押した頓服の記録＋スプシの備考に手で書いた薬名）。「薬名／朝昼夜 時刻・量・理由」
-  const known = ['オキノーム','ロキソニン','プレガバリン','オキシコドン','チラーヂン'];
+  const known = ['オキノーム','ロキソニン','プレガバリン','オキシコドン','チラーヂン','デカドロン','ランソプラゾール'];
   ((stock && stock.items) || []).forEach(it=>{ const n = String(it.name||'').split(/[\s（(\d]/)[0]; if (n && !known.includes(n)) known.push(n); });
   userMedNames().forEach(n=>{ if (n && !known.includes(n)) known.push(n); });   // 「ほかの薬」で入れた名前（この端末だけ覚える）
   const isKnownMed = one => { const pn = medNorm(one); return known.some(n=> pn.indexOf(medNorm(n)) >= 0); };   // 薬の名前として知っているものだけ薬の行にする（「9:00 リンゴ1個完食」を薬にしない。2026-12-05）
@@ -3566,6 +3701,7 @@ function renderEmg(rows){
 }
 function renderHome(){
   const h = home, L = h.limits;
+  plGet(); mdRecRender();   // 設定が読めたら、記録タブのデカドロン・ランソプラゾールのボタンも出す（v279）
   renderHomeMedList();
   try { renderHomeSched(); } catch(e){ console.error(e); }
   renderLenvimaInfo();
@@ -3623,7 +3759,7 @@ function renderHome(){
     }catch(e){}
     // 降圧剤の目安（色とは別の1行。上の血圧で見る）
     // 2026-12-07 v162：先頭に「降圧剤」の札を付け、文は札のあとに続ける（札＋文の2つに分けて表示）
-    const pill = (L.lo && lvl) ? (sysN <= L.lo ? '見送りの目安（今の上の血圧 '+sysN+'）' : sysN < L.th ? '迷う帯（今の上の血圧 '+sysN+'）\n少したって測り直し' : (tkn ? 'きょう飲んだ（'+tkn+'）' : !homeDay() ? 'きょう飲んだかを確認中です' : '飲む目安（今の上の血圧 '+sysN+'）')) : '';
+    const pill = plGet() ? plPill(lt) : (L.lo && lvl) ? (sysN <= L.lo ? '見送りの目安（今の上の血圧 '+sysN+'）' : sysN < L.th ? '迷う帯（今の上の血圧 '+sysN+'）\n少したって測り直し' : (tkn ? 'きょう飲んだ（'+tkn+'）' : !homeDay() ? 'きょう飲んだかを確認中です' : '飲む目安（今の上の血圧 '+sysN+'）')) : '';
     const hosp = inHosp();   // 入院中は、薬と受診の案内を出さない（v274）
     // 比べる2行：本来（レンビマ前）110/70前後（決め打ち。差は10きざみ）／ふだん（直近4週の平均。差は1きざみ）
     const sgn = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
@@ -3682,7 +3818,7 @@ function renderHome(){
   // 0:00〜4:59 に飲んで前の日の「夜」の枠に書いた分も、暦ではきょう飲んでいる。「記録がありません」と出さない（v268）
   { const l0 = lastLen(); if (!tr.time && tr.lenvima !== '休薬' && l0 && l0.date === h.today) tr = Object.assign({}, tr, { time:l0.time, days:l0.days }); }
   $('homeMed').innerHTML = inHosp() && !tr.time ? '入院中（薬は病院が管理）' : tr.time ? '✓ レンビマ '+tr.time+'に服用しました' + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : '')
-    : (tr.lenvima==='休薬' ? 'きょうは休薬日です' : 'レンビマ：きょうはまだ記録がありません' + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : ''));
+    : (tr.lenvima==='休薬' ? 'きょうは休薬日です' : (plGet() ? 'レンビマ：休薬中' : 'レンビマ：きょうはまだ記録がありません') + (tr.days ? '<br><span style="color:var(--sub);font-size:15px">'+esc(tr.days)+'</span>' : ''));
   const nn = s=>{ const m = String(s).match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? Number(m[1])*10000+Number(m[2])*100+Number(m[3]) : 0; };
   const calFut = ((h.cal||{}).events||[]).filter(e=> nn(e.date) > nn(h.today));
   const dayLeft = d=>{ const a = String(d).split('/').map(Number), b = String(h.today).split('/').map(Number);

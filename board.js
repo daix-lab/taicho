@@ -162,13 +162,14 @@ function bdState(name, list, set, now){
   const last = past[past.length-1] || null;
   const count = list.filter(e=>e.dn === today).length;
   const untimed = list.some(e=>e.at === null && (e.dn === today || e.dn > (last ? last.dn : -1)));
-  const rest = name === 'レンビマ' && SLOTS.some(s=> String(((bd.day.rows||{})[s]||{}).lenvima||'').indexOf('休薬') === 0);
+  const plan = !!(bd.sched && bd.sched.md && bd.sched.md.plan && bd.sched.md.plan.on);   // 退院後の飲み方（レンビマ休薬中。v279）
+  const rest = name === 'レンビマ' && (plan || SLOTS.some(s=> String(((bd.day.rows||{})[s]||{}).lenvima||'').indexOf('休薬') === 0));
   const s = { last, count, max, ivl, untimed };
   const put = (cls, a, b)=>Object.assign(s, { cls, a, b: b||'' });
   if (Date.now() - bd.okAt > BD_STALE) return put('none', '記録が古いです', '更新してから確かめて');
   if (timed.length > past.length) return put('none', '先の時刻の記録があります', '時刻を確かめて');
   if (untimed) return put('none', '時刻のない記録があります', '飲んだ時刻を確かめて');
-  if (rest && !count) return put('done', 'きょうは休薬');
+  if (rest && !count) return put('done', plan ? '休薬中' : 'きょうは休薬');
   if (max && count >= max) return put('done', '✓ きょうの分は', '飲みました');
   if (!list.length){ const f = bdFrom().split('/'); return put('none', f.length === 3 ? +f[1] + '/' + +f[2] + 'からの記録が' : '最近の記録が', 'ありません'); }
   if (ivl && last && now - last.at < ivl) return put('wait', '✕ まだ飲めません', '（' + bdWhen(last.at + ivl, now) + ' から）');
@@ -263,6 +264,7 @@ async function bdTakeMain(i, btnDose){
   if (name === 'レンビマ' && list.some(e=>e.dn === today && e.at !== null)) warn.push('レンビマはきょうの記録があります。続けると、その時刻を書き直します。');
   if ((name === 'アムロジピン' && row.amlo) || (name === 'エナラプリル' && row.enala)) warn.push(slot + 'の欄には、もう記録があります。');
   if (name === 'レンビマ' && SLOTS.some(s=>String(((bd.day.rows||{})[s]||{}).lenvima||'').indexOf('休薬') === 0)) warn.push('きょうは「休薬」になっています。');
+  if (name === 'レンビマ' && bd.sched && bd.sched.md && bd.sched.md.plan && bd.sched.md.plan.on) warn.push('レンビマは休薬中になっています。');
   if (warn.length && !confirm(warn.join('\n\n') + '\n\nそれでも記録しますか？')) return;
 
   const after = r=>{ if (cur.date === D){ const had = dirty(); data = r; if (!had) loadForm(); renderAll(); } home = null; };
