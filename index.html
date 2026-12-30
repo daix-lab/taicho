@@ -555,7 +555,7 @@
   .opt:has(.num){grid-template-columns:28px 46px 1fr 1fr 1fr;gap:4px}
   .opt .num{width:100%;min-width:0;height:40px;font-size:18px;font-weight:700;text-align:center;border:1px solid var(--line);border-radius:8px;padding:0 2px;box-sizing:border-box}
   .opt.none{grid-template-columns:28px 1fr;color:var(--sub)}
-  .ocrMsg{font-size:15px;margin-top:8px;color:var(--sub)}
+  .ocrMsg{white-space:pre-line;font-size:15px;margin-top:8px;color:var(--sub)}
   .ocrMsg.bad{color:var(--warn);font-weight:700}
   .lbHalf{border:1px solid #d9d4ca;border-radius:12px;padding:10px;margin:10px 0}
   .lbHalf .t{font-size:16px;font-weight:700;margin-bottom:6px}
@@ -1162,7 +1162,7 @@
   <div class="pageSub" id="lbSub">読み込み中…</div>
   <div class="lbHalf">
     <div class="t">左右に分けて読む</div>
-    <div class="note" style="margin:0 0 6px">字が大きく写るので、読める項目が増えます。紙の半分だけを画面いっぱいに写してください。</div>
+    <div class="note" style="margin:0 0 6px">紙の半分ずつ、「No」の列から「H・L」の列までが入るように、画面いっぱいに写してください。少しの傾きは大丈夫です。</div>
     <div class="r"><span>左半分<small>1〜34</small></span><button data-part="L" data-src="cam">📷 撮る</button><button data-part="L" data-src="img">🖼️ 画像</button></div>
     <div class="r"><span>右半分<small>35〜60</small></span><button data-part="R" data-src="cam">📷 撮る</button><button data-part="R" data-src="img">🖼️ 画像</button></div>
   </div>
@@ -5329,156 +5329,16 @@ async function labOcrAt(w, bmp, rot, part){
   lines.forEach(t=>{ const p = labParseLine(t, part); if (p && (!got[p.i] || p.sc > got[p.i].sc)) got[p.i] = p; });
   return { lines, got, n: Object.keys(got).length };
 }
-// ── 表の形から読む（2026-11-30。10/26 の紙の写真で、数字の項目 47 のうち 44 を正しく読めた）──
-// 1) 少しの傾きを直す 2) 表の外枠（見出しの上下の横線）と真ん中の縦線を探す
-// 3) 灰色と白のしま模様から1行ずつの位置を決める 4) 各行の「結果」の欄だけを切り出して数字として読む
-function labRot(bmp, deg, long){
-  const w = bmp.width, h = bmp.height, a = deg*Math.PI/180;
-  const cw = Math.abs(w*Math.cos(a))+Math.abs(h*Math.sin(a)), ch = Math.abs(w*Math.sin(a))+Math.abs(h*Math.cos(a)), sc = long/Math.max(cw, ch);
-  const c = document.createElement('canvas'); c.width = Math.round(cw*sc); c.height = Math.round(ch*sc);
-  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height);
-  g.translate(c.width/2, c.height/2); g.rotate(a); g.drawImage(bmp, -w*sc/2, -h*sc/2, w*sc, h*sc);
-  return c;
-}
-function labSkewScore(c){
-  const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0,0,W,H).data;
-  let s = 0; for (let i=0;i<d.length;i+=4) s += d[i];
-  const m = s/(W*H), rows = new Float64Array(H);
-  for (let y=0;y<H;y++){ let k=0; for (let x=0;x<W;x++) if (d[(y*W+x)*4] < m-50) k++; rows[y] = k; }
-  let ss = 0; for (let y=1;y<H;y++){ const df = rows[y]-rows[y-1]; ss += df*df; } return ss;
-}
-function labBin(src){   // まわりの明るさと比べる白黒（しま模様を消す）
-  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
-  const g = c.getContext('2d'); g.drawImage(src, 0, 0);
-  const W = c.width, H = c.height, im = g.getImageData(0,0,W,H), d = im.data;
-  const L = new Uint8ClampedArray(W*H); for (let i=0,j=0;i<d.length;i+=4,j++) L[j] = d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11;
-  const S = new Int32Array((W+1)*(H+1));
-  for (let y=0;y<H;y++){ let row=0; for (let x=0;x<W;x++){ row += L[y*W+x]; S[(y+1)*(W+1)+x+1] = S[y*(W+1)+x+1] + row; } }
-  const r = 20;
-  for (let y=0;y<H;y++){ const y0=Math.max(0,y-r), y1=Math.min(H,y+r+1); for (let x=0;x<W;x++){ const x0=Math.max(0,x-r), x1=Math.min(W,x+r+1);
-    const m = (S[y1*(W+1)+x1]-S[y0*(W+1)+x1]-S[y1*(W+1)+x0]+S[y0*(W+1)+x0])/((x1-x0)*(y1-y0));
-    const v = L[y*W+x] < m*0.82 ? 0 : 255, i=(y*W+x)*4; d[i]=d[i+1]=d[i+2]=v; } }
-  g.putImageData(im, 0, 0); return c;
-}
-function labStripes(GR, xa, xb, ya, yb){   // しま模様の切れ目 → [[上, 下], …]
-  xa = Math.round(xa); xb = Math.round(xb); ya = Math.round(ya); yb = Math.min(GR.height, Math.round(yb));
-  const w = xb-xa, h = yb-ya; if (w <= 0 || h <= 0) return [];
-  const d = GR.getContext('2d').getImageData(xa, ya, w, h).data;
-  const P = new Float32Array(h); for (let y=0;y<h;y++){ let s=0; for (let x=0;x<w;x++){ const i=(y*w+x)*4; s += d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11; } P[y] = s/w; }
-  const Q = new Float32Array(h); for (let y=0;y<h;y++){ let s=0,n=0; for (let k=-2;k<=2;k++) if (y+k>=0 && y+k<h){ s+=P[y+k]; n++; } Q[y] = s/n; }
-  const seg = []; let st = 0, cur = null;
-  for (let y=0;y<h;y++){
-    let mn=1e9, mx=-1e9; for (let k=-40;k<=40;k+=2){ const v = Q[Math.min(h-1, Math.max(0, y+k))]; if (v<mn) mn=v; if (v>mx) mx=v; }
-    const s = (mx-mn) < 6 ? (cur||'w') : (Q[y] < (mn+mx)/2 ? 'g' : 'w');
-    if (cur === null){ cur = s; st = 0; } else if (s !== cur){ seg.push([st+ya, y+ya]); st = y; cur = s; }
-  }
-  seg.push([st+ya, h+ya]);
-  return seg;
-}
-function labRows34(GR, xa, xb, top, yb){   // 34行の上下
-  const sg = labStripes(GR, xa, xb, top, yb || top + 1800);
-  const lens = sg.map(s=>s[1]-s[0]).sort((a,b)=>a-b); if (!lens.length) return null;
-  const med = lens[Math.floor(lens.length/2)];
-  const out = []; let y = top;
-  for (const s of sg){ if (out.length >= 34) break; const L = s[1]-s[0]; if (L >= med*0.6 && L <= med*1.6){ out.push(s); y = s[1]; } else break; }
-  if (out.length < 15) return null;
-  while (out.length < 34){ out.push([y, y+med]); y += med; }
-  return { rows: out, med };
-}
-function labGrid(bmp, rot, part){   // part 'L'・'R' は半分だけの写真（列が1つ）
-  let best = 0, bs = -1;
-  for (let a=-3; a<=3.01; a+=0.25){ const s = labSkewScore(labRot(bmp, rot+a, 800)); if (s > bs){ bs = s; best = a; } }
-  const GR = labRot(bmp, rot+best, part ? 2000 : 2400), BIN = labBin(GR);
-  const W = BIN.width, H = BIN.height, d = BIN.getContext('2d').getImageData(0,0,W,H).data;
-  const D = (x,y)=> d[(y*W+x)*4] === 0;
-  const row = new Int32Array(H); for (let y=0;y<H;y++){ let k=0; for (let x=0;x<W;x++) if (D(x,y)) k++; row[y] = k; }
-  const thin = [];
-  for (let y=10;y<H-10;y++){ const v = row[y]; if (v > W*0.4 && v >= row[y-1] && v >= row[y+1] && row[y-9] < W*0.3 && row[y+9] < W*0.3){ if (!thin.length || y-thin[thin.length-1] > 5) thin.push(y); } }
-  const extent = yc=>{ const dens = new Int32Array(W); for (let y=yc-4;y<=yc+4;y++) for (let x=0;x<W;x++) if (y>=0 && y<H && D(x,y)) dens[x]++;
-    let b = [0,0], a = -1, last = -1; for (let x=0;x<W;x++) if (dens[x] >= 1){ if (a < 0 || x-last > 30) a = x; last = x; if (x-a > b[1]-b[0]) b = [a, x]; } return b; };
-  for (let i=1;i<thin.length;i++){
-    const hb = thin[i];
-    const e1 = extent(hb), e0 = extent(thin[i-1]);
-    const xl = Math.min(e0[0], e1[0]), xr = Math.max(e0[1], e1[1]);
-    if (xr - xl < W*0.6) continue;
-    const midGuess = (xl+xr)/2, hwG = (xr-xl)/2;
-    const cw = part ? xr-xl : hwG;   // 1列の幅
-    const r = labRows34(GR, xl + cw*0.70, xl + cw*0.84, hb, part ? GR.height : 0);
-    if (!r || r.med < 12 || r.med > 90) continue;
-    const gap = hb - thin[i-1];
-    if (gap < r.med*1.15 || gap > r.med*2.0) continue;   // 見出しの行（ふつうの行の約1.5倍）の下の線
-    if (part) return { GR, hb, top: thin[i-1], xl, xr, mid: part === 'L' ? xr : xl, RL: r.rows, RR: r.rows };
-    // 真ん中の縦線
-    let mid = Math.round(midGuess), mv = -1;
-    for (let x=Math.round(xl+(xr-xl)*0.4); x<xl+(xr-xl)*0.6; x++){ let k=0; for (let y=Math.round(hb+r.med); y<hb+r.med*30 && y<H; y+=2) if (D(x,y) || D(x+1,y)) k++; if (k > mv){ mv = k; mid = x; } }
-    const RL = r.rows, rr = labRows34(GR, mid + (xr-mid)*0.70, mid + (xr-mid)*0.84, hb);
-    return { GR, hb, top: thin[i-1], xl, xr, mid, RL, RR: rr ? rr.rows : RL };
-  }
-  return null;
-}
-function labCell(src, x0, x1, y0, y1, S){   // 欄を切り出し、大きくして白黒（大津の方法）
-  const pad = 14, w = Math.max(4, Math.round((x1-x0)*S)), h = Math.max(4, Math.round((y1-y0)*S));
-  const c = document.createElement('canvas'); c.width = w+pad*2; c.height = h+pad*2; const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height); g.imageSmoothingQuality = 'high'; g.drawImage(src, x0, y0, x1-x0, y1-y0, pad, pad, w, h);
-  const im = g.getImageData(pad,pad,w,h), d = im.data, hist = new Array(256).fill(0), L = new Uint8Array(w*h);
-  for (let i=0,j=0;i<d.length;i+=4,j++){ L[j] = d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11; hist[L[j]]++; }
-  let tot = w*h, sum = 0; for (let t=0;t<256;t++) sum += t*hist[t];
-  let sB=0, wB=0, best=0, th=128; for (let t=0;t<256;t++){ wB += hist[t]; if (!wB) continue; const wF = tot-wB; if (!wF) break; sB += t*hist[t]; const mB=sB/wB, mF=(sum-sB)/wF, v=wB*wF*(mB-mF)*(mB-mF); if (v > best){ best=v; th=t; } }
-  for (let j=0;j<L.length;j++){ const v = L[j] < th ? 0 : 255; d[j*4]=d[j*4+1]=d[j*4+2]=v; }
-  g.putImageData(im, pad, pad); return c;
-}
-function labClean(t){
-  let s = String(t).replace(/\s+/g,'').replace(/[HL].*$/,'').replace(/^\.+|\.+$/g,'');
-  const m = s.match(/\d+(?:\.\d+)?/); return m ? m[0] : '';
-}
-// 小数点を読み落としたとき（「46」と読んだ「4.6」など）、前回の値の小数のけた数に合わせる
-function labFixDot(v, prev){
-  const pn = labNum(prev), vn = labNum(v);
-  if (vn == null || pn == null || pn <= 0 || /\./.test(v)) return v;
-  const pd = (String(prev).split('.')[1] || '').length;
-  if (!pd || v.length <= pd) return v;
-  const cand = v.slice(0, -pd) + '.' + v.slice(-pd);
-  return Math.abs(Math.log(Number(cand)/pn)) < Math.abs(Math.log(vn/pn)) ? cand : v;
-}
-async function labReadGrid(w, G, part){
-  const got = {};
-  await w.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789.' });
-  try{
-    for (let i=0;i<labRows.length;i++){
-      const r = labRows[i]; if (r.kind !== 'n' || typeof r.no !== 'number' || !labInPart(r, part)) continue;
-      const right = r.no > 34, k = right ? r.no-35 : r.no-1;
-      const x0 = right ? G.mid : G.xl, hw = (right ? G.xr : G.mid) - x0;
-      const rr = (right ? G.RR : G.RL)[k]; if (!rr) continue;
-      const F = right ? { a:0.297, wide:0.481, narrow:0.476 } : { a:0.287, wide:0.468, narrow:0.462 };
-      const tn = (await w.recognize(labCell(G.GR, x0+hw*F.a, x0+hw*F.narrow, rr[0]-1, rr[1]-4, 2.5))).data.text.trim();
-      let v = labClean(tn);
-      if (!v || /\.\s*$/.test(tn)){
-        const ww = labClean((await w.recognize(labCell(G.GR, x0+hw*F.a, x0+hw*F.wide, rr[0]-1, rr[1]-4, 2.5))).data.text.trim());
-        if (ww) v = ww;
-      }
-      if (!v) continue;
-      const pv = labPrev(r.it); if (pv) v = labFixDot(v, pv.v);
-      got[i] = { i, v, sc: 9 };
-    }
-    // 検査日：表の上（採取日時）を読む
-    await w.setParameters({ tessedit_pageseg_mode: '6', tessedit_char_whitelist: '' });
-    const c = document.createElement('canvas'); c.width = G.GR.width; c.height = Math.max(10, G.top);
-    c.getContext('2d').drawImage(G.GR, 0, 0, c.width, c.height, 0, 0, c.width, c.height);
-    const head = (await w.recognize(c)).data.text;
-    return { got, n: Object.keys(got).length, lines: [head] };
-  } finally {
-    await w.setParameters({ tessedit_pageseg_mode: '6', tessedit_char_whitelist: '' });
-  }
-}
-// 読めた数字が、基準値から見てありえる大きさか（上下が逆の写真を見分ける）
-function labPlausible(got){
-  return Object.values(got).filter(p=>{ const it = labRows[p.i].it; const n = labNum(p.v), hi = it ? labNum(it.hi) : null; return n != null && hi != null && hi > 0 && n <= hi*20 && n >= hi/50; }).length;
-}
+// 表の形から読む部分は labform.js（写真を読むときだけ読み込む・v277）
 function labMakeRows(){
   labRows = LAB_PAPER.map(p=>({ ...p, it: labItem(p.name), v:'', read:false }));
 }
-// 左半分は紙の番号 1〜34、右半分は 35〜60
+// 左半分は紙の番号 1〜34、右半分は 35〜60（測っていない項目があると番号はずれる。紙のどちら側かの目安だけに使う）
 function labInPart(r, part){ return !part || (typeof r.no === 'number' && (part === 'L' ? r.no <= 34 : r.no >= 35)); }
+// 検査日は、はじめは今日（検査の当日に取り込むことが多いため・v277）。写真に検査日が写っていれば、そちらにする
+let labDateSet = false;   // 手で直した・写真から読んだら true
+function labToday(){ const n = new Date(); $('lsDate').value = n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate()); labDateSet = false; }
+$('lsDate').addEventListener('change', ()=>{ labDateSet = true; });
 let labReading = false, labSerial = 0;   // 読み取り中は次を始めない。シートを開き直したら、前の結果は捨てる
 // part：''＝全体の写真／'L'＝左半分／'R'＝右半分。半分ずつのときは、開いている確認シートに読み足す
 async function readLabShot(file, part){
@@ -5486,7 +5346,7 @@ async function readLabShot(file, part){
   if (!labs){ try { labs = await call('tbGetLabs'); } catch(e){ showErr('先に「血液検査.gs」をスプシに貼ってください（'+(e.message||e)+'）'); return; } }
   const add = !!part && $('labSheet').classList.contains('show') && $('lsHalf').style.display !== 'none';
   if (!add){
-    labMakeRows(); labSerial++; $('lsDate').value = '';
+    labMakeRows(); labSerial++; labToday();
     if (part) labRows.forEach(r=> r.wait = true);   // まだ撮っていない側は黄色にしない
   }
   const serial = labSerial;
@@ -5498,47 +5358,42 @@ async function readLabShot(file, part){
   $('labSheet').classList.add('show');
   try{
     const [w, bmp] = await Promise.all([getOcr(), createImageBitmap(file)]);
-    const base = labOrient(bmp);
-    const need = labRows.filter(r=> r.kind==='n' && typeof r.no==='number' && labInPart(r, part)).length;
+    if (!window.lgReady){ await loadScript('labform.js'); window.lgReady = true; }
+    const base = labOrient(bmp), say = s=>{ if (serial === labSerial) $('lsMsg').textContent = s; };
     let res = null;
-    // まず表の形から読む。上下が逆かもしれないので、ありえない数字が多ければ逆向きも試す
+    // 表の形から読む。上下が逆かもしれないので、読めない字が多ければ逆向きも試す
     for (const rot of (base ? [-90, 90] : [0, 180])){
-      $('lsMsg').textContent = '表の位置を探しています…';
+      say('表の位置を探して、結果の数字を読んでいます…（はじめての時は1分ほど）');
       await new Promise(r=>setTimeout(r, 30));
-      const G = labGrid(bmp, rot, part);
-      if (!G) continue;
-      $('lsMsg').textContent = '数字を読んでいます…（はじめての時は1分ほど）';
-      const r = await labReadGrid(w, G, part);
-      if (!res || labPlausible(r.got) > labPlausible(res.got)) res = r;
-      if (labPlausible(r.got) >= 10) break;
+      const r = await lgReadPhoto(w, bmp, rot, say);
+      if (r && r.n && (!res || r.good > res.good)) res = r;
+      if (res && res.good >= 10) break;
     }
-    // 表が見つからないときは、行ごとに文字を読む前の方法。
-    // 半分の写真は字が大きいので、いつも行ごとにも読んで、文字の項目と読めなかった所を足す
-    if (part || !res || res.n < 10){
-      let r1 = await labOcrAt(w, bmp, base ? -90 : 0, part);
-      if (r1.n < 10){ const r2 = await labOcrAt(w, bmp, base ? 90 : 180, part); if (r2.n > r1.n) r1 = r2; }
-      if (part){
-        // 表から10項目以上読めていれば表を主に、そうでなければ行ごとの読みを主にする
-        const grid = res ? res.got : {};
-        const main = res && labPlausible(grid) >= Math.min(10, need) ? grid : r1.got, sub = main === grid ? r1.got : grid;
-        const got = {};
-        Object.keys(sub).forEach(k=> got[k] = sub[k]);
-        Object.keys(main).forEach(k=> got[k] = { ...main[k], other: sub[k] && Number(sub[k].v) !== Number(main[k].v) && labRows[k].kind==='n' ? sub[k].v : '' });
-        res = { got, n: Object.keys(got).length, lines: (res ? res.lines : []).concat(r1.lines) };
-      } else if (!res || r1.n > res.n) res = r1;
+    // 表が見つからないときは、行ごとに文字を読む前の方法。読み違いが多いので、全部「見くらべて」を付ける
+    if (!res){
+      res = await labOcrAt(w, bmp, base ? -90 : 0, part);
+      if (res.n < 10){ const r2 = await labOcrAt(w, bmp, base ? 90 : 180, part); if (r2.n > res.n) res = r2; }
+      Object.values(res.got).forEach(p=> p.chk = '表の線が見つからず、読み違いがあるかもしれません。紙と見くらべてください');
+      res.weak = true;
     }
     if (serial !== labSerial) return;
     labRows.forEach(r=>{ if (labInPart(r, part)) r.wait = false; });
-    Object.values(res.got).forEach(p=>{ const r = labRows[p.i]; if (r.typed) return; r.v = p.v; r.read = true; r.other = p.other || ''; });
+    Object.values(res.got).forEach(p=>{ const r = labRows[p.i]; r.wait = false; r.none = false; if (r.typed) return; r.v = p.v; r.read = p.v !== ''; r.chk = p.chk || ''; });
+    // 前後の項目が紙にあるのに、間にない項目＝今回の紙にはない（測っていない）
+    if (!res.weak) labRows.forEach((r, i)=>{ if (r.typed || r.v !== '' || res.got[i] || typeof r.no !== 'number') return; if ((i > res.from && i < res.to) || (i > res.to && res.end)){ r.none = true; r.wait = false; } });
     // 検査日：「2026/10/26(月) 12:16」のように曜日が付いた日付
     const all = res.lines.join('\n').normalize('NFKC');
     const md = all.match(/(20\d\d)\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*\(/) || all.match(/(20\d\d)\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})/);
-    if (md && !$('lsDate').value) $('lsDate').value = md[1]+'-'+pad(md[2])+'-'+pad(md[3]);
+    if (md && !labDateSet){ $('lsDate').value = md[1]+'-'+pad(md[2])+'-'+pad(md[3]); labDateSet = true; }
     renderLabRows();
-    const total = labRows.filter(r=>r.kind!=='h').length, done = labRows.filter(r=>r.kind!=='h' && r.read).length;
-    const rest = part && labRows.some(r=>r.wait && r.kind!=='h') ? '続けて' + (part === 'L' ? '右' : '左') + '半分も読んでください。' : '';
-    $('lsMsg').textContent = (part ? (part === 'L' ? '左' : '右') + '半分で ' + res.n + ' 項目を読みました（合わせて ' + total + ' 項目のうち ' + done + ' 項目）。' : total + ' 項目のうち ' + res.n + ' 項目を読みました。')
-      + rest + '黄色の欄は読めなかった所です。紙を見て入れてください（その回に測っていない項目は空のままで大丈夫です）。';
+    const side = part === 'L' ? '左' : '右';
+    const rest = labRows.some(r=>r.wait && r.kind!=='h') ? '続けて' + (part === 'L' ? '右' : '左') + '半分も読んでください。' : '';
+    const look = document.querySelectorAll('#lsList .lsRow.miss').length;
+    $('lsMsg').textContent = (part ? side + '半分で ' : '') + res.n + ' 項目を読みました。\n' + (rest ? rest + '\n' : '')
+      + (look ? '黄色の欄（' + look + ' 項目）は、\n読めなかったか、はっきりしない所です。\n紙と見くらべてください。\n' : '念のため、紙と見くらべてください。\n')
+      + (res.lost && res.lost.length ? '一覧にない項目が ' + res.lost.length + ' 行ありました（結果 ' + res.lost.join('・') + '）。\n下の「一覧にない項目を足す」から入れてください。\n' : '')
+      + (res.weak ? '表の線が見つかりませんでした。\n番号から「H・L」の列までが入るように、\n明るい所で真上から撮り直すと、よく読めます。\n' : '')
+      + (labDateSet ? '' : '検査日は今日の日付にしています。\n違うときは直してください。');
   }catch(e){
     if (serial !== labSerial) return;
     $('lsMsg').className = 'ocrMsg bad'; $('lsMsg').textContent = '読み取りできませんでした（' + (e.message||e) + '）。紙を見て入れてください。';
@@ -5550,7 +5405,7 @@ function openLabHand(){
   if (!labs){ showErr('読み込み中です。少し待ってからもう一度押してください'); loadLabs(); return; }
   labMakeRows(); labSerial++;
   $('lsImg').style.display = 'none'; $('lsImg').removeAttribute('src'); $('lsHalf').style.display = 'none';
-  const n = new Date(); $('lsDate').value = n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate());
+  labToday();
   $('lsMsg').className = 'ocrMsg'; $('lsMsg').textContent = '紙を見て、結果を入れてください。その回に測っていない項目は空のままで大丈夫です。';
   renderLabRows(true);
   $('labSheet').classList.add('show');
@@ -5569,16 +5424,16 @@ function renderLabRows(hand){
     // 前回と大きく違う（2.5倍以上・4割以下）ときは、読み違いかもしれないので黄色にする（仮）
     const vn = labNum(r.v), pn = pv ? labNum(pv.v) : null;
     const odd = !hand && vn != null && pn != null && pn > 0 && (vn/pn >= 2.5 || vn/pn <= 0.4);
-    h += '<div class="lsRow'+((!hand && !r.read && !r.wait) || r.other || odd ? ' miss' : '')+(o?' out':'')+'"><span class="no">'+r.no+'</span>'
-      + '<span class="nm">'+esc(r.name)+'<small>'+((lo!=null||hi!=null)?'基準 '+(lo??'')+'〜'+(hi??'')+' ':'')+esc(it?it.unit||'':'')+(pv?'　前回 '+esc(pv.v):'')+(it?'':'　（スプシに行がないので足します）')+(odd?'　<b style="color:#8a6408">前回と大きく違います。紙と見くらべてください</b>':'')+(r.other?'　<b style="color:#8a6408">'+esc(r.other)+' とも読めました。紙と見くらべてください</b>':'')+'</small></span>'
+    h += '<div class="lsRow'+((!hand && !r.read && !r.wait && !r.none) || r.chk || odd ? ' miss' : '')+(o?' out':'')+'"><span class="no">'+r.no+'</span>'
+      + '<span class="nm">'+esc(r.name)+'<small>'+((lo!=null||hi!=null)?'基準 '+(lo??'')+'〜'+(hi??'')+' ':'')+esc(it?it.unit||'':'')+(pv?'　前回 '+esc(pv.v):'')+(it?'':'　（スプシに行がないので足します）')+(odd?'　<b style="color:#8a6408">前回と大きく違います。紙と見くらべてください</b>':'')+(r.chk?'　<b style="color:#8a6408">'+esc(r.chk)+'</b>':'')+(r.none && !r.v?'　この紙にはありません':'')+'</small></span>'
       + '<input data-i="'+i+'" value="'+esc(r.v)+'"'+(r.kind==='n'?' inputmode="decimal"':'')+' autocomplete="off">'
       + (pv && r.kind==='t' ? '<button class="same" data-i="'+i+'" data-v="'+esc(pv.v)+'">前回と同じ（'+esc(pv.v)+'）</button>' : '')
       + '</div>';
   });
   $('lsList').innerHTML = h;
-  $('lsList').querySelectorAll('input').forEach(el=> el.oninput = ()=>{ const r = labRows[el.dataset.i]; r.v = el.value.trim(); r.read = true; r.typed = true; r.other = '';
+  $('lsList').querySelectorAll('input').forEach(el=> el.oninput = ()=>{ const r = labRows[el.dataset.i]; r.v = el.value.trim(); r.read = true; r.typed = true; r.chk = '';
     const o = r.it ? labOut(r.it, { n: labN(r.it, r.v), hl:'' }) : ''; el.parentNode.classList.toggle('out', !!o); el.parentNode.classList.remove('miss'); });
-  $('lsList').querySelectorAll('.same').forEach(b=> b.onclick = ()=>{ const r = labRows[b.dataset.i]; r.v = b.dataset.v; r.read = true; r.typed = true; r.other = ''; renderLabRows(hand); });
+  $('lsList').querySelectorAll('.same').forEach(b=> b.onclick = ()=>{ const r = labRows[b.dataset.i]; r.v = b.dataset.v; r.read = true; r.typed = true; r.chk = ''; renderLabRows(hand); });
 }
 $('laBtn').onclick = ()=>{
   const name = $('laName').value.trim(), v = $('laVal').value.trim();
