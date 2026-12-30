@@ -131,7 +131,7 @@
     background:var(--accent);color:#fff;font-size:22px;font-weight:800;box-shadow:0 3px 10px rgba(63,125,110,.3)}
   .saveBar button:disabled{background:#cfcac0;box-shadow:none;color:#fff}
 
-  .toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:10;background:#2b2b2b;color:#fff;
+  .toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:35;background:#2b2b2b;color:#fff;
     border-radius:14px;padding:12px 16px;font-size:16px;display:none;align-items:center;justify-content:space-between;gap:14px;
     width:calc(100% - 28px);max-width:492px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
   .toast.show{display:flex}
@@ -1491,17 +1491,25 @@ function shiftDay(n){
   switchTo(fmtDate(dt), cur.slot);
 }
 
-async function switchTo(date, slot){
+// 日付（cur）は、その日の記録が届いてから変える。先に変えると、読み込みに失敗したときや返事の順番が前後したときに、
+// 画面に出ている日と、書き込む日がずれる（v275）。force：同じ日でも読み直す
+let dayReq = 0;
+async function switchTo(date, slot, force){
   if (dirty() && !confirm('保存していない入力があります。切りかえますか？')) return;
-  const needLoad = !data || data.date !== date;
-  cur = { date, slot };
-  if (needLoad){
+  const req = ++dayReq;
+  if (force || !data || data.date !== date){
+    if (!data) cur = { date, slot };
     busy(true, '読み込み中…');
     dayPut(data, 0);
-    try { data = await call('tbGetDay', date); showErr(''); }
-    catch(e){ showErr(e.message || String(e)); busy(false); return; }
-    busy(false);
-  }
+    let d;
+    try { d = await call('tbGetDay', date); }
+    catch(e){ if (req === dayReq){ showErr('読み込めませんでした：' + (e.message || String(e))); busy(false); } return; }
+    if (req !== dayReq) return;   // あとから別の日を開いたときは、古い返事を使わない
+    showErr(''); busy(false);
+    if (force && dirty()){ if (d.date === cur.date){ data = d; renderAll(); } return; }   // 読み直しの間に入力した分は消さない
+    data = d;
+  } else busy(false);
+  cur = { date, slot };
   loadForm(); renderAll();
 }
 
@@ -1813,8 +1821,25 @@ function toggleMed(k){
   renderMeds(); renderSave();
 }
 
+// 打ちまちがいの見分け：写真から読んだときと同じ幅（上60〜260・下30〜170・脈拍30〜220）。体重は前回と5kg以上ちがう、体温は34〜42の外（仮。v275）
+function oddNums(f){
+  const out = [], bad = (k, v)=> out.push(k + ' ' + v);
+  const has = k => f[k] !== undefined && f[k] !== '';
+  const s = Number(form.sys), d = Number(form.dia);
+  if (has('sys') && !(f.sys >= 60 && f.sys <= 260)) bad('上の血圧', form.sys);
+  if (has('dia') && !(f.dia >= 30 && f.dia <= 170)) bad('下の血圧', form.dia);
+  if (!out.length && (has('sys') || has('dia')) && s && d && s <= d) out.push('上 ' + form.sys + ' ／ 下 ' + form.dia + '（上のほうが小さい）');
+  if (has('pulse') && !(f.pulse >= 30 && f.pulse <= 220)) bad('脈拍', form.pulse);
+  const w0 = Number(str((data.last||{}).weight));
+  if (has('weight') && !(f.weight >= 20 && f.weight <= 150 && !(w0 > 0 && Math.abs(f.weight - w0) >= 5))) bad('体重', form.weight + 'kg' + (w0 > 0 ? '（前回 ' + w0 + 'kg）' : ''));
+  if (has('temp') && !(f.temp >= 34 && f.temp <= 42)) bad('体温', form.temp + '℃');
+  return out;
+}
 async function save(){
   const f = diff(); if (!Object.keys(f).length) return;
+  if (['sys','dia','pulse','weight','temp'].some(k=> f[k] !== undefined && f[k] !== '' && !isFinite(f[k]))){ alert('数字の形になっていない所があります。小数点が2つないか、見てください。'); return; }
+  { const odd = oddNums(f);
+    if (odd.length && !confirm('この数字で合っていますか？\n\n' + odd.join('\n') + '\n\n合っていれば「OK」、直すときは「キャンセル」')) return; }
   if ((f.sys!==undefined || f.dia!==undefined) && ((form.sys && !form.dia) || (!form.sys && form.dia))){
     if (!confirm('上と下のどちらかが空です。このまま保存しますか？')) return;
   }
@@ -1823,7 +1848,8 @@ async function save(){
   const isNowSlot = nowSlot().date===cur.date && nowSlot().slot===cur.slot;
   for (const k of ['amlo','enala']){
     if (form[k] && !orig[k]){
-      let t = isNowSlot ? nowHHMM() : await promptTime(MEDNAME[k]+'を飲んだ時刻', '', {sub:'時と分を選べます'});
+      let t = isNowSlot ? nowHHMM() : await promptTime(MEDNAME[k]+'を飲んだ時刻', '', {sub:'時と分を選べます', cancelVal:null});
+      if (t === null) return;   // キャンセルは、保存しないで入力に戻る（v275）
       if (t) addTok.push(medTok(k, t));
     } else if (!form[k] && orig[k]){
       const mt = medTimeOf(k, rowNow().memo); if (mt) rmTok.push(medTok(k, mt));
@@ -1832,7 +1858,8 @@ async function save(){
   // 体重・体温：新しく入れたら測った時刻を備考に残す／消したら時刻の記録も消す（v181）
   for (const k of ['bp','weight','temp']){
     if (measVal(form, k) && !measVal(orig, k)){
-      const t = isNowSlot ? nowHHMM() : await promptTime(MEAS[k]+'を測った時刻', '', {sub:'時と分を選べます'});
+      const t = isNowSlot ? nowHHMM() : await promptTime(MEAS[k]+'を測った時刻', '', {sub:'時と分を選べます', cancelVal:null});
+      if (t === null) return;
       if (t) addTok.push(measTok(k, t));
     } else if (!measVal(form, k) && measVal(orig, k)){
       const mt = measTimeOf(k, rowNow().memo); if (mt) rmTok.push(measTok(k, mt));
@@ -1842,13 +1869,17 @@ async function save(){
   if (f.memo) f.memo = '（' + nowHHMM() + '）' + f.memo.replace(/　/g, ' ');   // 全角の空白は備考の区切りなので半角にする   // 2026-12-05 v95：「9:31のひとこと：」を短い「（9:31）」に
   if (addTok.length) f.memo = [f.memo].concat(addTok).filter(Boolean).join('　');
   busy(true);
+  let saved = false;
   try{
-    data = await call('tbSave', cur.date, cur.slot, f);
+    data = await call('tbSave', cur.date, cur.slot, f); saved = true;
     for (const tok of rmTok) data = await call('tbTonpuku', cur.date, cur.slot, 0, '', tok);
     loadForm(); renderAll(); showErr(''); home = null; pocket = null; refreshLatest();
     const rn = rowNow(), a = bpWord(rn.sys, rn.dia, rn.alert);
     toast(a ? '保存しました　' + a : '保存しました');
-  }catch(e){ showErr('保存できませんでした：' + (e.message||e)); }
+  }catch(e){
+    if (saved){ loadForm(); renderAll(); home = null; pocket = null; }
+    showErr((saved ? '保存はできました。古い時刻の記録だけ消せませんでした：' : '保存できませんでした：') + (e.message||e));
+  }
   busy(false);
 }
 
@@ -1866,9 +1897,9 @@ async function takeLenvima(){
   try{
     const dK = cur.date;   // 取り消しは、記録したときの日に対して行う（v158）
     data = await call('tbTakeLenvima', cur.date, cur.slot, $('lenDose').value, t);
-    renderAll();
+    home = null; pocket = null; renderAll();
     toast('レンビマ '+t+' で記録しました', async ()=>{ busy(true);
-      try{ const r = await call('tbUndoLenvima', dK, before); if (cur.date === dK) data = r; renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
+      try{ const r = await call('tbUndoLenvima', dK, before); if (cur.date === dK) data = r; home = null; pocket = null; renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
   }catch(e){ showErr('記録できませんでした：' + (e.message||e)); }
   busy(false);
 }
@@ -1897,9 +1928,9 @@ async function restLenvima(){
   busy(true);
   try{
     const dK = cur.date;
-    data = await call('tbRestLenvima', cur.date); renderAll();
+    data = await call('tbRestLenvima', cur.date); home = null; pocket = null; renderAll();
     toast('休薬で記録しました', async ()=>{ busy(true);
-      try{ const r = await call('tbUndoLenvima', dK, before); if (cur.date === dK) data = r; renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
+      try{ const r = await call('tbUndoLenvima', dK, before); if (cur.date === dK) data = r; home = null; pocket = null; renderAll(); }catch(e){ showErr(e.message||e); } busy(false); });
   }catch(e){ showErr(e.message||e); }
   busy(false);
 }
@@ -3712,7 +3743,7 @@ function renderHome(){
       do: 'まわりの人がすぐ119（救急車）。',
       why: '意識がぼんやりする、息がとてもゆっくりなのは、危険な状態のことがあります。<br>痛み止め（オキシコドンなど）が効きすぎたときにも起こることがあります。呼吸が1分に10回より少ないときは、すぐ119。（仮）' }
   ];
-  $('homeSos').innerHTML = sos.map(s=>'<li class="sosItem">'+s.t+'<span class="sosDo"'+(/<br>/.test(s.do) ? ' style="white-space:normal"' : '')+'>👉 '+s.do+'</span><details><summary>理由を見る</summary>'+s.why+'</details></li>').join('') + '<li style="font-size:13px;color:var(--sub)">対処と理由は仮です（主治医に確認して直す）。こんなときは病院に電話で相談。</li>';
+  $('homeSos').innerHTML = (inHosp() ? '<li class="sosItem"><b>🏥 '+ph('入院中は、')+ph('まずナースコールを')+ph('押してください。')+'</b><br><small>'+ph('下の119・#7119 は、')+ph('家にいるときの目安です。')+'</small></li>' : '') + sos.map(s=>'<li class="sosItem">'+s.t+'<span class="sosDo"'+(/<br>/.test(s.do) ? ' style="white-space:normal"' : '')+'>👉 '+s.do+'</span><details><summary>理由を見る</summary>'+s.why+'</details></li>').join('') + '<li style="font-size:13px;color:var(--sub)">対処と理由は仮です（主治医に確認して直す）。こんなときは病院に電話で相談。</li>';
   fitNote1();
   const tels = (h.tels||[]).filter(t=>!/7119|救急電話相談|救急車を呼ぶか/.test(t.name+t.sub)).map(t=>'<a class="telBtn" href="tel:'+t.tel.replace(/-/g,'')+'"><span class="ic">📞</span><span class="nm">'+esc(t.name.replace(/^埼玉医科大学(?=国際)/,''))+(t.sub?'<small>'+esc(t.sub)+'</small>':'')+'<span class="no">'+esc(t.tel)+'</span></span></a>').join('');
   $('homeTels').innerHTML = tels + '<div class="telBtn"><span class="ic">☎</span><span class="nm">救急電話相談<span class="no"><a href="tel:%237119">#7119</a> または <a href="tel:0488244199">048-824-4199</a></span></span></div>' + '<a class="telBtn red" href="tel:119"><span class="ic">🚑</span><span class="nm">救急車 119</span></a>';
@@ -4314,7 +4345,8 @@ function renderBrief(){
   ml.querySelectorAll('.mmDone').forEach(b=> b.onclick = ()=>doneMemo(Number(b.dataset.row)));
   // 2 処方をお願いしたい薬（お薬の残りから）
   const rx = $('mmRx');
-  if (!stock) rx.innerHTML = '<li class="note">読み込み中…</li>';
+  if (inHosp()) rx.innerHTML = '<li class="note">入院中は、残りの数が合わないので出していません。退院したら数え直してください。</li>';   // v275
+  else if (!stock) rx.innerHTML = '<li class="note">読み込み中…</li>';
   else if (!stock.ready) rx.innerHTML = '<li class="note">お薬の残りがまだ準備中です</li>';
   else {
     const low = stock.items.filter(it=>it.level === 'out' || it.level === 'low');
@@ -4387,6 +4419,7 @@ function kanjiNum(t){
 }
 function parseVoice(text){
   let t = kanjiNum(text.replace(/[０-９．]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/てん|点/g,'.'));
+  t = t.replace(/(\d{2})\s*度\s*(\d)\s*分/, '$1.$2度').replace(/(\d{2,3})\s*(?:キロ|kg)\s*(\d)(?!\d)/i, '$1.$2キロ');   // 「36度5分」「42キロ5」（v275）
   const out = {};
   const take = (re, k)=>{ const m = t.match(re); if (m){ out[k] = m[1]; t = t.replace(m[0], ' '); } };
   take(/体重\D{0,3}(\d{2,3}(?:\.\d)?)/, 'weight');
@@ -4755,10 +4788,13 @@ async function ocrBpTime(date, slot, hm, f, day){
   if (old) await call('tbTonpuku', date, slot, 0, '', measTok('bp', old));
   f.memo = measTok('bp', hm);
 }
+const LOSE_ASK = 'まだ保存していない入力（薬・体調・メモなど）があります。\nこのまま進むと、その入力は消えます。進みますか？\n\n残すときは「キャンセル」を押して、先に「保存する」を押してください。';
 async function saveShot(){
+  if (dirty() && !confirm(LOSE_ASK)) return;
   if (ocrGroups.length) return saveTable();
   const sys = $('oSys').value.trim(), dia = $('oDia').value.trim(), pulse = $('oPulse').value.trim();
   if (!sys || !dia){ alert('上と下を入れてください'); return; }
+  if (!(sys >= 60 && sys <= 260 && dia >= 30 && dia <= 170 && Number(sys) > Number(dia)) || (pulse && !(pulse >= 30 && pulse <= 220))){ alert('数字がおかしいようです（'+sys+'/'+dia+(pulse?' 脈拍'+pulse:'')+'）。直してください'); return; }
   const date = $('oDate').value.replace(/-/g,'/'), slot = $('oSlot').value;
   busy(true, '読み込み中…');
   try{
@@ -4820,6 +4856,7 @@ $('bpDelBtn').onclick = async ()=>{
   if (!(r.sys || r.dia || r.pulse)){ toast('この回に血圧の記録はありません'); return; }
   const what = cur.slot+'の血圧 '+(r.sys||'—')+' / '+(r.dia||'—')+(r.pulse ? '（脈拍 '+r.pulse+'）' : '');
   if (!confirm(what+' を消しますか？\n体重・体温・薬・メモは消えません。\n元に戻せません。')) return;
+  if (dirty() && !confirm(LOSE_ASK)) return;
   const mt = measTimeOf('bp', r.memo);
   busy(true);
   try{
@@ -4845,21 +4882,27 @@ async function takeShared(){
 
 // ───── 小物 ─────
 let toastTimer;
-function toast(msg, undo){
+function toast(msg, undo, ms){
   $('toastTxt').textContent = msg; undoFn = undo || null;
   $('toastUndo').style.display = undo ? 'inline' : 'none';
   $('toast').classList.add('show'); clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, undo ? 7000 : 3500);
+  toastTimer = setTimeout(hideToast, ms || (undo ? 7000 : 3500));
 }
 function hideToast(){ $('toast').classList.remove('show'); undoFn = null; }
 function busy(on, msg){ $('loading').textContent = msg || '記録しています…'; $('loading').classList.toggle('show', on);
   $('oOk').disabled = on; $('oOk').textContent = on ? '記録中…' : 'この内容で記録'; }   // 読み取りの画面の上にも出るようにし、押した合図と二度押しの防止を足した（2026-12-04）
-function showErr(m){ $('err').textContent = m; $('err').style.display = m ? 'block' : 'none'; }
+// エラーの文は画面の一番上に出る。下のほうを見ているとき・確認の画面が開いているときは見えないので、下のお知らせにも出す（v275）
+function showErr(m){
+  const el = $('err'); el.textContent = m; el.style.display = m ? 'block' : 'none';
+  if (!m) return;
+  const r = el.getBoundingClientRect();
+  if (r.bottom <= 0 || r.top >= innerHeight || document.querySelector('.sheet.show')) toast('⚠ ' + m, null, 9000);
+}
 
 // 開いたまま時間がたったら、次に触ったときに今の時間帯へ
 document.addEventListener('visibilitychange', ()=>{
   if (document.visibilityState!=='visible') return;
-  if (!dirty()){ const n = nowSlot(); dayPut(data, 0); data=null; switchTo(n.date, n.slot); }
+  if (!dirty()){ const n = nowSlot(); switchTo(n.date, n.slot, true); }
   if (view==='home') loadHome();
   if (view==='pocket') loadPocket();
   stockStale = true;                   // ほかの人が記録したかもしれないので計算し直す（前の内容は出したまま）
