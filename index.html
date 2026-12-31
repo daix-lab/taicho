@@ -2835,8 +2835,10 @@ function renderHomeSched(){
   // ① 定時の薬
   const slots = schSlotList();
   slots.forEach(s=>{ s.over = !s.all && now >= s.at + 120; });
+  const noDose = !slots.length, den = denSlot();
+  if (den){ slots.push(den); slots.sort((a,b)=>a.at-b.at); }
   const nextS = slots.find(s=>!s.all && !s.over);
-  const show = slots.filter(s=>s.over || s === nextS || s.all);
+  const show = slots.filter(s=>s.over || s === nextS || s.all || s.den);
   let h = '';
   if (schHidden()) h = '<div class="schNote"><b>表示をオフにしています</b><br><span style="color:var(--sub)">右上の歯車(設定)でオンにできます</span></div>';
   else if (!slots.length) h = '<div class="schNote"><b>定時の薬が未設定です</b><br><span style="color:var(--sub)">右上の歯車(設定)から入れられます</span></div>';
@@ -2844,19 +2846,23 @@ function renderHomeSched(){
     if (slots.every(s=>s.all)) h += '<div class="schNote" style="font-weight:700">✓ きょうの定時の薬は、ぜんぶ飲みました。次は あした '+slots[0].time+'</div>';
     h += show.map(s=>{
       const lbl = s.time+'の分';
+      if (s.den && s.all) return '<div class="schBlk done"><div class="schHd"><span>'+lbl+'</span><small>✓ '+esc(s.items[0].time)+'に飲みました</small></div><ul><li class="ok">'+esc(s.items[0].name+s.items[0].dose)+'</li></ul></div>';
       if (s.all){
         const tm = s.items.map(i=>i.time).filter(Boolean).sort((a,b)=>schMinOf(a)-schMinOf(b))[0];
         return '<div class="schBlk done"><div class="schHd"><span>'+lbl+'</span><small>✓ '+(tm ? esc(tm)+'に飲みました' : '飲みました')+'</small></div></div>';
       }
       const cls = s.over ? 'over' : 'next';
-      const late = s.over ? Math.floor((now - s.at)/60)+'時間すぎています' : (now >= s.at ? 'いまの時間です' : (s.at - now <= 60 ? 'もうすぐ' : 'つぎ'));
+      const late = s.over ? (s.den ? 'まだ記録がありません' : Math.floor((now - s.at)/60)+'時間すぎています') : (now >= s.at ? 'いまの時間です' : (s.at - now <= 60 ? 'もうすぐ' : 'つぎ'));
       return '<div class="schBlk '+cls+'"><div class="schHd"><span>'+lbl+'</span><small>'+late+'</small></div><ul>'
         + s.items.map(i=>'<li class="'+(i.done?'ok':'no')+'">'+esc(i.name)+esc(i.dose)+(i.done && i.time ? '　<small style="color:var(--sub)">'+esc(i.time)+'</small>' : '')+'</li>').join('')
-        + '</ul><button class="goBtn" data-sch="'+s.time+'">'+(s.items.some(i=>i.done) ? '残りを飲んだ' : '飲んだ')+'</button></div>';
+        + '</ul>' + (s.den ? '<div class="plNote">朝食のあと</div>' : '')
+        + (s.noBtn ? '' : '<button class="goBtn" '+(s.den ? 'data-den="1"' : 'data-sch="'+s.time+'"')+'>'+(s.items.some(i=>i.done) ? '残りを飲んだ' : '飲んだ')+'</button>')+'</div>';
     }).join('');
+    if (noDose) h += '<div class="schNote"><b>ほかの定時の薬が未設定です</b><br><span style="color:var(--sub)">右上の歯車(設定)から入れられます</span></div>';
   }
   $('schNext').innerHTML = h;
   $('schNext').querySelectorAll('[data-sch]').forEach(b=> b.onclick = ()=>schTake(b.dataset.sch));
+  $('schNext').querySelectorAll('[data-den]').forEach(b=> b.onclick = ()=>schTakeSl(denSlot()));
   $('homeOki').style.display = 'none';   // 「きょうのオキノーム」カードはやめた（ユーザー指示 2026-12-08 v176）。かわりに「きょう飲んだ薬」のオキノームの行を薄い黄色に
   // ③ 休薬日の声かけ
   const rest = $('schRest'); rest.innerHTML = '';
@@ -3144,14 +3150,16 @@ function renderHomeMd(){
 // ───── 退院後の飲み方（レンビマ休薬中。v279・2026-12-30）─────
 // 時刻・量・日付・血圧の境目は、すべてスプシ「まとめとアラート」■10 から読む（home.sched.md.plan）。ここには書かない。決め方は服薬の通知.gs の mdJudgePlan_ と同じ
 let plKeep = null;   // 記録のあと home が空になる間も、記録タブのボタンを出しておくために覚える
-function plGet(){ const S = home && home.sched; if (S && !S.err) plKeep = (S.md && S.md.plan) || null; return plKeep && plKeep.on ? plKeep : null; }
+function plRaw(){ const S = home && home.sched; if (S && !S.err) plKeep = (S.md && S.md.plan) || null; return plKeep; }   // 休薬中が「いいえ」でも返す（デノタスチュアブル用。v283）
+function plGet(){ const P = plRaw(); return P && P.on ? P : null; }
 function plDex(D){ const P = plGet(); return (P && P.dexa.find(x=>x.d === D)) || null; }
 function plLansoOn(D){ const P = plGet(); return !!P && !!P.lansoEnd && D <= P.lansoEnd && (!P.dexa.length || D >= P.dexa[0].d); }
 // 記録した量。「22:27 オキシコドン5mg（メモ）」→ 5mg、「服用（2.5mg）」→ 2.5mg。量の記録がなければ空(v280)
 const plMg = x => { const m = String(x||'').normalize('NFKC').match(/(\d+(?:\.\d+)?) ?(mg|錠)/i); return m ? Number(m[1])+m[2].toLowerCase() : ''; };
 const plTokMg = k => plMg(String(k||'').split(/[（(]/)[0]);
 // 毎朝のデノタスチュアブル。量はスプシ「退院後 デノタスチュアブルの量」。空なら出さない（v281）。「始める日」より前の日にも出さない（v282）
-function plDen(D){ const P = plGet(); return P && P.den && (P.denFrom ? D >= P.denFrom : (!P.dexa.length || D >= P.dexa[0].d)) ? P.den : ''; }
+// 量と始める日だけで決める。「レンビマ休薬中」が「いいえ」でも出す（v283）
+function plDen(D){ const P = plRaw(); return P && P.den && (P.denFrom ? D >= P.denFrom : (!P.dexa.length || D >= P.dexa[0].d)) ? P.den : ''; }
 const plHM = m => Math.floor(m/60)%24 + ':' + pad(m%60);
 // きょう（5:00〜次の5:00）の記録と血圧
 function plDay(D){
@@ -3163,6 +3171,14 @@ function plDay(D){
   const skip = ss=>{ for (const s of ss){ const k = mdToks(R[s].memo).find(x=>SKIP_RE.test(x)); if (k) return k.split(' ')[0]; } return ''; };
   const oxyIn = (a, b)=> oxy.find(o=>o.at >= a && o.at < b);
   return { R, S, tok, mg, skip, oxyIn };
+}
+// レンビマを飲んでいる間の、デノタスチュアブルだけの欄（v283）。時刻は「退院後 時刻 朝の薬」、赤くするのは「服薬の通知 降圧剤 朝」の時刻から
+function denSlot(){
+  const P = plRaw(); if (!P || P.on) return null;
+  const D = nowSlot().date, d = plDay(D), t = d.tok(DEN_RE), dn = plDen(D); if (!dn && !t) return null;
+  const now = schNowMin(), al = Number(home.sched.md.morning) || MD_DEF.morning;
+  return { den:true, slot:'朝', at:P.t.am, time:plHM(P.t.am), all:!!t, over:!t && now >= Math.max(al, P.t.am), noBtn: now >= 1440,
+    items:[{ name:'デノタスチュアブル', dose: t ? d.mg(DEN_RE) : dn, kind:'tok', done:!!t, time:t }] };
 }
 function plSlots(P){
   const D = nowSlot().date, d = plDay(D), now = schNowMin(), md = home.sched.md, lo = Number(md.lo) || 0;
