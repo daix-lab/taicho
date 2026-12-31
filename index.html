@@ -3150,8 +3150,8 @@ function plLansoOn(D){ const P = plGet(); return !!P && !!P.lansoEnd && D <= P.l
 // 記録した量。「22:27 オキシコドン5mg（メモ）」→ 5mg、「服用（2.5mg）」→ 2.5mg。量の記録がなければ空(v280)
 const plMg = x => { const m = String(x||'').normalize('NFKC').match(/(\d+(?:\.\d+)?) ?(mg|錠)/i); return m ? Number(m[1])+m[2].toLowerCase() : ''; };
 const plTokMg = k => plMg(String(k||'').split(/[（(]/)[0]);
-// 毎朝のデノタスチュアブル。量はスプシ「退院後 デノタスチュアブルの量」。空なら出さない（v281）
-function plDen(D){ const P = plGet(); return P && P.den && (!P.dexa.length || D >= P.dexa[0].d) ? P.den : ''; }
+// 毎朝のデノタスチュアブル。量はスプシ「退院後 デノタスチュアブルの量」。空なら出さない（v281）。「始める日」より前の日にも出さない（v282）
+function plDen(D){ const P = plGet(); return P && P.den && (P.denFrom ? D >= P.denFrom : (!P.dexa.length || D >= P.dexa[0].d)) ? P.den : ''; }
 const plHM = m => Math.floor(m/60)%24 + ':' + pad(m%60);
 // きょう（5:00〜次の5:00）の記録と血圧
 function plDay(D){
