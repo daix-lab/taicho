@@ -3155,24 +3155,26 @@ function plGet(){ const P = plRaw(); return P && P.on ? P : null; }
 function plDex(D){ const P = plGet(); return (P && P.dexa.find(x=>x.d === D)) || null; }
 function plLansoOn(D){ const P = plGet(); return !!P && !!P.lansoEnd && D <= P.lansoEnd && (!P.dexa.length || D >= P.dexa[0].d); }
 // 記録した量。「22:27 オキシコドン5mg（メモ）」→ 5mg、「服用（2.5mg）」→ 2.5mg。量の記録がなければ空(v280)
-const plMg = x => { const m = String(x||'').normalize('NFKC').match(/(\d+(?:\.\d+)?) ?(mg|錠)/i); return m ? Number(m[1])+m[2].toLowerCase() : ''; };
+const plMg = x => { const m = String(x||'').normalize('NFKC').match(/(\d+(?:\.\d+)?) ?(mg|錠|μg)/i); return m ? Number(m[1])+m[2].toLowerCase() : ''; };
 const plTokMg = k => plMg(String(k||'').split(/[（(]/)[0]);
 // 毎朝のデノタスチュアブル。量はスプシ「退院後 デノタスチュアブルの量」。空なら出さない（v281）。「始める日」より前の日にも出さない（v282）
 // 量と始める日だけで決める。「レンビマ休薬中」が「いいえ」でも出す（v283）
 function plDen(D){ const P = plRaw(); return P && P.den && (P.denFrom ? D >= P.denFrom : (!P.dexa.length || D >= P.dexa[0].d)) ? P.den : ''; }
 // 毎日のプレガバリン（朝食・夕食のあと）。量と始める日はスプシ「退院後 プレガバリン…」。量が空なら出さない（v284）
 function plPreg(D){ const P = plGet(); return P && P.preg && (!P.pregFrom || D >= P.pregFrom) ? P.preg : ''; }
+// 同じ形の、毎日のアミティーザ（朝食・夕食のあと）。スプシ「退院後 アミティーザ…」（v285）
+function plAmit(D){ const P = plGet(); return P && P.amit && (!P.amitFrom || D >= P.amitFrom) ? P.amit : ''; }
 const plHM = m => Math.floor(m/60)%24 + ':' + pad(m%60);
 // きょう（5:00〜次の5:00）の記録と血圧
 function plDay(D){
-  const R = {}, S = {}, dn = mdDayN(D)*1440, oxy = [], preg = [];
+  const R = {}, S = {}, dn = mdDayN(D)*1440, oxy = [], preg = [], amit = [], box = { 'オキシコドン':oxy, 'プレガバリン':preg, 'アミティーザ':amit };
   SLOTS.forEach(s=>{ R[s] = schRow(D, s); const x = ((home && home.rec10) || []).find(r=>r.date === D && r.slot === s); S[s] = x && Number(x.sys) > 0 ? Number(x.sys) : null;
-    mdToks(R[s].memo).forEach(k=>{ const m = k.match(/^(\d{1,2}):(\d{2}) (オキシコドン|プレガバリン)/); if (m) (m[3] === 'オキシコドン' ? oxy : preg).push(s === '夜' && m[3] === 'プレガバリン' && +m[1] >= 5 && +m[1] < 17 ? { at: 1020, t: m[1]+':'+m[2], mg: plTokMg(k) } : { at: mdAt(mdDayN(D), s, +m[1], +m[2]) - dn, t: m[1]+':'+m[2], mg: plTokMg(k) }); }); });
+    mdToks(R[s].memo).forEach(k=>{ const m = k.match(/^(\d{1,2}):(\d{2}) (オキシコドン|プレガバリン|アミティーザ)/); if (m) box[m[3]].push(s === '夜' && m[3] !== 'オキシコドン' && +m[1] >= 5 && +m[1] < 17 ? { at: 1020, t: m[1]+':'+m[2], mg: plTokMg(k) } : { at: mdAt(mdDayN(D), s, +m[1], +m[2]) - dn, t: m[1]+':'+m[2], mg: plTokMg(k) }); }); });
   const tok = re=>{ for (const s of SLOTS){ const k = mdToks(R[s].memo).find(x=>re.test(x)); if (k) return k.split(' ')[0]; } return ''; };
   const mg = re=>{ for (const s of SLOTS){ const k = mdToks(R[s].memo).find(x=>re.test(x)); if (k) return plTokMg(k); } return ''; };
   const skip = ss=>{ for (const s of ss){ const k = mdToks(R[s].memo).find(x=>SKIP_RE.test(x)); if (k) return k.split(' ')[0]; } return ''; };
-  const oxyIn = (a, b)=> oxy.find(o=>o.at >= a && o.at < b), pregIn = (a, b)=> preg.find(o=>o.at >= a && o.at < b);
-  return { R, S, tok, mg, skip, oxyIn, pregIn };
+  const oxyIn = (a, b)=> oxy.find(o=>o.at >= a && o.at < b), pregIn = (a, b)=> preg.find(o=>o.at >= a && o.at < b), amitIn = (a, b)=> amit.find(o=>o.at >= a && o.at < b);
+  return { R, S, tok, mg, skip, oxyIn, pregIn, amitIn };
 }
 // レンビマを飲んでいる間の、デノタスチュアブルだけの欄（v283）。時刻は「退院後 時刻 朝の薬」、赤くするのは「服薬の通知 降圧剤 朝」の時刻から
 function denSlot(){
@@ -3187,7 +3189,8 @@ function plSlots(P){
   const it = (name, dose, t, kind)=>({ name, dose: dose || '', done: !!t, time: t || '', kind: kind || 'tok' });
   // 飲んだあとは、予定の量ではなく記録した量を出す(v280)
   const oxyIt = o => it('オキシコドン', o ? o.mg : P.oxy, o && o.t);
-  const pg = plPreg(D), pgIt = o => it('プレガバリン', o ? o.mg : pg, o && o.t);
+  // 朝食・夕食のあとに飲む薬
+  const meals = [['プレガバリン', plPreg(D), d.pregIn], ['アミティーザ', plAmit(D), d.amitIn]].map(([n, dose, f])=>({ n, dose, f, it: o => it(n, o ? o.mg : dose, o && o.t) }));
   const bp = (k, ss)=>{ const s = ss.find(x=>d.R[x][k]); return s ? it(MEDNAME[k], plMg(d.R[s][k]), medTimeOf(k, d.R[s].memo) || s, k) : null; };
   const out = [], add = (key, slot, at, al, items, notes, o)=> out.push(Object.assign({ key, slot, at, al, time: plHM(at), items: items.filter(Boolean), notes }, o));
   // 朝：デカドロン・オキシコドン・デノタスチュアブル・降圧剤（上が境目以上のときだけ）
@@ -3197,10 +3200,11 @@ function plSlots(P){
     if (o || now < 1020) items.push(oxyIt(o)); else notes.push('オキシコドン：朝の記録なし');
     const dn = plDen(D), dt = d.tok(DEN_RE);
     if (dn || dt) items.push(it('デノタスチュアブル', dt ? d.mg(DEN_RE) : dn, dt));
-    const pa = d.pregIn(300, 1020), pNow = pg && !pa && now < 1020;
-    if (pa || pNow) items.push(pgIt(pa)); else if (pg) notes.push('プレガバリン：朝の記録なし');
-    const meal = [dn && !dt ? 'デノタスチュアブル' : '', pNow ? 'プレガバリン' : ''].filter(Boolean);
-    if (meal.length) notes.push(meal.join('と')+'は、朝食のあと');
+    const meal = dn && !dt ? ['デノタスチュアブル'] : [];
+    meals.forEach(x=>{ const o = x.f(300, 1020), todo = x.dose && !o && now < 1020;
+      if (o || todo) items.push(x.it(o)); else if (x.dose) notes.push(x.n+'：朝の記録なし');
+      if (todo) meal.push(x.n); });
+    if (meal.length) notes.push(meal.join('・')+'は、朝食のあと');
     const ta = bp('amlo', ['朝','昼']), te = bp('enala', ['朝','昼']), sk = d.skip(['朝','昼']), s = d.S['朝'] || d.S['昼'];
     if (ta || te) items.push(ta, te);
     else if (sk) notes.push('降圧剤：'+sk+' 見送り');
@@ -3208,9 +3212,9 @@ function plSlots(P){
     else if (s >= P.amlo){ items.push(it(MEDNAME.amlo, P.bp, '', 'amlo')); canSkip = true; }
     else notes.push('降圧剤：見送りの目安（上 '+s+'）');
     add('am', '朝', P.t.am, P.al.am, items, notes, { need, canSkip, sys:s, noBtn: now >= 1440 }); }
-  // 夕：ランソプラゾール・プレガバリン（17:00 からあとの記録と、夜の行の記録を「夕の分」とみる）
-  { const lo2 = plLansoOn(D), pe = d.pregIn(1020, 1740);
-    if (lo2 || pg || pe) add('eve', '夜', P.t.eve, P.al.eve, [lo2 && it('ランソプラゾール', '', d.tok(LAN_RE)), (pg || pe) && pgIt(pe)], pg && !pe ? ['夕食のあと'] : [], {}); }
+  // 夕：ランソプラゾール・プレガバリン・アミティーザ（17:00 からあとの記録と、夜の行の記録を「夕の分」とみる）
+  { const es = meals.map(x=>Object.assign({ o: x.f(1020, 1740) }, x)).filter(x=>x.dose || x.o), its = [plLansoOn(D) && it('ランソプラゾール', '', d.tok(LAN_RE))].concat(es.map(x=>x.it(x.o))).filter(Boolean);
+    if (its.length) add('eve', '夜', P.t.eve, P.al.eve, its, es.some(x=>!x.o) ? ['夕食のあと'] : [], {}); }
   // 夜：オキシコドン
   { const o = d.oxyIn(1020, 1740); add('night', '夜', P.t.night, P.al.night, [oxyIt(o)], ['体温・血圧・両手の力を確かめる'], {}); }
   // 夜の降圧剤：エナラプリルは毎晩が基本。上が低め以下なら両方見送り、境目以上ならアムロジピンも
@@ -3395,7 +3399,7 @@ function buildMedLines(rows, date){
     });
   });
   // レンビマ以外に飲んだ薬を全部（アプリで押した頓服の記録＋スプシの備考に手で書いた薬名）。「薬名／朝昼夜 時刻・量・理由」
-  const known = ['オキノーム','ロキソニン','プレガバリン','オキシコドン','チラーヂン','デカドロン','ランソプラゾール','デノタスチュアブル'];
+  const known = ['オキノーム','ロキソニン','プレガバリン','オキシコドン','チラーヂン','デカドロン','ランソプラゾール','デノタスチュアブル','アミティーザ'];
   ((stock && stock.items) || []).forEach(it=>{ const n = String(it.name||'').split(/[\s（(\d]/)[0]; if (n && !known.includes(n)) known.push(n); });
   userMedNames().forEach(n=>{ if (n && !known.includes(n)) known.push(n); });   // 「ほかの薬」で入れた名前（この端末だけ覚える）
   const isKnownMed = one => { const pn = medNorm(one); return known.some(n=> pn.indexOf(medNorm(n)) >= 0); };   // 薬の名前として知っているものだけ薬の行にする（「9:00 リンゴ1個完食」を薬にしない。2026-12-05）
