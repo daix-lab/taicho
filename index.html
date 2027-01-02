@@ -471,6 +471,13 @@
   .kv.stack tr:last-child{border-bottom:none}
   .kv.stack th{display:block;width:auto;padding:0 0 3px;border:none;font-size:13px;color:var(--accent)}
   .kv.stack td{display:block;padding:0;border:none;font-size:16px;line-height:1.75;text-wrap:pretty}
+  #pkMeds th{font-size:17px;line-height:1.5}
+  #pkMeds th small{margin-left:4px;font-size:13px;font-weight:400;color:var(--sub)}
+  #pkMeds td{line-height:1.65}
+  #pkMeds .ph{vertical-align:top}
+  #pkMeds th .ph{vertical-align:baseline}
+  #pkMeds .mhN{font-size:14px;color:var(--sub)}
+  #pkMeds .mhU{margin:0;padding-left:1.3em}
   .kv.stack tr.alertRow{background:var(--warn-soft);border-radius:12px;padding:10px 12px;margin:6px 0;border-bottom:none}
   .kv.stack tr.alertRow th{color:var(--warn);font-size:14px}
   .brief{border-left:6px solid var(--warn);background:#fffaf5}
@@ -674,6 +681,8 @@
   .dgWarn{margin:6px 0 8px;padding:8px 10px;border-radius:10px;background:#fff4dc;color:#6b3b00}
   .dgWarn .dgUl{margin-bottom:0}
   .plNote{font-size:15px;line-height:1.6;margin-top:6px;color:#2f3e4e}
+  .mdRec>.toggle{container-type:inline-size}
+  .mdRec .nm{display:block;white-space:nowrap;font-size:min(17px,calc(100cqi / 8.3))}   /* いちばん長い「ランソプラゾール」(8文字)が1行に入る大きさ（v287） */
   .mdRec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
   .tellRow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.5}
   .tellRow button{min-height:40px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700;padding:4px 10px}
@@ -2144,13 +2153,13 @@ function askOtherMed(){
     document.body.appendChild(ov);
     const q = s=>ov.querySelector(s);
     const norm = s=>String(s||'').trim().replace(/　/g,' ').replace(/[０-９．]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
-    const names = ['ロキソニン','プレガバリン','センノシド']; userMedNames().forEach(n=>{ if (n && !names.includes(n)) names.push(n); });
+    const names = ['ロキソニン','プレガバリン','センノシド','ミヤBM']; userMedNames().forEach(n=>{ if (n && !names.includes(n)) names.push(n); });
     const mk = (box, list, target, after)=>{
       box.innerHTML = '';
       list.forEach(x=>{ const b = document.createElement('button'); b.type = 'button'; b.style.cssText = chip; b.textContent = x; b.onclick = ()=>{ target.value = x; after && after(); }; box.appendChild(b); });
     };
     const common = ['1錠','2.5mg','5mg','10mg','12mg','24mg','75mg'];   // v232：センノシドの12mg・24mgを、名前を押す前から出す
-    const byName = { 'センノシド':['12mg','24mg'] };   // 薬ごとの量の候補（v230：センノシドは12mgと24mgの2種類）
+    const byName = { 'センノシド':['12mg','24mg'], 'ミヤBM':['1錠'] };   // 薬ごとの量の候補（v230：センノシドは12mgと24mgの2種類）
     const showDoses = ()=>{
       const nm = norm(q('#omName').value);
       const mine = (medDoses()[nm] || []).slice();
@@ -2359,6 +2368,9 @@ const DRUGINFO = [
   { re:/^(アミティーザ|ルビプロストン)/, name:'アミティーザ（ルビプロストン）', warn:['空腹だと吐き気が出やすいので、食後に飲む','便がゆるい日は、休む'],
     how:['便秘の薬です。','小腸で水分が出るのを増やし、便をやわらかくして、出しやすくします。'],
     side:['下痢・吐き気・おなかの痛みや張りが出ることがあります。','ふらつき・眠気・息苦しさ・血圧の低下が出ることもあります。','{肝臓}や{腎臓}の働きが弱いと、効きすぎることがあります。'] },
+  { re:/^ミヤBM/i, name:'ミヤBM（酪酸菌）',
+    how:['おなかの調子を整える薬（整腸薬）です。','酪酸菌（宮入菌）という生きた菌が腸の中でふえて、腸の中の菌のバランスを整えます。'],
+    side:['副作用は少ない薬です。'] },
   { re:/^デノタス/, name:'デノタス（カルシウム・ビタミンD など）',
     how:['カルシウムとビタミンD（・マグネシウム）を補う、かんで飲む錠剤です。','骨の注射（デノスマブ）を受けているときに、血液中のカルシウムが下がるのを防ぐために飲むことが多い薬です。'],
     side:['飲み忘れると、血液中のカルシウムが下がり、手足のしびれ・つっぱりが出ることがあります。','多すぎると、のどのかわき・吐き気・便秘が出て、{腎臓}に負担がかかる（腎結石など）ことがあります。','血液検査のカルシウムの値と合わせて、主治医が量を決めています。'],
@@ -3044,13 +3056,13 @@ function mdRecRender(){
   const tb = $('thyBtn'), sb = $('bpSkipBtn'); if (!tb || !sb || !data) return;
   const th = mdRecFind(THY_RE, SLOTS), sk = mdRecFind(SKIP_RE, [cur.slot]);
   tb.className = 'toggle' + (th ? ' on' : '');
-  tb.innerHTML = (th ? '✓ ' : '') + '夜の薬<small>チラーヂン・ウルソ<br>' + (th ? esc(th.t.split(' ')[0]) + ' 飲んだ' : '押して記録') + '</small>';
+  tb.innerHTML = '<span class="nm">夜の薬</span><small>チラーヂン・ウルソ<br>' + (th ? '✓ ' + esc(th.t.split(' ')[0]) + ' 飲んだ' : '押して記録') + '</small>';
   sb.className = 'toggle' + (sk ? ' on' : '');
-  sb.innerHTML = (sk ? '✓ ' : '') + '降圧剤 見送り<small>' + (sk ? esc(sk.t.replace(/^(\S+) 降圧剤見送り/, '$1')) + '<br>押すと取り消し' : '血圧が低いとき<br>この時間帯に記録') + '</small>';
+  sb.innerHTML = '<span class="nm">降圧剤 見送り</span><small>' + (sk ? '✓ ' + esc(sk.t.replace(/^(\S+) 降圧剤見送り/, '$1')) + '<br>押すと取り消し' : '血圧が低いとき<br>この時間帯に記録') + '</small>';
   // デカドロン・ランソプラゾール（退院後の飲み方。スプシの表にある日だけ出す。記録があれば、いつでも出す）
   const dx = plDex(cur.date), dh = mdRecFind(DEX_RE, SLOTS), lh = mdRecFind(LAN_RE, SLOTS), lo = plLansoOn(cur.date), dn = plDen(cur.date), nh = mdRecFind(DEN_RE, SLOTS);
   const pb = (el, on, hit, name, sub)=>{ el.style.display = on || hit ? '' : 'none'; el.className = 'toggle' + (hit ? ' on' : '');
-    el.innerHTML = (hit ? '✓ ' : '') + name + '<small>' + (hit ? esc(hit.t.split(' ')[0]) + ' 飲んだ' : sub) + '</small>'; };
+    el.innerHTML = '<span class="nm">' + name + '</span><small>' + (hit ? '✓ ' + esc(hit.t.split(' ')[0]) + ' 飲んだ' : sub) + '</small>'; };
   pb($('dexBtn'), !!dx, dh, 'デカドロン', dx ? esc(dx.dose) + (dx.tab ? '（' + esc(dx.tab) + '）' : '') + '<br>押して記録' : '');
   pb($('lanBtn'), lo, lh, 'ランソプラゾール', '夕食後<br>押して記録');
   pb($('denBtn'), !!dn, nh, 'デノタス', esc(dn) + '・朝食後<br>押して記録');
@@ -4282,7 +4294,7 @@ function renderPocket(){
   const lastDays = P.records.map(r=>r.days).filter(Boolean).slice(-1)[0] || '';
   const lastLen = P.records.map(r=>r.lenvima).filter(v=>/^服用/.test(v)).slice(-1)[0] || '';
   $('pkLen').innerHTML = 'レンビマ <b>'+esc(doseTxt(lastLen)||'—')+'</b>　'+esc(lastDays);
-  $('pkMeds').innerHTML = (P.meds||[]).map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+rich(r[1])+(r[2]?'<br><span style="color:var(--sub);font-size:13px">'+rich(r[2])+'</span>':'')+'</td></tr>').join('');
+  $('pkMeds').innerHTML = (P.meds||[]).map(r=>'<tr><th>'+esc(r[0])+(r[2]?' <small class="ph">'+esc(r[2])+'</small>':'')+'</th><td>'+medHow(r[1])+'</td></tr>').join('');
   // 聞くこと
   { const T = P.tell || [], box = $('pkTell'); $('pkTellCard').style.display = T.length ? '' : 'none';
     const asked = (P.asks||[]).map(a=>String(a.q||''));
@@ -4314,6 +4326,21 @@ function pkMemoHtml(s){
     const m = tk.match(/^（(\d{1,2}:\d{2})）([\s\S]*)$/);
     if (m) return '<span class="pkM"><span class="mf"><span class="l1"><span class="tm">'+esc(m[1])+'</span></span></span><span class="pkT">'+esc(m[2])+'</span></span>';
     return '<span class="pkM"><span class="pkT">'+esc(tk)+'</span></span>';
+  }).join('');
+}
+// 診察タブの薬の一覧：量・飲み方を1つずつ別の行に。「、」で終わる行は次の行とつなぎ、4つ以上ならぶものは「・」の箇条書き、長い（　）は下に小さく（v287）
+function medHow(s){
+  const ph = x=> String(x).split(/(（[^（）]*）[。、]?)/).filter(Boolean).map(y=> y.length <= 18 ? '<span class="ph">'+esc(y)+'</span>' : esc(y)).join('');   // 長い文をかたまりにすると、次の文が右へずれる
+  return String(s||'').replace(/、\s*\r?\n/g, '、').split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(ln=>{
+    const notes = [], nt = a=>a.map(c=>'<div class="mhN">'+c.split(/(?<=。)/).map(ph).join('')+'</div>').join('');
+    const pre = ln.match(/^（([^（）]{11,})）/), top = pre ? nt([pre[1]]) : '';   // 行の頭の（　）は前の行の説明なので、先に出す
+    let b = (pre ? ln.slice(pre[0].length) : ln).replace(/（([^（）]*)）/g, (m, c)=>{ if (c.length <= 10) return m; notes.push(c); return ''; }).trim();
+    if (!b) return top+nt(notes);
+    const k = b.match(/^([^：]{1,14})：([\s\S]*)$/), body = k ? k[2] : b, it = body.split('、').filter(Boolean);
+    const hd = k ? '<b>'+esc(k[1])+'</b>' : '';
+    const main = it.length >= 4 ? (hd ? '<div>'+hd+'</div>' : '')+'<ul class="mhU">'+it.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'
+      : body.split(/(?<=。)/).map((x,i)=>'<div>'+(i ? '' : hd+(hd ? '：' : ''))+x.split(/(?<=、)/).map(ph).join('')+'</div>').join('');
+    return top+main+nt(notes);
   }).join('');
 }
 // 長い文を見やすく：「。」で改行し、（　）は途中で切らない
