@@ -3064,7 +3064,7 @@ function mdRecRender(){
   const pb = (el, on, hit, name, sub)=>{ el.style.display = on || hit ? '' : 'none'; el.className = 'toggle' + (hit ? ' on' : '');
     el.innerHTML = '<span class="nm">' + name + '</span><small>' + (hit ? '✓ ' + esc(hit.t.split(' ')[0]) + ' 飲んだ' : sub) + '</small>'; };
   pb($('dexBtn'), !!dx, dh, 'デカドロン', dx ? esc(dx.dose) + (dx.tab ? '（' + esc(dx.tab) + '）' : '') + '<br>押して記録' : '');
-  pb($('lanBtn'), lo, lh, 'ランソプラゾール', '夕食後<br>押して記録');
+  pb($('lanBtn'), lo, lh, 'ランソプラゾール', (plLanDose() ? esc(plLanDose()) + '・' : '') + '夕食後<br>押して記録');
   pb($('denBtn'), !!dn, nh, 'デノタス', esc(dn) + '・朝食後<br>押して記録');
   $('plRec').style.display = dx || lo || dn || dh || lh || nh ? '' : 'none';
 }
@@ -3086,7 +3086,7 @@ async function mdRecToggle(kind){
   const t = (n.date === D && n.slot === S0) ? nowHHMM() : await promptTime(isSkip ? '降圧剤を見送った時刻' : (kind === 'thy' ? '夜の薬' : name) + 'を飲んだ時刻', '', { sub:'時と分を選べます', noneLabel:'やめる', cancelVal:'' });
   if (!t) return;
   const sys = Number(rowNow().sys || form.sys) || 0;   // 上の数字は、その時間帯の血圧
-  const tok = t + ' ' + { thy:'チラーヂン・ウルソ', lan:'ランソプラゾール', den:'デノタスチュアブル' + dn, dex:'デカドロン' + (dx ? dx.dose : ''), skip:'降圧剤見送り' + (sys ? '（上' + sys + '）' : '') }[kind];
+  const tok = t + ' ' + { thy:'チラーヂン・ウルソ', lan:'ランソプラゾール' + plLanDose(), den:'デノタスチュアブル' + dn, dex:'デカドロン' + (dx ? dx.dose : ''), skip:'降圧剤見送り' + (sys ? '（上' + sys + '）' : '') }[kind];
   busy(true);
   try{
     after(await call('tbTonpuku', D, S0, 0, tok, ''));
@@ -3176,6 +3176,8 @@ let plKeep = null;   // 記録のあと home が空になる間も、記録タ�
 function plRaw(){ const S = home && home.sched; if (S && !S.err) plKeep = (S.md && S.md.plan) || null; return plKeep; }   // 休薬中が「いいえ」でも返す（デノタスチュアブル用。v283）
 function plGet(){ const P = plRaw(); return P && P.on ? P : null; }
 function plDex(D){ const P = plGet(); return (P && P.dexa.find(x=>x.d === D)) || null; }
+// 1回の量は、スプシ「退院後 ランソプラゾールの量」（v289）
+const plLanDose = ()=>{ const P = plGet(); return (P && P.lanso) || ''; };
 function plLansoOn(D){ const P = plGet(); return !!P && !!P.lansoEnd && D <= P.lansoEnd && (!P.dexa.length || D >= P.dexa[0].d); }
 // 記録した量。「22:27 オキシコドン5mg（メモ）」→ 5mg、「服用（2.5mg）」→ 2.5mg。量の記録がなければ空(v280)
 const plMg = x => { const m = String(x||'').normalize('NFKC').match(/(\d+(?:\.\d+)?) ?(mg|錠|μg)/i); return m ? Number(m[1])+m[2].toLowerCase() : ''; };
@@ -3236,7 +3238,7 @@ function plSlots(P){
     else notes.push('降圧剤：見送りの目安（上 '+s+'）');
     add('am', '朝', P.t.am, P.al.am, items, notes, { need, canSkip, sys:s, noBtn: now >= 1440 }); }
   // 夕：ランソプラゾール・プレガバリン・アミティーザ（17:00 からあとの記録と、夜の行の記録を「夕の分」とみる）
-  { const es = mealsOf('夕').map(x=>Object.assign({ o: x.f(1020, 1740) }, x)).filter(x=>x.dose || x.o), its = [plLansoOn(D) && it('ランソプラゾール', '', d.tok(LAN_RE))].concat(es.map(x=>x.it(x.o))).filter(Boolean);
+  { const es = mealsOf('夕').map(x=>Object.assign({ o: x.f(1020, 1740) }, x)).filter(x=>x.dose || x.o), its = [plLansoOn(D) && it('ランソプラゾール', d.tok(LAN_RE) ? d.mg(LAN_RE) : P.lanso, d.tok(LAN_RE))].concat(es.map(x=>x.it(x.o))).filter(Boolean);
     if (its.length) add('eve', '夜', P.t.eve, P.al.eve, its, es.some(x=>!x.o) ? ['夕食のあと'] : [], {}); }
   // 夜：オキシコドン
   { const o = d.oxyIn(1020, 1740); add('night', '夜', P.t.night, P.al.night, [oxyIt(o)], ['体温・血圧・両手の力を確かめる'], {}); }
